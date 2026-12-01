@@ -12,3 +12,4 @@ tests/parity/__diffs__/
 tests/parity/__shots__/
 supabase/.temp/
 .DS_Store
+reference/extract/coverage/

@@ -3,6 +3,7 @@
 // must equal the Reference's.
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { FIXED, REF_URL, blockFonts, norm, resetApp, stripDates } from '../helpers';
+import { covStart, covStop } from '../coverage';
 
 export type Target = 'ref' | 'app';
 export type Flow = (page: Page, t: Target, log: (s: string) => void) => Promise<void>;
@@ -10,20 +11,25 @@ export type Flow = (page: Page, t: Target, log: (s: string) => void) => Promise<
 export const GEO = { latitude: 19.91234, longitude: 100.40567 };
 const CARD: Record<string, string> = { admin: 'ผู้ดูแลระบบ', hosp: 'เจ้าหน้าที่ รพ.สต.', cg: 'ผู้ดูแลคนไข้ (CG)' };
 
-export async function start(browser: Browser, baseURL: string, t: Target, width = 1100) {
+export type Opts = { width?: number; noGeo?: boolean; init?: string };
+
+export async function start(browser: Browser, baseURL: string, t: Target, width = 1100, o: Opts = {}) {
   const ctx = await browser.newContext({
     baseURL,
     timezoneId: 'Asia/Bangkok',
     locale: 'th-TH',
     viewport: { width, height: 900 },
     deviceScaleFactor: 1,
-    geolocation: GEO,
-    permissions: ['geolocation'],
+    ...(o.noGeo ? {} : { geolocation: GEO, permissions: ['geolocation'] }),
   });
   await blockFonts(ctx);
+  if (o.init) await ctx.addInitScript(o.init);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date(FIXED));
-  if (t === 'ref') await page.goto(REF_URL);
+  if (t === 'ref') {
+    await covStart(page);
+    await page.goto(REF_URL);
+  }
   else {
     await resetApp(page);
     await page.goto('/login');
@@ -63,13 +69,14 @@ export async function txt(l: Locator) {
 }
 
 /** Runs a flow on the Reference and on the App and compares transcripts. */
-export function both(name: string, flow: Flow, width?: number) {
+export function both(name: string, flow: Flow, width?: number, o: Opts = {}) {
   test(name, async ({ browser, baseURL }) => {
     const logs: Record<Target, string[]> = { ref: [], app: [] };
     for (const t of ['ref', 'app'] as Target[]) {
-      const { ctx, page } = await start(browser, baseURL!, t, width);
+      const { ctx, page } = await start(browser, baseURL!, t, width, o);
       try {
         await flow(page, t, (s) => logs[t].push(s));
+        if (t === 'ref') await covStop(page, 'e2e › ' + name);
       } catch (e) {
         throw new Error(`[${t}] ${(e as Error).message}`);
       } finally {

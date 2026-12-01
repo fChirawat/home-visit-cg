@@ -1,15 +1,17 @@
 // §11.1 text parity + §11.2 DOM-class parity: every role x page x representative argument.
 import { expect, test } from '@playwright/test';
+import { covStop } from '../coverage';
 import { PAGE_MATRIX, appLogin, appUrl, bodyClasses, bodyText, newApp, newRef, refGo, resetApp, stripDates } from '../helpers';
 
 
 for (const [role, pg, arg] of PAGE_MATRIX) {
   const name = `${role}.${pg}${arg ? '(' + arg + ')' : ''}`;
   test(`text+class parity ${name}`, async ({ browser, baseURL }) => {
-    const { ctx: rc, page: ref } = await newRef(browser);
+    const { ctx: rc, page: ref } = await newRef(browser, undefined, true);
     await refGo(ref, role, pg, arg);
     const refText = stripDates(await bodyText(ref));
     const refCls = await bodyClasses(ref);
+    await covStop(ref, 'parity › text+class parity ' + name);
 
     const { ctx: ac, page: app } = await newApp(browser, baseURL!);
     await resetApp(app);

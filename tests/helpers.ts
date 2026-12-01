@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { SEED } from '../src/lib/data/seed';
+import { covStart } from './coverage';
 
 export const REF_URL = pathToFileURL(path.resolve('reference/prototype.html')).href;
 export const FIXED = '2026-12-01T10:00:00+07:00';
@@ -19,11 +20,12 @@ export async function blockFonts(p: Page | BrowserContext) {
   await p.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
 }
 
-export async function newRef(browser: Browser, viewport = { width: 1100, height: 900 }) {
+export async function newRef(browser: Browser, viewport = { width: 1100, height: 900 }, coverage = false) {
   const ctx = await browser.newContext({ timezoneId: 'Asia/Bangkok', locale: 'th-TH', viewport, deviceScaleFactor: 1 });
   await blockFonts(ctx);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date(FIXED));
+  if (coverage) await covStart(page);
   await page.goto(REF_URL);
   return { ctx, page };
 }
