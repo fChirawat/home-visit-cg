@@ -62,7 +62,26 @@ for (const m of script.matchAll(/^(?:const|let)\s+[^\n]*/gm)) {
 }
 for (const m of script.matchAll(/^\{?function\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
 for (const m of script.matchAll(/;function\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
-fs.writeFileSync(path.join(OUT, 'functions.txt'), [...names].sort().join('\n') + '\n');
+// keep only names that really are top-level globals of the Reference script, tagged with their kind
+const kinds = await page.evaluate((list) => {
+  const o = {};
+  for (const n of list) {
+    try {
+      const t = (0, eval)('typeof ' + n);
+      if (t !== 'undefined') o[n] = t;
+    } catch {
+      /* not a global */
+    }
+  }
+  return o;
+}, [...names]);
+fs.writeFileSync(
+  path.join(OUT, 'functions.txt'),
+  Object.keys(kinds)
+    .sort()
+    .map((n) => `${n}\t${kinds[n]}`)
+    .join('\n') + '\n',
+);
 
 // PG keys (final)
 const pgKeys = await page.evaluate(() => Object.keys(PG)); // eslint-disable-line no-undef

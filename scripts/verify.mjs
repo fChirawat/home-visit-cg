@@ -1,4 +1,5 @@
-// Runs §11 verification steps 7 -> 1 and exits non-zero on any failure.
+// Runs §11 verification steps 7 -> 1, records per-suite status, regenerates PARITY.md, exits non-zero on any failure.
+import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 const env = {
@@ -11,24 +12,32 @@ const env = {
   NEXT_TELEMETRY_DISABLED: '1',
 };
 
+// [suite key, label, command, args]
 const steps = [
-  ['7a typecheck', 'pnpm', ['exec', 'tsc', '--noEmit']],
-  ['7b lint', 'pnpm', ['run', 'lint']],
-  ['7c build', 'pnpm', ['exec', 'next', 'build']],
-  ['6 db tests', 'node', ['scripts/db-test.mjs']],
-  ['5 unit + domain equivalence', 'pnpm', ['exec', 'vitest', 'run']],
-  ['4 e2e behaviour flows', 'pnpm', ['exec', 'playwright', 'test', '--project=e2e']],
-  ['1-3 parity (text, DOM-class, visual)', 'pnpm', ['exec', 'playwright', 'test', '--project=parity']],
+  ['typecheck', '7a typecheck (tsc --noEmit)', 'pnpm', ['exec', 'tsc', '--noEmit']],
+  ['lint', '7b lint (eslint)', 'pnpm', ['run', 'lint']],
+  ['build', '7c next build', 'pnpm', ['exec', 'next', 'build']],
+  ['db', '6 db tests (supabase, needs docker)', 'node', ['scripts/db-test.mjs']],
+  ['unit', '5 unit: domain equivalence, permissions, SQL (PGlite), CSS', 'pnpm', ['exec', 'vitest', 'run']],
+  ['e2e', '4 e2e behaviour flows (Reference + App)', 'pnpm', ['exec', 'playwright', 'test', '--project=e2e']],
+  ['parity', '1-3 parity: text, DOM-class, visual', 'pnpm', ['exec', 'playwright', 'test', '--project=parity']],
 ];
 
+fs.rmSync('reference/extract/coverage', { recursive: true, force: true });
 const results = [];
+const status = {};
 let failed = false;
-for (const [name, cmd, args] of steps) {
+for (const [key, name, cmd, args] of steps) {
   console.log(`\n=== ${name} ===`);
   const r = spawnSync(cmd, args, { stdio: 'inherit', env, shell: process.platform === 'win32' });
-  const ok = r.status === 0;
-  results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}`);
-  if (!ok) failed = true;
+  const pass = r.status === 0;
+  status[key] = pass;
+  results.push(`${pass ? 'PASS' : 'FAIL'}  ${name}`);
+  if (!pass) failed = true;
 }
+fs.mkdirSync('test-results', { recursive: true });
+fs.writeFileSync('test-results/verify-status.json', JSON.stringify(status, null, 2));
+console.log('\n=== PARITY.md ===');
+spawnSync('node', ['scripts/gen-parity.mjs'], { stdio: 'inherit', env, shell: process.platform === 'win32' });
 console.log('\n=== verify summary ===\n' + results.join('\n'));
 process.exit(failed ? 1 : 0);

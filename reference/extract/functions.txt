@@ -1,265 +1,236 @@
-$v
-AB
-AC
-CAL
-CGS
-CL
-DAYF
-DN
-DRF
-DZ
-ED
-F
-FL
-HD
-HFC
-HFO
-HFP
-HM
-HSD
-INFO
-KN
-L
-LF
-M
-ME
-MI
-MN
-MODE
-NAV
-NH
-NOD
-NOW
-PEND
-PFD
-PFX
-PG
-PK
-PM
-PRESET
-PRN
-PT
-PV
-R
-RN
-ROLE
-RQ
-SCH
-SD
-SDD
-SECP
-ST
-ST2
-STEP
-SUB
-TD
-TL
-TM
-TS
-TY
-V
-WN
-a
-act
-addA
-addC
-addP
-addTk
-addTopic
-applyAssign
-b
-bk
-btn
-ccal
-cellH
-cf
-chip
-chipD
-chipL
-chkSend
-cl
-class
-clr
-cmOpen
-cmSave
-cmSel
-cn
-col
-colDays
-colOn
-cpd
-cs
-cx
-cyc
-d
-defF
-delTopic
-dlg
-doAddA
-doAddC
-doAddP
-doAssign
-doPm
-doPt
-doRec
-doRm
-doSym
-done
-dv
-enhance
-esc
-fb
-fl
-fn
-fromS
-fv
-g
-go
-go1
-go2
-go3
-gpsGet
-grid
-hAppts
-hCnt
-hF
-hMI
-hPop
-hRow
-hSel
-hToday
-hcal
-hday
-hdayP
-head
-hit
-hm
-id
-k
-lab
-li
-login
-logout
-mk
-mk2
-mkd
-mon
-msg
-mtabs
-nav
-nd
-nextCode
-nextStep
-none
-o
-ok
-onclick
-oninput
-ovShow
-p
-pRow
-pcal
-pg
-ph
-pickMany
-pmAll
-pmApply
-pmCheck
-pmCol
-pmDay
-pmDayTxt
-pmDm
-pmFa
-pmFd
-pmFields
-pmFk
-pmHtml
-pmName
-pmNb
-pmNext
-pmNm
-pmNx
-pmOpen
-pmPrev
-pmSave
-pmSec
-pmTm
-pmTmTxt
-pmWd
-pmWdT
-pn
-ppop
-prH
-pvClose
-pvHtml
-pvOpen
-pvShow
-pvTm
-q
-r
-rc
-rcF
-rcV
-recBtn
-recFld
-recPop
-recSpec
-render
-rmTk
-rmTopic
-rmday
-rows
-rq
-s
-saveCm
-saveDraft
-savePt
-saveRec
-saveSym
-sch
-sday
-sdd
-sdl
-selC
-selP
-selTopic
-setFS
-setMI
-setMode
-setV
-sigClr
-sigInit
-sinfo
-sl
-sp
-sq
-st
-step2
-stepbar
-style
-sumD
-t
-ta
-tabindex
-tbl
-tcal
-tcol
-tday
-tdy
-tg
-tgrp
-title
-toS
-todayH
-tp
-tsh
-tsum
-type
-upd
-value
-vd
-visitView
-visitViewOld
-wk
-x
-z
+$v	function
+AB	object
+AC	object
+CAL	object
+CGS	object
+CL	object
+DAYF	object
+DN	object
+DRF	object
+DZ	object
+ED	object
+F	object
+FL	object
+HD	number
+HFC	string
+HFO	boolean
+HFP	string
+HM	number
+HSD	number
+INFO	object
+KN	object
+LF	function
+ME	string
+MI	number
+MN	object
+MODE	string
+NAV	object
+NH	object
+NOD	number
+NOW	object
+PEND	object
+PFD	object
+PFX	object
+PG	object
+PK	string
+PM	object
+PRESET	object
+PRN	object
+PT	object
+PV	object
+R	object
+RN	object
+ROLE	object
+RQ	function
+SCH	object
+SD	string
+SDD	number
+SECP	object
+ST	object
+ST2	object
+STEP	number
+SUB	object
+TD	number
+TL	function
+TM	number
+TS	number
+TY	number
+V	object
+WN	object
+addA	function
+addC	function
+addP	function
+addTk	function
+addTopic	function
+applyAssign	function
+bk	function
+btn	function
+ccal	function
+cellH	function
+cf	function
+chip	function
+chipD	function
+chipL	function
+chkSend	function
+cl	function
+clr	function
+cmOpen	function
+cmSave	function
+cmSel	function
+cn	function
+col	function
+colDays	function
+colOn	function
+cpd	function
+cs	function
+cx	function
+cyc	function
+defF	function
+delTopic	function
+dlg	string
+doAddA	function
+doAddC	function
+doAddP	function
+doAssign	function
+doPm	function
+doPt	function
+doRec	function
+doRm	function
+doSym	function
+dv	function
+enhance	function
+esc	function
+fb	function
+fl	function
+fn	function
+fromS	function
+fv	function
+go	function
+go1	function
+go2	function
+go3	function
+gpsGet	function
+grid	function
+hAppts	function
+hCnt	function
+hF	function
+hMI	function
+hPop	function
+hRow	function
+hSel	function
+hToday	function
+hcal	function
+hday	function
+hdayP	function
+head	function
+hit	function
+hm	function
+li	function
+login	function
+logout	function
+mk	function
+mk2	function
+mkd	function
+mon	function
+msg	function
+mtabs	function
+nd	function
+nextCode	function
+nextStep	function
+none	string
+ok	function
+onclick	object
+oninput	object
+ovShow	function
+pRow	function
+pcal	function
+pg	string
+pickMany	function
+pmAll	function
+pmApply	function
+pmCheck	function
+pmCol	function
+pmDay	function
+pmDayTxt	function
+pmDm	function
+pmFa	function
+pmFd	function
+pmFields	function
+pmFk	function
+pmHtml	function
+pmName	function
+pmNb	function
+pmNext	function
+pmNm	function
+pmNx	function
+pmOpen	function
+pmPrev	function
+pmSave	function
+pmSec	function
+pmTm	function
+pmTmTxt	function
+pmWd	function
+pmWdT	function
+pn	function
+ppop	function
+prH	function
+pvClose	function
+pvHtml	function
+pvOpen	function
+pvShow	function
+pvTm	function
+q	function
+rcF	function
+rcV	function
+recBtn	function
+recFld	function
+recPop	function
+recSpec	function
+render	function
+rmTk	function
+rmTopic	function
+rmday	function
+saveCm	function
+saveDraft	function
+savePt	function
+saveRec	function
+saveSym	function
+sch	function
+sday	function
+sdd	function
+sdl	function
+selC	object
+selP	object
+selTopic	function
+setFS	function
+setMI	function
+setMode	function
+setV	function
+sigClr	function
+sigInit	function
+sinfo	function
+sl	function
+sp	function
+st	function
+step2	function
+stepbar	function
+sumD	function
+ta	function
+tbl	function
+tcal	function
+tcol	function
+tday	function
+tdy	function
+tg	function
+tgrp	function
+toS	function
+todayH	function
+tp	function
+tsh	function
+tsum	function
+upd	function
+vd	function
+visitView	function
+visitViewOld	function
+wk	function
+x	string
