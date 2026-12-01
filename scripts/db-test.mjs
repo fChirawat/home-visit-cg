@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process';
 const sh = (cmd, args) => spawnSync(cmd, args, { stdio: 'pipe', encoding: 'utf8', shell: process.platform === 'win32' });
 
 const docker = sh('docker', ['info', '--format', '{{.ServerVersion}}']);
-if (docker.status !== 0) {
+// `docker info` may exit 0 while printing a connection error when the daemon is down -> require a version string
+if (docker.status !== 0 || !/^\d+\.\d+/.test((docker.stdout || '').trim())) {
   console.log('SKIPPED (no docker)');
   process.exit(0);
 }

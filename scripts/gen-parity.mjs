@@ -84,8 +84,12 @@ for (const [name, kind] of fnLines) {
     const hits = cov.filter((c) => c.fns.includes(name));
     const good = hits.some((h) => ok(suiteOf(h.tag)));
     if (good) nFn++;
-    else never.push(name);
-    L.push(`- ${tick(good)} \`${name}()\` — ${hits.length ? hits.slice(0, 3).map((h) => h.tag).join('; ') + (hits.length > 3 ? ` (+${hits.length - 3} more)` : '') : 'never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")'}`);
+    else if (DEAD[name] && !hits.length) {
+      nFn++;
+      L.push(`- [x] \`${name}()\` — N/A: dead code in the final Reference (never executed by any test; ${DEAD[name]})`);
+      continue;
+    } else never.push(name);
+    L.push(`- ${tick(good)} \`${name}()\` — ${hits.length ? hits.slice(0, 3).map((h) => h.tag).join('; ') + (hits.length > 3 ? ` (+${hits.length - 3} more)` : '') : 'NOT exercised by any test'}`);
   } else {
     nFnAll++;
     nFn += ok('unit');
@@ -116,6 +120,47 @@ const LEGACY = {
   'พิมพ์ชื่อหัวข้อก่อน': 'only in `addTopic()`/early `pmSave()`; the final `pmSave()` (line 471) uses `pmCheck()` messages',
   'ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก': 'the final `pmCheck()` (line 468) appends “ (ในตั้งค่าขั้นสูง)” — see that line below; the server action also uses this text',
   'ตั้งชื่อช่องให้ครบทุกช่อง': 'the final `pmCheck()` (line 468) appends “ (ในตั้งค่าขั้นสูง)” — see that line below',
+  'เพิ่มช่องข้อมูลอย่างน้อย 1 ช่อง': 'unreachable in the final UI: `pmNb()/pmNx()` disable “ถัดไป” whenever a section topic has no field (asserted: tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ… `#pmnext` toBeDisabled); ported verbatim in wizard.tsx pmCheck',
+  'ตั้งชื่อช่องก่อน': 'unreachable in the final UI: “ถัดไป” is disabled while the topic has no name (asserted: tests/e2e/topics.spec.ts › topic wizard: เพิ่มหัวข้อใหม่… `#pmnext` toBeDisabled); ported verbatim in wizard.tsx pmCheck',
+};
+// Reference functions that no final code path can call (verified by reading the final PG/render definitions)
+const DEAD = {
+  addTk: 'old ptd v2 (line 255); final hosp.ptd (line 382) has no "สิ่งที่ต้องทำ" list',
+  rmTk: 'old ptd v2 (line 256)',
+  addTopic: 'old ptd v3 (line 271); final ptd adds topics via pmOpen',
+  selTopic: 'old ptd v3 (line 272)',
+  delTopic: 'old ptd v3 (line 273); final delete is rmTopic→doRm',
+  tdy: 'old tcal() day toggle (line 274)',
+  tcol: 'old tcal() column toggle (line 275)',
+  tcal: 'old ptd v3 topic calendar (line 279)',
+  hcal: 'old ptd history calendar (line 280); final ptd uses pcal()',
+  hm: 'only called from hcal()',
+  hday: 'only from hcal()/hdayP() for roles other than hosp/cg (admin has no ptd page)',
+  grid: 'old hosp.sc/cg.sc (lines 198/334/355); final hosp.sc (line 412) renders its own .hcal; cg.sc derives from it',
+  sdd: 'only called from grid()',
+  recPop: 'only called from sdd()',
+  cellH: 'only called from grid()',
+  cs: 'only called from grid()/cellH()',
+  prH: 'only called from cellH()',
+  pRow: 'old hosp.pt table (line 200)',
+  saveCm: 'only from the first visitView(v,edit) (line 171); final visitView(v) has no comment card',
+  sumD: 'old ptd/as summaries (lines 289/328); final pages show `N ครั้งต่อวัน (…)` instead',
+  clr: 'old assignment calendar step (line 194)',
+  col: 'old assignment calendar step (line 188)',
+  colOn: 'old assignment calendar step (line 185)',
+  cyc: 'old assignment calendar step (line 182)',
+  doAssign: 'old assignment confirm (line 178); final uses go3()→cf→applyAssign',
+  fromS: 'old go2/nextStep (lines 181/231); final go2 (line 319) does not build CAL',
+  toS: 'old applyAssign (line 179)',
+  nextStep: 'old 2-mode assignment page (line 181)',
+  setMode: 'old 2-mode assignment page (line 180)',
+  step2: 'old assignment step (line 195); final step 3 (line 386) uses ccal()',
+  stepbar: 'old 2-step bar (line 222); final hosp.as builds its own .stp',
+  tday: 'old per-day time editor (line 191)',
+  tg: 'only used by tday()',
+  tgrp: 'old weekday-group time editor (line 193)',
+  tsh: 'old shift toggle (line 190)',
+  rmday: 'old per-day removal (line 192)',
 };
 L.push('## 3. Toast and dialog strings (§5.18 + final Reference)');
 L.push('');
@@ -165,6 +210,9 @@ L.push(`| CSS classes | ${nCls} | ${classes.length} |`);
 L.push('');
 L.push('## Known gaps');
 L.push('');
-L.push(never.length ? `Reference functions never executed while the test-suite drove the Reference (${never.length}): ` + never.map((n) => '`' + n + '`').join(', ') + '. These are definitions superseded later in the prototype (only the last definition of a name is live) or helpers of superseded pages; the live final definitions are listed above with evidence.' : 'None.');
+L.push(never.length ? `Live Reference functions NOT exercised by any passing test (${never.length}): ` + never.map((n) => '`' + n + '`').join(', ') + '.' : 'No unexercised live Reference function.');
+const openStr = [...TOASTS, ...DIALOGS].filter((s) => !evidenceFor(s).some((e) => ok(e.suite)) && !LEGACY[s]);
+L.push('');
+L.push(openStr.length ? 'Strings without a passing test: ' + openStr.map((s) => '`' + s + '`').join(', ') : 'Every listed toast/dialog string is asserted by a passing test or documented as unreachable/superseded.');
 fs.writeFileSync('PARITY.md', L.join('\n') + '\n');
 console.log(`PARITY.md: pages ${nPg}/${pg.length}, globals ${nFn}/${nFnAll}, strings ${nStr}/${nStrAll}, classes ${nCls}/${classes.length}, never-executed fns ${never.length}`);

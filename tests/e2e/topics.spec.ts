@@ -52,6 +52,13 @@ both('topic wizard: ดูแลการรับประทานยา + เ
   await expect(dlg(page)).toContainText('ยังไม่ได้เลือกวัน');
   await click(dlg(page), 'ถัดไป');
   await toast(page, 'เลือกวันประจำอย่างน้อย 1 วัน');
+  // calendar mode reached from an empty 'เลือกวันประจำ' -> no days at all
+  await dlg(page).locator('summary', { hasText: 'ตัวเลือกเพิ่มเติม' }).click();
+  await click(dlg(page), 'เลือกวันที่เองในปฏิทิน');
+  await expect(dlg(page)).toContainText('ยังไม่ได้เลือกวัน');
+  await click(dlg(page), 'ถัดไป');
+  await toast(page, 'เลือกวันที่ต้องตรวจอย่างน้อย 1 วัน');
+  await click(dlg(page), 'เลือกวันประจำ');
   await click(dlg(page), 'จันทร์');
   await click(dlg(page), 'พุธ');
   await expect(dlg(page)).toContainText('รวม 17 วัน');

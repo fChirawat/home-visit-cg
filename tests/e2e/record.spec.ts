@@ -99,6 +99,14 @@ both('CG recording: all 8 field kinds, validation, draft-then-send, counters, vi
   await page.mouse.move(bb.x + 220, bb.y + 40, { steps: 5 });
   await page.mouse.up();
   await expect(page.locator('#f_1_7')).toHaveValue(/^data:image\/png;base64,/);
+  // ล้างลายเซ็น clears the value, then sign again
+  await page.locator('#w_f_1_7').getByRole('button', { name: 'ล้างลายเซ็น', exact: true }).click();
+  await expect(page.locator('#f_1_7')).toHaveValue('');
+  await page.mouse.move(bb.x + 30, bb.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(bb.x + 200, bb.y + 90, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('#f_1_7')).toHaveValue(/^data:image\/png;base64,/);
   await expect(page.locator('#bsend')).toBeDisabled();
   await click(body(page), 'บันทึก (ยังไม่ส่ง)');
   await expect(page.locator('#bsend')).toBeEnabled();

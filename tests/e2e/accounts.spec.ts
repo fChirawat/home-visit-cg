@@ -16,6 +16,7 @@ both('add CG account (code CG6911004, confirm, toast)', async (page, _t, log) =>
   await toast(page, 'เลือกคำนำหน้าก่อน');
   await page.selectOption('#c1p', 'นางสาว');
   await click(body(page), 'สร้างบัญชี CG');
+  await expect(dlg(page).locator('h3')).toHaveText('ยืนยันสร้างบัญชี CG ไหม?');
   log(await txt(dlg(page)));
   await click(dlg(page), 'ยืนยันสร้างบัญชี');
   await toast(page, 'สร้างบัญชี CG6911004 และส่งอีเมลให้ตั้งรหัสผ่าน (ตัวอย่าง)');
