@@ -1,0 +1,270 @@
+// Mutations: (1) session profile given, (2) permission matrix checked in code, (3) zod validation,
+// (4) repository call. Server actions in src/app/actions.ts are thin wrappers (+ revalidatePath).
+import { z } from 'zod';
+import { Engine, NUM_RE, defF, nextCgCode, nextPatientCode, tdays } from '@/lib/domain/engine';
+import type { Answer, Field } from '@/lib/domain/types';
+import { todayParts } from '@/lib/format/thai';
+import type { Repos } from '@/lib/data/repos';
+import type { PatientRow, ProfileRow } from '@/lib/data/rows';
+import { loadWorld, offsetToDay } from '@/lib/data/world';
+
+export class Forbidden extends Error {
+  constructor(m = 'forbidden') {
+    super(m);
+  }
+}
+export class Invalid extends Error {}
+
+const need = (me: ProfileRow | null, ...roles: ProfileRow['role'][]) => {
+  if (!me || !roles.includes(me.role)) throw new Forbidden();
+  return me;
+};
+
+async function ownPatient(R: Repos, me: ProfileRow, code: string): Promise<PatientRow> {
+  const p = await R.patients.byCode(code);
+  if (!p) throw new Forbidden('no patient');
+  if (me.role === 'hosp' && p.facility_id !== me.facility_id) throw new Forbidden('other facility');
+  if (me.role === 'cg' && p.assigned_cg_id !== me.id) throw new Forbidden('not your patient');
+  if (me.role === 'admin') throw new Forbidden();
+  return p;
+}
+
+// ---------- admin ----------
+export const FacilityIn = z.object({ name: z.string().trim().min(1), code: z.string().trim(), email: z.string().trim().min(1), password: z.string() });
+export async function createFacility(R: Repos, me0: ProfileRow | null, raw: unknown, invite: (email: string, pw?: string) => Promise<string>) {
+  need(me0, 'admin');
+  const i = FacilityIn.parse(raw);
+  const all = await R.facilities.list();
+  const code = i.code || 'HC' + String(all.length + 1).padStart(3, '0');
+  const f = await R.facilities.create({ code, name: i.name, email: i.email, status: 'เปิดใช้งาน' });
+  const uid = await invite(i.email, i.password || undefined);
+  await R.profiles.create({ id: uid, role: 'hosp', facility_id: f.id, code, display_name: i.name, email: i.email, status: 'active' });
+  return f;
+}
+
+// ---------- hosp: accounts ----------
+export const CgIn = z.object({ name: z.string().trim().min(1), email: z.string().trim().min(1) });
+export async function createCg(R: Repos, me0: ProfileRow | null, raw: unknown, invite: (email: string) => Promise<string>, prefix: string) {
+  const me = need(me0, 'hosp');
+  const i = CgIn.parse(raw);
+  const code = nextCgCode(await R.profiles.countCgs(), todayParts(), prefix);
+  const uid = await invite(i.email);
+  await R.profiles.create({ id: uid, role: 'cg', facility_id: me.facility_id, code, display_name: i.name, email: i.email, status: 'active' });
+  return code;
+}
+
+// ---------- hosp: patients ----------
+export const PatientIn = z.object({ name: z.string().trim().min(1), phone: z.string().trim().min(1), address: z.string().trim().min(1) });
+export async function createPatient(R: Repos, me0: ProfileRow | null, raw: unknown) {
+  const me = need(me0, 'hosp');
+  const i = PatientIn.parse(raw);
+  return R.patients.create({
+    code: nextPatientCode(await R.patients.countAll()),
+    facility_id: me.facility_id!,
+    name: i.name,
+    phone: i.phone,
+    address: i.address,
+    age: '',
+    sex: '',
+    citizen_id: '',
+    level_group: '',
+    disease: '',
+    relative_name: '',
+    relative_relation: '',
+    relative_phone: '',
+    symptom: '',
+    assignee_type: null,
+    assigned_cg_id: null,
+  });
+}
+
+export const PatientEditIn = z.object({
+  n: z.string().min(1),
+  ph: z.string(),
+  ad: z.string(),
+  age: z.string(),
+  sex: z.string(),
+  cid: z.string(),
+  grp: z.string(),
+  dz: z.string(),
+  rn: z.string(),
+  rr: z.string(),
+  rp: z.string(),
+});
+export async function updatePatient(R: Repos, me0: ProfileRow | null, code: string, raw: unknown) {
+  const me = need(me0, 'hosp');
+  const p = await ownPatient(R, me, code);
+  const v = PatientEditIn.parse(raw);
+  await R.patients.update(p.id, {
+    name: v.n,
+    phone: v.ph,
+    address: v.ad,
+    age: v.age,
+    sex: v.sex,
+    citizen_id: v.cid,
+    level_group: v.grp,
+    disease: v.dz,
+    relative_name: v.rn,
+    relative_relation: v.rr,
+    relative_phone: v.rp,
+  });
+}
+
+export async function updateSymptom(R: Repos, me0: ProfileRow | null, code: string, raw: unknown) {
+  const me = need(me0, 'hosp');
+  const p = await ownPatient(R, me, code);
+  await R.patients.update(p.id, { symptom: z.string().parse(raw) });
+}
+
+async function caretakerPatch(R: Repos, me: ProfileRow, caretaker: string) {
+  if (caretaker === 'HOSP') return { assignee_type: 'hosp' as const, assigned_cg_id: null };
+  const cg = await R.profiles.byCode(caretaker);
+  if (!cg || cg.role !== 'cg' || cg.facility_id !== me.facility_id) throw new Forbidden('cg not in facility');
+  return { assignee_type: 'cg' as const, assigned_cg_id: cg.id };
+}
+
+export async function assignCaretaker(R: Repos, me0: ProfileRow | null, codes: unknown, caretaker: unknown) {
+  const me = need(me0, 'hosp');
+  const cs = z.array(z.string()).min(1).parse(codes);
+  const patch = await caretakerPatch(R, me, z.string().min(1).parse(caretaker));
+  const ps = await Promise.all(cs.map((c) => ownPatient(R, me, c)));
+  // every selected patient must have >=1 topic with >=1 day (go3)
+  const tks = await R.topics.listByPatients(ps.map((p) => p.id));
+  if (!ps.every((p) => tks.some((t) => t.patient_id === p.id && t.days.length))) throw new Invalid('ผู้ป่วยทุกคนต้องมีหัวข้อการตรวจและวันตรวจอย่างน้อย 1 หัวข้อ');
+  for (const p of ps) await R.patients.update(p.id, patch);
+}
+
+export async function changeCaretaker(R: Repos, me0: ProfileRow | null, code: unknown, caretaker: unknown) {
+  const me = need(me0, 'hosp');
+  const p = await ownPatient(R, me, z.string().parse(code));
+  await R.patients.update(p.id, await caretakerPatch(R, me, z.string().min(1).parse(caretaker)));
+}
+
+// ---------- hosp: topics ----------
+const FieldIn = z.object({
+  l: z.string().trim().min(1),
+  k: z.enum(['text', 'num', 'check', 'photo', 'one', 'many', 'gps', 'sign']),
+  rq: z.union([z.literal(0), z.literal(1)]),
+  u: z.string().optional(),
+  o: z.array(z.string()).optional(),
+});
+export const TopicIn = z.object({
+  id: z.string().optional(),
+  n: z.string().trim().min(1),
+  s: z.string().regex(/^[ชกย]{1,3}$/),
+  f: z.array(FieldIn),
+  d: z.record(z.string(), z.array(z.number().int().min(1).max(31))),
+});
+export async function upsertTopic(R: Repos, me0: ProfileRow | null, code: string, raw: unknown) {
+  const me = need(me0, 'hosp');
+  const p = await ownPatient(R, me, code);
+  const t = TopicIn.parse(raw);
+  const f: Field[] = t.f.map((z0) => ({ ...z0, l: z0.l.trim(), o: (z0.o || []).map((s) => s.trim()).filter(Boolean) }));
+  if (f.some((x) => (x.k === 'one' || x.k === 'many') && (x.o || []).length < 2)) throw new Invalid('ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก');
+  const s = [...'ชกย'].filter((c) => t.s.includes(c)).join('');
+  const { TY, TM } = todayParts();
+  const days = [...new Set(Object.entries(t.d).flatMap(([o, ds]) => ds.map((d) => offsetToDay(Number(o), d, TY, TM))))].sort();
+  if (!days.length) throw new Invalid('เลือกวันที่ต้องตรวจอย่างน้อย 1 วัน');
+  if (t.id) {
+    const cur = await R.topics.byId(t.id);
+    if (!cur || cur.patient_id !== p.id) throw new Forbidden('topic');
+    await R.topics.update(t.id, { name: t.n, rounds: s, fields: f }, days);
+  } else {
+    const n = (await R.topics.listByPatients([p.id])).length;
+    await R.topics.create({ patient_id: p.id, position: n ? Math.max(...(await R.topics.listByPatients([p.id])).map((x) => x.position)) + 1 : 0, name: t.n, rounds: s, fields: f }, days);
+  }
+}
+
+export async function deleteTopic(R: Repos, me0: ProfileRow | null, topicId: unknown) {
+  const me = need(me0, 'hosp');
+  const t = await R.topics.byId(z.string().parse(topicId));
+  if (!t) throw new Forbidden('topic');
+  const p = await R.patients.byId(t.patient_id);
+  if (!p || p.facility_id !== me.facility_id) throw new Forbidden('topic');
+  await R.topics.delete(t.id);
+}
+
+// ---------- visits ----------
+export const SubmitIn = z.object({ code: z.string(), round: z.string(), values: z.record(z.string(), z.union([z.string(), z.boolean()])), paths: z.record(z.string(), z.string()).default({}) });
+
+/** Builds answers exactly like the Reference doRec() and validates like saveRec(). */
+export function buildAnswers(E: Engine, code: string, values: Record<string, string | boolean>) {
+  const p = E.pt(code)!;
+  const sp = E.recSpec(p);
+  const r: Answer[] = [];
+  let bad = 0;
+  sp.T.forEach((o) =>
+    (o.t.f || []).forEach((f, fi) => {
+      const id = 'f_' + o.ti + '_' + fi;
+      const raw = values[id];
+      const v0 = f.k === 'check' ? !!raw : String(raw ?? '').trim();
+      let invalid = !!f.rq && !v0;
+      if (!invalid && f.k === 'num' && v0 && !NUM_RE.test(String(v0))) invalid = true;
+      if (invalid) bad++;
+      let v = f.k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
+      if (f.k === 'num' && v && f.u) v += ' ' + f.u;
+      r.push({ t: o.t.n, l: f.l, k: f.k, v: v || '-' });
+    }),
+  );
+  return { sp, r, bad };
+}
+
+export async function submitVisit(
+  R: Repos,
+  me0: ProfileRow | null,
+  raw: unknown,
+  at: { iso: string },
+  storeSign: (patientId: string, dataUrl: string) => Promise<string>,
+) {
+  const me = need(me0, 'cg', 'hosp');
+  const i = SubmitIn.parse(raw);
+  const p = await ownPatient(R, me, i.code);
+  if (me.role === 'hosp' && p.assignee_type !== 'hosp') throw new Forbidden('hosp may record only HOSP-assigned patients');
+  const W = await loadWorld(R, me);
+  const E = new Engine(W);
+  const { sp, r, bad } = buildAnswers(E, i.code, i.values);
+  if (sp.c !== i.round) throw new Invalid('out-of-order round');
+  if (bad) throw new Invalid('กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
+  // evidence files: photos were uploaded beforehand (paths), signatures are uploaded here
+  let k = 0;
+  for (const o of sp.T)
+    for (let fi = 0; fi < (o.t.f || []).length; fi++) {
+      const a = r[k++],
+        id = 'f_' + o.ti + '_' + fi;
+      if (a.k === 'photo' && i.paths[id]) a.path = i.paths[id];
+      if (a.k === 'sign' && a.v !== '-' && a.v.startsWith('data:image/png')) {
+        a.path = await storeSign(p.id, a.v);
+        a.v = 'ลายเซ็น';
+      }
+    }
+  return R.visits.create({
+    patient_id: p.id,
+    recorded_by_type: me.role === 'hosp' ? 'hosp' : 'cg',
+    recorded_by: me.id,
+    visited_at: at.iso,
+    round: sp.c || null,
+    status: 'ตรวจแล้ว',
+    answers: r,
+    legacy: null,
+    comment: '',
+  });
+}
+
+export async function saveVisitComment(R: Repos, me0: ProfileRow | null, id: unknown, cm: unknown) {
+  const me = need(me0, 'hosp');
+  const v = await R.visits.byId(z.string().parse(id));
+  if (!v) throw new Forbidden('visit');
+  const p = await R.patients.byId(v.patient_id);
+  if (!p || p.facility_id !== me.facility_id) throw new Forbidden('visit');
+  await R.visits.setComment(v.id, z.string().parse(cm));
+}
+
+export async function uploadVisitFile(R: Repos, me0: ProfileRow | null, code: string, name: string, bytes: Uint8Array, type: string) {
+  const me = need(me0, 'cg', 'hosp');
+  const p = await ownPatient(R, me, code);
+  if (me.role === 'hosp' && p.assignee_type !== 'hosp') throw new Forbidden();
+  const safe = name.replace(/[^\w.-]+/g, '_').slice(-80);
+  return R.files.put(`${p.id}/${Date.now()}-${safe}`, bytes, type || 'application/octet-stream');
+}
+
+export { defF, tdays };

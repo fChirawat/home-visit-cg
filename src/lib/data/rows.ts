@@ -1,0 +1,80 @@
+// Database row shapes (snake_case, mirrors supabase/migrations/0001_init.sql).
+import type { Answer, Field } from '@/lib/domain/types';
+
+export type FacilityRow = { id: string; code: string; name: string; email: string; status: string; created_at?: string };
+export type ProfileRow = {
+  id: string;
+  role: 'admin' | 'hosp' | 'cg';
+  facility_id: string | null;
+  code: string | null;
+  display_name: string;
+  email: string;
+  status?: string;
+  created_at?: string;
+};
+export type PatientRow = {
+  id: string;
+  code: string;
+  facility_id: string;
+  name: string;
+  phone: string;
+  address: string;
+  age: string;
+  sex: string;
+  citizen_id: string;
+  level_group: string;
+  disease: string;
+  relative_name: string;
+  relative_relation: string;
+  relative_phone: string;
+  symptom: string;
+  assignee_type: 'cg' | 'hosp' | null;
+  assigned_cg_id: string | null;
+  created_at?: string;
+};
+export type TopicRow = { id: string; patient_id: string; position: number; name: string; rounds: string; fields: Field[]; created_at?: string };
+export type TopicDayRow = { topic_id: string; day: string };
+export type Legacy = { bp: string; hr: string; tp: string; sy: string; ac: string; nt: string; ev: number };
+export type VisitRow = {
+  id: string;
+  patient_id: string;
+  recorded_by_type: 'cg' | 'hosp';
+  recorded_by: string | null;
+  visited_at: string;
+  round: string | null;
+  status: string;
+  answers: Answer[] | null;
+  legacy: Legacy | null;
+  comment: string;
+  created_at: string;
+};
+
+export type SeedData = {
+  facilities: FacilityRow[];
+  profiles: ProfileRow[];
+  patients: PatientRow[];
+  topics: TopicRow[];
+  topicDays: TopicDayRow[];
+  visits: VisitRow[];
+  demoPassword: string;
+};
+
+export type PatientPatch = Partial<
+  Pick<
+    PatientRow,
+    | 'name'
+    | 'phone'
+    | 'address'
+    | 'age'
+    | 'sex'
+    | 'citizen_id'
+    | 'level_group'
+    | 'disease'
+    | 'relative_name'
+    | 'relative_relation'
+    | 'relative_phone'
+    | 'symptom'
+    | 'assignee_type'
+    | 'assigned_cg_id'
+  >
+>;

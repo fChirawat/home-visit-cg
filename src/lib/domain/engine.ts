@@ -1,0 +1,319 @@
+// Pure domain logic — a line-by-line TypeScript port of the Reference's final function definitions.
+// No I/O. Shared by server (validation) and client (rendering).
+import { AB, DAYF, MN, PRN, TL } from '@/lib/format/thai';
+import type { Field, Patient, Role, Today, Topic, Visit, World } from './types';
+
+export const RND = 'ชกย';
+export const PRESET = ['วัดความดันโลหิต', 'วัดชีพจร', 'วัดอุณหภูมิ', 'ดูแลการรับประทานยา', 'ฝึกการทรงตัวและกายภาพ', 'อื่นๆ'];
+export const SECP = ['อื่นๆ', 'ดูแลการรับประทานยา', 'ฝึกการทรงตัวและกายภาพ'];
+export const pmSec = (n: string) => SECP.includes(n);
+export const KN: Record<string, string> = {
+  text: 'พิมพ์ข้อความ',
+  num: 'ตัวเลข',
+  check: 'ติ๊กถูก',
+  photo: 'ถ่ายรูป',
+  one: 'เลือกหนึ่งข้อ',
+  many: 'เลือกหลายข้อ',
+  gps: 'พิกัดตำแหน่ง',
+  sign: 'ลายเซ็นผู้ป่วย',
+};
+export const NUM_RE = /^-?\d+(\.\d+)?$/;
+
+/** Topic days for a month offset (Reference `mkd` proxy: missing offsets read as []). */
+export const tdays = (t: Pick<Topic, 'd'>, i: number): number[] => t.d[i] || [];
+
+/** nd(t): number of scheduled days across all offsets */
+export const nd = (t: Pick<Topic, 'd'>) => Object.values(t.d).reduce((a, v) => a + v.length, 0);
+export const tsum = (t: Topic) => `${t.n} · ${t.s.length} ครั้งต่อวัน (${TL(t.s)}) · ${nd(t)} วัน`;
+
+/** defF(name, sample) */
+export function defF(n: string, smp?: boolean | number): Field[] {
+  const N = (l: string, u: string): Field => ({ l, k: 'num', u, rq: 1 });
+  const f: Field[] = [];
+  if (/ความดัน/.test(n)) f.push(N('ความดันตัวบน', 'mmHg'), N('ความดันตัวล่าง', 'mmHg'));
+  if (/ชีพจร/.test(n)) f.push(N('ชีพจร', 'ครั้ง/นาที'));
+  if (/อุณหภูมิ/.test(n)) f.push(N('อุณหภูมิ', '°C'));
+  if (smp && !f.length && /ยา/.test(n)) f.push({ l: n, k: 'check', rq: 0 });
+  return f;
+}
+
+/** CG code: 'CG' + prefix(yy BE + mm) + nnn */
+export function nextCgCode(count: number, today: Today, prefix?: string) {
+  const pf = prefix && /^\d{4}$/.test(prefix) ? prefix : String(today.TY + 543).slice(-2) + String(today.TM + 1).padStart(2, '0');
+  return 'CG' + pf + String(count + 1).padStart(3, '0');
+}
+
+export const nextPatientCode = (count: number) => 'PT' + String(count + 1).padStart(3, '0');
+
+/** Wizard text helpers */
+export function pmTmTxt(s: string) {
+  const a = [...s].map((c) => PRN[c]);
+  return a.length < 3 ? a.join('และ') : a.slice(0, -1).join(' ') + ' และ' + a[a.length - 1];
+}
+
+export class Engine {
+  TY: number;
+  TM: number;
+  TD: number;
+  PT: Patient[];
+  V: Visit[];
+  W: World;
+  R: Role;
+  ME: string;
+
+  constructor(w: World) {
+    this.W = w;
+    this.TY = w.today.TY;
+    this.TM = w.today.TM;
+    this.TD = w.today.TD;
+    this.PT = w.PT;
+    this.V = w.V;
+    this.R = w.role;
+    this.ME = w.me;
+  }
+
+  mon(i: number) {
+    const d = new Date(this.TY, this.TM + i, 1);
+    return { y: d.getFullYear(), m: d.getMonth(), n: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), l: MN[d.getMonth()] + ' ' + (d.getFullYear() + 543) };
+  }
+  ok(i: number, d: number) {
+    return i > 0 || (i === 0 && d > this.TD);
+  }
+  first(i: number) {
+    const M = this.mon(i);
+    return new Date(M.y, M.m, 1).getDay();
+  }
+  wday(i: number, d: number) {
+    const M = this.mon(i);
+    return new Date(M.y, M.m, d).getDay();
+  }
+  colDays(MI: number, w: number) {
+    const M = this.mon(MI),
+      r: number[] = [];
+    for (let d = 1; d <= M.n; d++) if (this.ok(MI, d) && new Date(M.y, M.m, d).getDay() === w) r.push(d);
+    return r;
+  }
+  pmAll(mi: number) {
+    const M = this.mon(mi),
+      r: number[] = [];
+    for (let d = 1; d <= M.n; d++) if (this.ok(mi, d)) r.push(d);
+    return r;
+  }
+  pmWd(mi: number, w: number) {
+    const M = this.mon(mi);
+    return this.pmAll(mi).filter((d) => new Date(M.y, M.m, d).getDay() === w);
+  }
+
+  pt(id: string) {
+    return this.PT.find((p) => p.id === id);
+  }
+  pn(id: string) {
+    const p = this.pt(id);
+    return p ? p.n : '';
+  }
+  cn(c: string) {
+    return c === 'HOSP' ? this.W.hospName : (this.W.CGS.find((g) => g.c === c) || { n: 'ยังไม่มี CG' }).n;
+  }
+  cl(c: string) {
+    return c === 'HOSP' ? this.cn(c) : 'CG: ' + this.cn(c);
+  }
+
+  sch(p: Patient, i: number) {
+    const o: Record<number, string> = {};
+    (p.tk || []).forEach((t) =>
+      tdays(t, i).forEach((d) => {
+        o[d] = [...RND].filter((c) => (o[d] || '').includes(c) || (t.s || '').includes(c)).join('');
+      }),
+    );
+    return o;
+  }
+
+  vd(v: Visit) {
+    return { y: +(v.d.match(/25\d\d/) || ['2569'])[0] - 543, m: AB.findIndex((a) => v.d.includes(a)), d: parseInt(v.d) };
+  }
+  isToday(v: Visit) {
+    const k = this.vd(v);
+    return k.y === this.TY && k.m === this.TM && k.d === this.TD;
+  }
+  todayVisits(p: Patient) {
+    return this.V.filter((v) => v.p === p.id && this.isToday(v));
+  }
+  vTime(v: Visit) {
+    return v.d.split(' · ')[1] || '';
+  }
+
+  sinfo(p: Patient): { c: string; t: string; part?: [number, number] } {
+    const k0 = (v: Visit) => v.p === p.id && this.isToday(v);
+    {
+      const n = (this.sch(p, 0)[this.TD] || '').length,
+        r = this.V.filter(k0).length;
+      if (r && n > r) return { c: 'รอตรวจ', t: 'วันนี้ตรวจแล้ว ' + r + '/' + n + ' รอบ', part: [r, n] };
+    }
+    if (this.V.some(k0)) return { c: 'ตรวจแล้ว', t: 'วันนี้ตรวจแล้ว' };
+    const s0 = this.sch(p, 0);
+    if (this.TD in s0) return { c: 'รอตรวจ', t: 'รอตรวจวันนี้ตอน' + TL(s0[this.TD]).replace(/, /g, ' และ ') };
+    for (let i = 0; i < 24; i++) {
+      const s = this.sch(p, i),
+        M = this.mon(i),
+        ds = Object.keys(s)
+          .map(Number)
+          .filter((d) => this.ok(i, d))
+          .sort((a, b) => a - b);
+      if (ds.length) {
+        const d = ds[0];
+        return { c: 'รอตรวจ', t: `รอตรวจวัน${DAYF[new Date(M.y, M.m, d).getDay()]}ที่ ${d} ${M.l}` };
+      }
+    }
+    const l = this.V.find((v) => v.p === p.id);
+    return l ? { c: 'ตรวจแล้ว', t: 'ตรวจล่าสุด ' + l.d.split(' · ')[0] } : { c: 'รอตรวจ', t: 'ยังไม่มีนัดตรวจ' };
+  }
+
+  sdl(p: Patient) {
+    const k0 = (v: Visit) => v.p === p.id && this.isToday(v);
+    if (this.V.some(k0) || this.TD in this.sch(p, 0)) return 'วันนี้';
+    for (let i = 0; i < 24; i++) {
+      const s = this.sch(p, i),
+        M = this.mon(i),
+        ds = Object.keys(s)
+          .map(Number)
+          .filter((d) => this.ok(i, d))
+          .sort((a, b) => a - b);
+      if (ds.length) {
+        const d = ds[0];
+        return `${DAYF[new Date(M.y, M.m, d).getDay()]}ที่ ${d} ${AB[M.m]}`;
+      }
+    }
+    const l = this.V.find((v) => v.p === p.id);
+    return l ? l.d.split(' · ')[0] : 'ยังไม่มีนัด';
+  }
+
+  /** chipL data: rounds today -> {rl2, chips} else null (falls back to chipD) */
+  chipLData(p: Patient) {
+    const q = [...(this.sch(p, 0)[this.TD] || '')];
+    if (!q.length) return null;
+    const r = this.todayVisits(p).length;
+    return { rl2: r >= q.length ? 'ตรวจแล้ววันนี้' : 'รอตรวจวันนี้', chips: q.map((c, i) => ({ cls: i < r ? 'o' : 'w', t: 'ตรวจ' + PRN[c] })) };
+  }
+
+  /** chipD data */
+  chipDData(p: Patient, si: { c: string; part?: [number, number] }) {
+    if (si.part) {
+      const q = [...(this.sch(p, 0)[this.TD] || '')],
+        r = si.part[0];
+      return {
+        part: q
+          .slice(0, r)
+          .map((c) => ({ cls: 'g', t: `${PRN[c]}ตรวจแล้ว` }))
+          .concat(q.slice(r).map((c) => ({ cls: 'a', t: `${PRN[c]}ยังไม่ได้ตรวจ` }))),
+      };
+    }
+    const s = this.sdl(p);
+    return { cls: si.c === 'รอตรวจ' && s !== 'วันนี้' ? 'wh' : { รอตรวจ: 'w', ตรวจแล้ว: 'o' }[si.c] || '', t: si.c + ' · ' + s };
+  }
+
+  hCnt(L: Patient[]) {
+    return L.reduce(
+      (o, p) => {
+        const q = (this.sch(p, 0)[this.TD] || '').length,
+          r = this.todayVisits(p).length;
+        o.t += Math.max(q, r);
+        o.d += Math.min(q ? q : r, r);
+        return o;
+      },
+      { t: 0, d: 0 },
+    );
+  }
+
+  recSpec(p: Patient) {
+    const sq = [...(this.sch(p, 0)[this.TD] || '')],
+      r = this.todayVisits(p).length,
+      c = sq[r] || '';
+    return { c, T: p.tk.map((t, ti) => ({ t, ti })).filter((o) => tdays(o.t, 0).includes(this.TD) && (!c || o.t.s.includes(c))) };
+  }
+
+  /** cs(o,d) for month MI */
+  cs(p: Patient, d: number, MI: number) {
+    const M = this.mon(MI),
+      rc = this.V.filter((v) => {
+        const k = this.vd(v);
+        return v.p === p.id && k.y === M.y && k.m === M.m && k.d === d;
+      }).length,
+      rq = (this.sch(p, MI)[d] || '').length;
+    return { rc, rq, full: rc > 0 && (!rq || rc >= rq), txt: rc === 0 ? 'ยังไม่ได้ตรวจ' : rq && rc < rq ? `ตรวจแล้ว ${rc}/${rq} ช่วง` : 'ตรวจแล้ว' };
+  }
+
+  visitsOn(p: Patient, M: { y: number; m: number }, d: number) {
+    return this.V.filter((v) => {
+      const z = this.vd(v);
+      return v.p === p.id && z.y === M.y && z.m === M.m && z.d === d;
+    });
+  }
+
+  /** hAppts(): appointments of month MI (round-order matching). */
+  hAppts(MI: number, HFC: string, HFP: string) {
+    const M = this.mon(MI),
+      L: Appt[] = [];
+    const tm = (v: Visit) => v.d.split('·')[1] || '';
+    this.PT.forEach((p) => {
+      const s = this.sch(p, MI);
+      Object.keys(s).forEach((k) => {
+        const d = +k,
+          rc = this.visitsOn(p, M, d).sort((a, b) => tm(a).localeCompare(tm(b)));
+        [...s[d]].forEach((c, i) => {
+          const done = i < rc.length;
+          L.push({ d, p, c, done, v: done ? rc[Math.min(i, rc.length - 1)] : null });
+        });
+      });
+    });
+    this.V.forEach((v) => {
+      const z = this.vd(v);
+      if (z.y !== M.y || z.m !== M.m) return;
+      const p = this.PT.find((p) => p.id === v.p);
+      if (!p || (this.sch(p, MI)[z.d] || '').length) return;
+      L.push({ d: z.d, p, c: '', t: tm(v).trim(), done: true, v });
+    });
+    return L.filter((a) => (this.R !== 'cg' || a.p.g === this.ME) && (!HFC || a.p.g === HFC) && (!HFP || a.p.id === HFP)).sort(
+      (a, b) => a.d - b.d || RND.indexOf(a.c) - RND.indexOf(b.c) || a.p.n.localeCompare(b.p.n, 'th'),
+    );
+  }
+
+  /** recBtn(L,a): whether a 'บันทึกผล' button shows for appointment a. */
+  recBtnOn(L: Appt[], a: Appt, MI: number) {
+    if (!(this.R === 'cg' || (this.R === 'hosp' && a.p.g === 'HOSP')) || a.done || MI !== 0 || a.d !== this.TD) return false;
+    const f = L.find((z) => !z.done);
+    return !f || f.c === a.c;
+  }
+
+  /** todayH(): grouped rows of today's appointments. */
+  todayH() {
+    const M = this.mon(0),
+      L: { p: Patient; lab: string; v?: Visit }[] = [];
+    const tm = (v: Visit) => v.d.split('·')[1] || '';
+    this.PT.filter((p) => this.R !== 'cg' || p.g === this.ME).forEach((p) => {
+      const sq = this.sch(p, 0)[this.TD] || '',
+        rc = this.visitsOn(p, M, this.TD).sort((a, b) => tm(a).localeCompare(tm(b)));
+      if (sq) [...sq].forEach((c, i) => L.push({ p, lab: PRN[c], v: rc[i] }));
+      else rc.forEach((v) => L.push({ p, lab: '-', v }));
+    });
+    const g: Record<string, typeof L> = {};
+    L.forEach((a) => {
+      const k = a.p.g || '';
+      (g[k] = g[k] || []).push(a);
+    });
+    return Object.keys(g).map((k) => {
+      const rows = g[k].sort((a, b) => a.p.n.localeCompare(b.p.n, 'th') || RND.indexOf(a.lab) - RND.indexOf(b.lab));
+      let last = '';
+      return {
+        k,
+        rows: rows.map((a) => {
+          const first = a.p.id !== last,
+            nx = rows.find((z) => z.p.id === a.p.id && !z.v);
+          last = a.p.id;
+          return { ...a, first, isNext: nx === a };
+        }),
+      };
+    });
+  }
+}
+
+export type Appt = { d: number; p: Patient; c: string; t?: string; done: boolean; v: Visit | null };

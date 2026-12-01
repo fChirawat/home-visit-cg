@@ -1,0 +1,184 @@
+'use client';
+// recFld(id, f, d): one field of the record form (also used by the form preview).
+import { useEffect, useRef } from 'react';
+import type { Field } from '@/lib/domain/types';
+import { Btn, RQ, msg } from './ui';
+
+export type Vals = Record<string, string | boolean>;
+
+function Sign({ id, v, set }: { id: string; v: string; set: (id: string, v: string) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!,
+      g = c.getContext('2d');
+    if (!g) return;
+    g.lineWidth = 3;
+    g.lineCap = 'round';
+    g.strokeStyle = '#000';
+    if (v && v.startsWith('data:')) {
+      const im = new Image();
+      im.onload = () => g.drawImage(im, 0, 0, c.width, c.height);
+      im.src = v;
+    }
+    let dn = 0;
+    const pt = (e: PointerEvent) => {
+      const r = c.getBoundingClientRect();
+      return [((e.clientX - r.left) * c.width) / r.width, ((e.clientY - r.top) * c.height) / r.height];
+    };
+    c.onpointerdown = (e) => {
+      dn = 1;
+      try {
+        c.setPointerCapture(e.pointerId);
+      } catch {
+        /* synthetic events */
+      }
+      const [a, b] = pt(e);
+      g.beginPath();
+      g.moveTo(a, b);
+      g.lineTo(a + 0.1, b + 0.1);
+      g.stroke();
+    };
+    c.onpointermove = (e) => {
+      if (!dn) return;
+      const [a, b] = pt(e);
+      g.lineTo(a, b);
+      g.stroke();
+    };
+    c.onpointerup = () => {
+      if (!dn) return;
+      dn = 0;
+      set(id, c.toDataURL());
+    };
+  }, []);
+  const clr = () => {
+    const c = ref.current!;
+    c.getContext('2d')?.clearRect(0, 0, c.width, c.height);
+    set(id, '');
+  };
+  return (
+    <>
+      <input type="hidden" id={id} data-f="1" data-k="sign" value={v} readOnly />
+      <canvas className="sg" id={'c_' + id} width={600} height={240} ref={ref}></canvas>
+      <div className="ac">
+        <Btn l="ล้างลายเซ็น" on={clr} s />
+      </div>
+    </>
+  );
+}
+
+export function RecFld({
+  id,
+  f,
+  vals,
+  set,
+  inv,
+  onFile,
+}: {
+  id: string;
+  f: Field;
+  vals: Vals;
+  set: (id: string, v: string | boolean) => void;
+  inv?: Record<string, boolean>;
+  onFile?: (id: string, file: File | null) => void;
+}) {
+  const v = vals[id] == null ? '' : vals[id];
+  const sv = String(v);
+  const lb = (
+    <>
+      {f.rq ? RQ(f.l) : f.l}
+      {f.k === 'num' && f.u ? ' (' + f.u + ')' : ''}
+    </>
+  );
+  const ai = inv && id in inv ? String(inv[id]) : undefined;
+  const dat = { 'data-f': '1', 'data-k': f.k, ...(f.rq ? { 'data-rq': '1' } : {}) };
+  const hid = <input type="hidden" id={id} {...dat} value={sv} readOnly />;
+  if (f.k === 'check')
+    return (
+      <div className="qf" id={'w_' + id} aria-invalid={ai as 'true' | 'false' | undefined}>
+        <label className="ckl">
+          <input type="checkbox" id={id} {...dat} checked={!!v} onChange={(e) => set(id, e.target.checked)} /> {lb}
+        </label>
+      </div>
+    );
+  let b: React.ReactNode;
+  if (f.k === 'text') b = <input type="text" id={id} {...dat} value={sv} onChange={(e) => set(id, e.target.value)} />;
+  else if (f.k === 'num') b = <input type="text" inputMode="decimal" placeholder="ตัวเลข" id={id} {...dat} value={sv} onChange={(e) => set(id, e.target.value)} />;
+  else if (f.k === 'photo')
+    b = (
+      <>
+        {hid}
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={(e) => {
+            const file = e.target.files && e.target.files[0];
+            onFile?.(id, file || null);
+            set(id, file ? file.name : '');
+          }}
+        />{' '}
+        <small id={'s_' + id}>{sv ? sv : 'ยังไม่ได้แนบรูป'}</small>
+      </>
+    );
+  else if (f.k === 'gps')
+    b = (
+      <>
+        {hid}
+        <div className="ac">
+          <Btn
+            l="ใช้ตำแหน่งปัจจุบัน"
+            on={() => {
+              if (!navigator.geolocation) return msg('อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง');
+              navigator.geolocation.getCurrentPosition(
+                (p) => set(id, p.coords.latitude.toFixed(5) + ', ' + p.coords.longitude.toFixed(5)),
+                () => msg('ขอตำแหน่งไม่สำเร็จ ตรวจสอบว่าอนุญาตให้เข้าถึงตำแหน่งแล้ว'),
+              );
+            }}
+            s
+          />
+          <small id={'s_' + id}>{sv ? sv : 'ยังไม่ได้บันทึกพิกัด'}</small>
+        </div>
+      </>
+    );
+  else if (f.k === 'one')
+    b = (
+      <>
+        {hid}
+        {(f.o || []).map((o) => (
+          <label className="opt" key={o}>
+            <input className="hp" type="radio" name={'o_' + id} value={o} checked={sv === o} onChange={(e) => set(id, e.target.value)} /> {o}
+          </label>
+        ))}
+      </>
+    );
+  else if (f.k === 'many') {
+    const s = sv.split(', ');
+    b = (
+      <>
+        {hid}
+        {(f.o || []).map((o) => (
+          <label className="opt" key={o}>
+            <input
+              className="hp"
+              type="checkbox"
+              name={'o_' + id}
+              value={o}
+              checked={s.includes(o)}
+              onChange={(e) => {
+                const cur = (f.o || []).filter((x) => (x === o ? e.target.checked : s.includes(x)));
+                set(id, cur.join(', '));
+              }}
+            />{' '}
+            {o}
+          </label>
+        ))}
+      </>
+    );
+  } else b = <Sign id={id} v={sv} set={(i, x) => set(i, x)} />;
+  return (
+    <div className="qf" id={'w_' + id} aria-invalid={ai as 'true' | 'false' | undefined}>
+      <div className="ql">{lb}</div>
+      {b}
+    </div>
+  );
+}

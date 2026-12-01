@@ -1,0 +1,159 @@
+'use client';
+// cg.rec / hosp.rec — topic-driven record form with draft-then-send (drafts persist in sessionStorage, §14.5).
+import { useEffect, useRef, useState } from 'react';
+import { NUM_RE } from '@/lib/domain/engine';
+import { RN } from '@/lib/format/thai';
+import { submitVisit, uploadVisitFile } from '@/app/actions';
+import { useApp } from './App';
+import { Btn, Head, msg } from './ui';
+import { RecFld, type Vals } from './recfld';
+
+const key = (code: string) => 'hv_drf_' + code;
+const readDraft = (code: string): Vals | null => {
+  try {
+    const s = sessionStorage.getItem(key(code));
+    return s ? JSON.parse(s) : null;
+  } catch {
+    return null;
+  }
+};
+
+export function RecordPage() {
+  const { E, W, R, x, bk, cf, go } = useApp();
+  const p = W.PT.find((z) => z.id === x);
+  const [vals, setVals] = useState<Vals>({});
+  const [drf, setDrf] = useState<Vals | null>(null);
+  const [inv, setInv] = useState<Record<string, boolean>>({});
+  const [ready, setReady] = useState(false);
+  const files = useRef<Record<string, File | null>>({});
+  useEffect(() => {
+    if (!x) return;
+    const d = readDraft(x);
+    setDrf(d);
+    setVals(d ? { ...d } : {});
+    setReady(true);
+  }, [x]);
+  if (!p) return null;
+  const sp = E.recSpec(p);
+  const ids: { id: string; k: string }[] = [];
+  sp.T.forEach((o) => (o.t.f || []).forEach((f, fi) => ids.push({ id: 'f_' + o.ti + '_' + fi, k: f.k })));
+  const cur = (id: string, k: string) => (vals[id] == null ? (k === 'check' ? false : '') : vals[id]);
+  const ok = !!drf && ids.every(({ id, k }) => (drf[id] == null ? (k === 'check' ? false : '') : drf[id]) === cur(id, k));
+  const set = (id: string, v: string | boolean) => setVals((o) => ({ ...o, [id]: v }));
+
+  const saveDraft = () => {
+    const d: Vals = {};
+    ids.forEach(({ id, k }) => (d[id] = cur(id, k)));
+    try {
+      sessionStorage.setItem(key(p.id), JSON.stringify(d));
+    } catch {
+      /* storage unavailable: keep in memory */
+    }
+    setDrf(d);
+    msg('บันทึกร่างแล้ว (ยังไม่ได้ส่ง)');
+  };
+
+  const saveRec = () => {
+    let bad = 0;
+    const iv: Record<string, boolean> = {};
+    sp.T.forEach((o) =>
+      (o.t.f || []).forEach((f, fi) => {
+        const id = 'f_' + o.ti + '_' + fi;
+        const raw = cur(id, f.k);
+        const v = f.k === 'check' ? raw : String(raw).trim();
+        let bd = !!f.rq && !v;
+        if (!bd && f.k === 'num' && v && !NUM_RE.test(String(v))) bd = true;
+        iv[id] = bd;
+        if (bd) bad++;
+      }),
+    );
+    setInv(iv);
+    if (bad) return msg('กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
+    cf(
+      'ยืนยันส่งผลการเยี่ยมไหม?',
+      <>
+        <div className="dt">
+          <small>ผู้ป่วย</small>
+          {E.pn(p.id)}
+          {sp.c ? ' · รอบ' + RN[sp.c] : ''}
+        </div>
+        <div className="dt">
+          <small>หัวข้อที่บันทึก</small>
+          {sp.T.length} หัวข้อ
+        </div>
+        <div className="dt">
+          <small>สถานะจะเปลี่ยนเป็น</small>
+          <b>ตรวจแล้ว</b>
+        </div>
+      </>,
+      'ยืนยันส่ง',
+      async () => {
+        const paths: Record<string, string> = {};
+        for (const [id, f] of Object.entries(files.current)) {
+          if (!f) continue;
+          const fd = new FormData();
+          fd.append('file', f);
+          fd.append('code', p.id);
+          const u = await uploadVisitFile(fd);
+          if (u.ok && u.data) paths[id] = u.data;
+        }
+        const values: Record<string, string | boolean> = {};
+        ids.forEach(({ id, k }) => (values[id] = cur(id, k)));
+        const r = await submitVisit({ code: p.id, round: sp.c, values, paths });
+        if (!r.ok) return msg(r.error);
+        try {
+          sessionStorage.removeItem(key(p.id));
+        } catch {
+          /* ignore */
+        }
+        msg('ส่งผลการเยี่ยมเรียบร้อย');
+        go(R === 'cg' ? 'tk' : 'h');
+      },
+    );
+  };
+
+  return (
+    <div className="rcw">
+      <Head t="บันทึกผลการเยี่ยม" s={`${p.n}${sp.c ? ' · รอบ' + RN[sp.c] : ''} · ช่องที่มี * ต้องกรอก`} b={<Btn l="กลับ" on={() => bk(R === 'cg' ? 'tk' : 'h')} s />} />
+      <div className="fm">
+        <div className="nt" id="drf" hidden={!drf}>
+          มีร่างที่บันทึกไว้ (ยังไม่ได้ส่ง)
+        </div>
+        {sp.T.length ? (
+          sp.T.map((o) => (
+            <fieldset key={o.ti}>
+              {(o.t.f || []).length ? (
+                (o.t.f || []).map((f, fi) =>
+                  ready ? (
+                    <RecFld
+                      key={fi}
+                      id={'f_' + o.ti + '_' + fi}
+                      f={f}
+                      vals={vals}
+                      set={set}
+                      inv={inv}
+                      onFile={(id, file) => (files.current[id] = file)}
+                    />
+                  ) : null,
+                )
+              ) : (
+                <div className="nt">หัวข้อ “{o.t.n}” ยังไม่มีช่องให้กรอก</div>
+              )}
+            </fieldset>
+          ))
+        ) : (
+          <div className="nt">ไม่มีหัวข้อในการตรวจที่ตรงกับรอบนี้</div>
+        )}
+        <div className="ac">
+          <button className="btn" id="bsend" onClick={saveRec} disabled={!ok}>
+            ส่งผลการเยี่ยม
+          </button>
+          <Btn l="บันทึก (ยังไม่ส่ง)" on={saveDraft} s />
+        </div>
+        <small className="ex" id="shint" hidden={ok}>
+          กด “บันทึก (ยังไม่ส่ง)” ก่อน จึงจะส่งได้ (ถ้าแก้ข้อมูลหลังบันทึก ต้องบันทึกใหม่)
+        </small>
+      </div>
+    </div>
+  );
+}

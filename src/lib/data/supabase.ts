@@ -1,0 +1,131 @@
+// Supabase repository adapter. Reads/writes go through the signed-in user's client (RLS applies);
+// global counters (codes) use the service-role client because codes must be unique across facilities.
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Repos, TopicWithDays } from './repos';
+import type { FacilityRow, PatientRow, ProfileRow, TopicRow, VisitRow } from './rows';
+
+const BUCKET = 'visit-files';
+
+function must<T>(r: { data: T | null; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data as T;
+}
+
+type TopicJoin = TopicRow & { topic_days: { day: string }[] };
+const toTopic = (t: TopicJoin): TopicWithDays => {
+  const { topic_days, ...rest } = t;
+  return { ...rest, days: (topic_days || []).map((d) => d.day).sort() };
+};
+
+export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos {
+  return {
+    facilities: {
+      async list() {
+        return must(await db.from('facilities').select('*').order('code')) as FacilityRow[];
+      },
+      async byId(id) {
+        return must(await db.from('facilities').select('*').eq('id', id).maybeSingle()) as FacilityRow | null;
+      },
+      async create(f) {
+        return must(await db.from('facilities').insert(f).select('*').single()) as FacilityRow;
+      },
+    },
+    profiles: {
+      async byId(id) {
+        return must(await db.from('profiles').select('*').eq('id', id).maybeSingle()) as ProfileRow | null;
+      },
+      async byEmail(email) {
+        return must(await admin.from('profiles').select('*').ilike('email', email).maybeSingle()) as ProfileRow | null;
+      },
+      async byCode(code) {
+        return must(await admin.from('profiles').select('*').eq('code', code).maybeSingle()) as ProfileRow | null;
+      },
+      async listCgs(fid) {
+        return must(await db.from('profiles').select('*').eq('role', 'cg').eq('facility_id', fid).order('code')) as ProfileRow[];
+      },
+      async countCgs() {
+        const r = await admin.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'cg');
+        if (r.error) throw new Error(r.error.message);
+        return r.count ?? 0;
+      },
+      async create(p) {
+        return must(await admin.from('profiles').insert(p).select('*').single()) as ProfileRow;
+      },
+    },
+    patients: {
+      async listByFacility(fid) {
+        return must(await db.from('patients').select('*').eq('facility_id', fid).order('code')) as PatientRow[];
+      },
+      async listByCg(cgId) {
+        return must(await db.from('patients').select('*').eq('assigned_cg_id', cgId).order('code')) as PatientRow[];
+      },
+      async byCode(code) {
+        return must(await db.from('patients').select('*').eq('code', code).maybeSingle()) as PatientRow | null;
+      },
+      async byId(id) {
+        return must(await db.from('patients').select('*').eq('id', id).maybeSingle()) as PatientRow | null;
+      },
+      async countAll() {
+        const r = await admin.from('patients').select('id', { count: 'exact', head: true });
+        if (r.error) throw new Error(r.error.message);
+        return r.count ?? 0;
+      },
+      async create(p) {
+        return must(await db.from('patients').insert(p).select('*').single()) as PatientRow;
+      },
+      async update(id, patch) {
+        must(await db.from('patients').update(patch).eq('id', id).select('id'));
+      },
+    },
+    topics: {
+      async listByPatients(ids) {
+        if (!ids.length) return [];
+        const rows = must(await db.from('topics').select('*, topic_days(day)').in('patient_id', ids).order('position')) as TopicJoin[];
+        return rows.map(toTopic);
+      },
+      async byId(id) {
+        const r = must(await db.from('topics').select('*, topic_days(day)').eq('id', id).maybeSingle()) as TopicJoin | null;
+        return r ? toTopic(r) : null;
+      },
+      async create(t, days) {
+        const row = must(await db.from('topics').insert(t).select('*').single()) as TopicRow;
+        if (days.length) must(await db.from('topic_days').insert(days.map((day) => ({ topic_id: row.id, day }))).select('day'));
+        return { ...row, days: [...days].sort() };
+      },
+      async update(id, t, days) {
+        must(await db.from('topics').update(t).eq('id', id).select('id'));
+        must(await db.from('topic_days').delete().eq('topic_id', id).select('day'));
+        if (days.length) must(await db.from('topic_days').insert(days.map((day) => ({ topic_id: id, day }))).select('day'));
+      },
+      async delete(id) {
+        must(await db.from('topics').delete().eq('id', id).select('id'));
+      },
+    },
+    visits: {
+      async listByPatients(ids) {
+        if (!ids.length) return [];
+        return must(await db.from('visits').select('*').in('patient_id', ids).order('created_at', { ascending: false })) as VisitRow[];
+      },
+      async byId(id) {
+        return must(await db.from('visits').select('*').eq('id', id).maybeSingle()) as VisitRow | null;
+      },
+      async create(v) {
+        return must(await db.from('visits').insert(v).select('*').single()) as VisitRow;
+      },
+      async setComment(id, comment) {
+        must(await db.from('visits').update({ comment }).eq('id', id).select('id'));
+      },
+    },
+    files: {
+      async put(path, bytes, contentType) {
+        const r = await db.storage.from(BUCKET).upload(path, bytes, { contentType, upsert: false });
+        if (r.error) throw new Error(r.error.message);
+        return path;
+      },
+      async url(path) {
+        const r = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
+        return r.data?.signedUrl ?? '';
+      },
+    },
+  };
+}

@@ -1,0 +1,68 @@
+// Reference-shaped in-memory "world" (the engine operates on these, exactly like the prototype's globals).
+
+export type FieldKind = 'text' | 'num' | 'check' | 'photo' | 'one' | 'many' | 'gps' | 'sign';
+export type Field = { l: string; k: FieldKind; rq: 0 | 1; u?: string; o?: string[] };
+export type Round = 'ช' | 'ก' | 'ย';
+
+/** Topic: `d` maps month offset (relative to today's month) -> day numbers. */
+export type Topic = { id?: string; n: string; s: string; f: Field[]; d: Record<number, number[]> };
+
+export type Patient = {
+  uid?: string;
+  id: string; // code 'PT001'
+  n: string;
+  ph: string;
+  ad: string;
+  age: string;
+  sex: string;
+  cid: string;
+  grp: string;
+  dz: string;
+  rn: string;
+  rr: string;
+  rp: string;
+  d: string; // symptom
+  g: string; // 'CG6911001' | 'HOSP' | ''
+  tk: Topic[];
+};
+
+export type Answer = { t: string; l: string; k: FieldKind | string; v: string; path?: string; url?: string };
+
+export type Visit = {
+  id: string;
+  p: string; // patient code
+  g: string; // CG code | 'HOSP'
+  d: string; // 'D MMM YYYY · HH:mm'
+  s: string;
+  bp: string;
+  hr: string;
+  tp: string;
+  sy: string;
+  ac: string;
+  nt: string;
+  ev: number;
+  cm: string;
+  r?: Answer[];
+};
+
+export type Cg = { uid?: string; c: string; n: string; e: string };
+export type Facility = { uid?: string; n: string; c: string; e: string; s: string };
+
+export type Role = 'admin' | 'hosp' | 'cg';
+
+export type Today = { TY: number; TM: number; TD: number };
+
+/** Serializable snapshot sent from the server to the client page. */
+export type World = {
+  today: Today;
+  role: Role;
+  me: string; // CG code for cg, facility code for hosp, '' for admin
+  meName: string; // display name of the signed-in profile
+  hospName: string; // facility name (cn('HOSP'))
+  PT: Patient[];
+  V: Visit[];
+  CGS: Cg[];
+  AC: Facility[];
+  nextCgCode: string;
+  demo: boolean;
+};

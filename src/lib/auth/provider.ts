@@ -1,0 +1,65 @@
+import 'server-only';
+import { randomUUID } from 'node:crypto';
+import { cookies } from 'next/headers';
+import { env } from '@/lib/env';
+import { memStore } from '@/lib/data/memory';
+import { adminClient, userClient } from '@/lib/data/supabase-client';
+import { SESSION_COOKIE, sign, unsign } from './sign';
+
+/** Auth abstraction so the app can move off Supabase Auth later (see README). */
+export interface AuthProvider {
+  signIn(email: string, password: string): Promise<string | null>; // -> user id
+  signOut(): Promise<void>;
+  getSession(): Promise<string | null>; // -> user id
+  /** Create the auth user. With `password` the account is usable immediately, otherwise an invite e-mail is sent. */
+  inviteUser(email: string, password?: string): Promise<string>;
+}
+
+const memoryAuth: AuthProvider = {
+  async signIn(email, password) {
+    const s = memStore();
+    const p = s.profiles.find((x) => x.email.toLowerCase() === email.toLowerCase());
+    if (!p || s.passwords.get(p.id) !== password) return null;
+    (await cookies()).set(SESSION_COOKIE, await sign(p.id, env.sessionSecret()), { httpOnly: true, sameSite: 'lax', path: '/' });
+    return p.id;
+  },
+  async signOut() {
+    (await cookies()).delete(SESSION_COOKIE);
+  },
+  async getSession() {
+    return unsign((await cookies()).get(SESSION_COOKIE)?.value, env.sessionSecret());
+  },
+  async inviteUser(_email, password) {
+    const id = randomUUID();
+    if (password) memStore().passwords.set(id, password);
+    return id;
+  },
+};
+
+const supabaseAuth: AuthProvider = {
+  async signIn(email, password) {
+    const db = await userClient();
+    const r = await db.auth.signInWithPassword({ email, password });
+    return r.error || !r.data.user ? null : r.data.user.id;
+  },
+  async signOut() {
+    await (await userClient()).auth.signOut();
+  },
+  async getSession() {
+    const r = await (await userClient()).auth.getUser();
+    return r.data.user?.id ?? null;
+  },
+  async inviteUser(email, password) {
+    const a = adminClient();
+    if (password) {
+      const r = await a.auth.admin.createUser({ email, password, email_confirm: true });
+      if (r.error || !r.data.user) throw new Error(r.error?.message || 'createUser failed');
+      return r.data.user.id;
+    }
+    const r = await a.auth.admin.inviteUserByEmail(email);
+    if (r.error || !r.data.user) throw new Error(r.error?.message || 'invite failed');
+    return r.data.user.id;
+  },
+};
+
+export const auth = (): AuthProvider => (env.backend() === 'memory' ? memoryAuth : supabaseAuth);

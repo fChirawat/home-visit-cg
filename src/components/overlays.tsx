@@ -1,0 +1,119 @@
+'use client';
+import { changeCaretaker } from '@/app/actions';
+import { useApp } from './App';
+import { Btn, msg } from './ui';
+import { HpopDialog } from './calendar';
+import { PpopDialog } from './patient';
+
+/** #ov layer: cf() confirm, cmOpen() caretaker dialog, hPop(), ppop(). */
+export function OvLayer() {
+  const A = useApp();
+  const { G, render } = A;
+  const o = G.ov;
+  if (!o) return null;
+  if (o.k === 'hpop') return <HpopDialog />;
+  if (o.k === 'ppop') return <PpopDialog />;
+  if (o.k === 'cf')
+    return (
+      <div className="mod" role="dialog" aria-modal="true">
+        <div className="dlg" style={{ width: '100%', maxWidth: 480, maxHeight: '90vh', overflow: 'auto' }}>
+          <h3>{o.title}</h3>
+          <div>{o.body}</div>
+          <div className="ac" style={{ marginTop: 16 }}>
+            <Btn
+              l={o.label}
+              on={() => {
+                G.ov = null;
+                render();
+                void o.run();
+              }}
+            />
+            <Btn
+              l="ยกเลิก"
+              on={() => {
+                G.ov = null;
+                render();
+              }}
+              s
+            />
+          </div>
+        </div>
+      </div>
+    );
+  return <CmDialog id={o.id} sel={o.sel} />;
+}
+
+function CmDialog({ id, sel }: { id: string; sel: string | null }) {
+  const { E, W, G, render } = useApp();
+  const p = W.PT.find((z) => z.id === id)!;
+  let t: string, b: string;
+  if (!sel) {
+    t = 'เลือกผู้ดูแลก่อน';
+    b = 'ยืนยัน';
+  } else {
+    const n = E.cn(sel);
+    if (sel === p.g) {
+      t = 'ไม่มีการเปลี่ยนแปลง (ผู้ดูแลคนเดิม)';
+      b = 'ปิด';
+    } else {
+      t = p.g ? `จะเปลี่ยนผู้ดูแลของ ${p.n} จาก ${E.cn(p.g)} เป็น ${n}` : `จะมอบหมาย ${p.n} ให้ ${n}`;
+      b = p.g ? `ยืนยันเปลี่ยนเป็น ${n}` : `ยืนยันมอบหมายให้ ${n}`;
+    }
+  }
+  const cmSave = async () => {
+    if (!sel) return msg('เลือกผู้ดูแลก่อน');
+    if (sel !== p.g) {
+      const r = await changeCaretaker(p.id, sel);
+      if (!r.ok) return msg(r.error);
+      msg('บันทึกผู้ดูแลแล้ว');
+    }
+    G.ov = null;
+    render();
+  };
+  const list = [{ c: 'HOSP', n: 'รพ.สต. (ดูแลเอง)' }, ...W.CGS];
+  return (
+    <div className="mod" role="dialog" aria-modal="true">
+      <div className="dlg" style={{ width: '100%', maxWidth: 480 }}>
+        <h3>เลือกผู้ดูแล</h3>
+        <p className="ex">
+          ผู้ป่วย: {p.n} · ปัจจุบัน: {p.g ? E.cn(p.g) : 'ยังไม่มี CG'}
+        </p>
+        {list.map((g) => (
+          <label className="row" key={g.c}>
+            <input
+              type="radio"
+              name="cgsel"
+              value={g.c}
+              checked={sel === g.c}
+              onChange={() => {
+                G.ov = { k: 'cm', id, sel: g.c };
+                render();
+              }}
+            />
+            <span>
+              {g.n}
+              <small>{g.c === 'HOSP' ? 'เจ้าหน้าที่ รพ.สต. บันทึกผลเอง' : g.c}</small>
+            </span>
+            <em>ดูแลอยู่ {W.PT.filter((x) => x.g === g.c).length} คน</em>
+          </label>
+        ))}
+        <p id="cmt" className="sm">
+          {t}
+        </p>
+        <div className="ac" style={{ marginTop: 12 }}>
+          <button className="btn" id="cmb" onClick={cmSave}>
+            {b}
+          </button>
+          <Btn
+            l="ยกเลิก"
+            on={() => {
+              G.ov = null;
+              render();
+            }}
+            s
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

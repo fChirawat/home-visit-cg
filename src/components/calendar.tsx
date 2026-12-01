@@ -1,0 +1,226 @@
+'use client';
+import type { Appt } from '@/lib/domain/engine';
+import { PRN } from '@/lib/format/thai';
+import { useApp } from './App';
+import { Btn, Chip, Head } from './ui';
+import { DnHead, Spans } from './patient';
+
+/** hRow(a) */
+function HRow({ a, L }: { a: Appt; L: Appt[] }) {
+  const { E, R, G, go } = useApp();
+  return (
+    <div className="hr">
+      <span className="ht">{a.c ? PRN[a.c] : a.t}</span>
+      <span className="hn">
+        <b>{a.p.n}</b>
+        <small>{E.cl(a.p.g)}</small>
+      </span>
+      <span className="ac">
+        <Chip s={a.done ? 'ตรวจแล้ว' : 'รอตรวจ'} />
+        {a.done && a.v ? <Btn l="ดูบันทึก" on={() => go(R === 'cg' ? 'hd' : 'rvd', a.v!.id)} s /> : null}
+        {E.recBtnOn(
+          L.filter((z) => z.d === a.d && z.p.id === a.p.id),
+          a,
+          G.MI,
+        ) ? (
+          <Btn l="บันทึกผล" on={() => go('rec', a.p.id)} s />
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+/** hosp.sc (also hosp.rv) and cg.sc (also cg.hs): the CG variant has no 'มอบหมายงาน' button and no CG filter. */
+export function HCalendar() {
+  const { E, G, R, W, render, go } = useApp();
+  const MI = G.MI,
+    M = E.mon(MI),
+    L = E.hAppts(MI, G.HFC, G.HFP),
+    by: Record<number, Appt[]> = {};
+  L.forEach((a) => (by[a.d] = by[a.d] || []).push(a));
+  const first = E.first(MI),
+    cgs = [...new Set(W.PT.map((p) => p.g).filter(Boolean))],
+    on = !!(G.HFC || G.HFP);
+  const hMI = (n: number) => {
+    G.MI = n;
+    G.HSD = 0;
+    render();
+  };
+  const hToday = () => {
+    G.MI = 0;
+    G.HSD = E.TD;
+    render();
+  };
+  const hSel = (d: number) => {
+    G.HSD = d;
+    G.ov = { k: 'hpop' };
+    render();
+  };
+  const hF = (k?: string, v?: string) => {
+    if (k === 'c') {
+      G.HFC = v!;
+      if (G.HFP && !W.PT.some((p) => p.id === G.HFP && (!v || p.g === v))) G.HFP = '';
+    } else if (k === 'p') G.HFP = v!;
+    else {
+      G.HFC = '';
+      G.HFP = '';
+    }
+    render();
+  };
+  const isCg = R === 'cg';
+  return (
+    <>
+      <Head t="ปฏิทิน" s="แตะวันที่เพื่อดูรายการนัดของวันนั้น" b={isCg ? null : <Btn l="มอบหมายงาน" on={() => go('as')} />} />
+      <div className="card">
+        <div className="hnav">
+          <span></span>
+          <div className="hmid">
+            <Btn l="‹ เดือนก่อน" on={() => hMI(MI - 1)} s />
+            <b>{M.l}</b>
+            <Btn l="วันนี้" on={hToday} s />
+            <Btn l="เดือนถัดไป ›" on={() => hMI(MI + 1)} s />
+          </div>
+          <div className="hflt">
+            <Btn
+              l={'ตัวกรอง' + (on ? ' (กำลังใช้)' : '') + (G.HFO ? ' ‹' : ' ›')}
+              on={() => {
+                G.HFO = !G.HFO;
+                render();
+              }}
+              s
+            />
+            <div className="ac" hidden={!G.HFO}>
+              {isCg ? null : (
+                <label>
+                  CG{' '}
+                  <select value={G.HFC} onChange={(e) => hF('c', e.target.value)}>
+                    <option value="">ทั้งหมด</option>
+                    {cgs.map((g) => (
+                      <option key={g} value={g}>
+                        {E.cn(g)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                ผู้ป่วย{' '}
+                <select value={G.HFP} onChange={(e) => hF('p', e.target.value)}>
+                  <option value="">ทั้งหมด</option>
+                  {W.PT.filter((p) => (R !== 'cg' || p.g === W.me) && (!G.HFC || p.g === G.HFC)).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {on ? <Btn l="ล้างตัวกรอง" on={() => hF()} s /> : null}
+            </div>
+          </div>
+        </div>
+        <div className="hcal">
+          <DnHead />
+          <Spans n={first} />
+          {Array.from({ length: M.n }, (_, i) => {
+            const d = i + 1,
+              A = by[d] || [],
+              n = A.length,
+              all = n && A.every((a) => a.done),
+              some = n && A.some((a) => a.done);
+            const c = 'hdy' + (n ? ' has' : '') + (all ? ' ok' : some ? ' pt' : '') + (G.HSD === d ? ' sel' : '') + (MI === 0 && d === E.TD ? ' today' : '');
+            return (
+              <button key={d} className={c} disabled={!n} onClick={() => hSel(d)}>
+                <i>{d}</i>
+                {n ? <em>{`${some && !all ? A.filter((a) => a.done).length + '/' : ''}${n} งาน`}</em> : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="hag">
+        {Object.keys(by).length ? (
+          Object.keys(by)
+            .map(Number)
+            .sort((a, b) => a - b)
+            .map((d) => (
+              <div className="card" style={{ marginBottom: 10 }} key={d}>
+                <h3>
+                  {d} {M.l}
+                </h3>
+                {by[d].map((a, i) => (
+                  <HRow key={i} a={a} L={L} />
+                ))}
+              </div>
+            ))
+        ) : (
+          <p className="ex">ไม่มีนัดในเดือนนี้</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** hPop(): day popup grouped by caretaker */
+export function HpopDialog() {
+  const { E, G, R, render, go } = useApp();
+  if (!G.HSD) return null;
+  const MI = G.MI,
+    M = E.mon(MI),
+    A = E.hAppts(MI, G.HFC, G.HFP).filter((a) => a.d === G.HSD);
+  const g: Record<string, Record<string, { p: Appt['p']; r: Appt[] }>> = {};
+  A.forEach((a) => {
+    const k = a.p.g || '';
+    g[k] = g[k] || {};
+    g[k][a.p.id] = g[k][a.p.id] || { p: a.p, r: [] };
+    g[k][a.p.id].r.push(a);
+  });
+  const cxGo = (pg: string, a: string) => {
+    G.ov = null;
+    go(pg, a);
+  };
+  const ks = Object.keys(g);
+  return (
+    <div className="mod" role="dialog" aria-modal="true">
+      <div className="dlg" style={{ width: '100%', maxWidth: 720, maxHeight: '90vh', overflow: 'auto' }}>
+        <div className="ac" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <h3 style={{ margin: 0 }}>
+            วันที่ {G.HSD} {M.l}
+          </h3>
+          <Btn
+            l="ปิด"
+            on={() => {
+              G.ov = null;
+              G.HSD = 0;
+              render();
+            }}
+            s
+          />
+        </div>
+        {ks.length ? (
+          ks.map((k) => (
+            <div className="hpg" key={k}>
+              <div className="hpc">{k ? E.cl(k) : 'CG: ยังไม่มี'}</div>
+              {Object.values(g[k]).map((o) => (
+                <div className="hpp" key={o.p.id}>
+                  <span className="hpn">ผู้ป่วย: {o.p.n}</span>
+                  <b className="prs">
+                    {o.r.map((a, i) => (
+                      <i className="pr" key={i}>
+                        {a.c ? PRN[a.c] : a.t}
+                        <i className={'ck ' + (a.done ? 'on' : '')}>{a.done ? '✓' : ''}</i>
+                        {a.done && a.v ? <Btn l="ดูบันทึก" on={() => cxGo(R === 'cg' ? 'hd' : 'rvd', a.v!.id)} s /> : null}
+                        {E.recBtnOn(o.r, a, MI) ? <Btn l="บันทึกผล" on={() => cxGo('rec', a.p.id)} s /> : null}
+                      </i>
+                    ))}
+                  </b>
+                </div>
+              ))}
+            </div>
+          ))
+        ) : (
+          <p className="ex">ไม่มีนัดในวันนี้</p>
+        )}
+      </div>
+    </div>
+  );
+}

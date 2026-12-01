@@ -1,0 +1,64 @@
+// Repository interfaces — the only way components / server actions touch persistence.
+import type { FacilityRow, PatientPatch, PatientRow, ProfileRow, TopicRow, VisitRow } from './rows';
+
+export interface FacilityRepo {
+  list(): Promise<FacilityRow[]>;
+  byId(id: string): Promise<FacilityRow | null>;
+  create(f: Omit<FacilityRow, 'id' | 'created_at'>): Promise<FacilityRow>;
+}
+
+export interface ProfileRepo {
+  byId(id: string): Promise<ProfileRow | null>;
+  byEmail(email: string): Promise<ProfileRow | null>;
+  byCode(code: string): Promise<ProfileRow | null>;
+  listCgs(facilityId: string): Promise<ProfileRow[]>;
+  countCgs(): Promise<number>;
+  create(p: Omit<ProfileRow, 'created_at'>): Promise<ProfileRow>;
+}
+
+export interface PatientRepo {
+  listByFacility(facilityId: string): Promise<PatientRow[]>;
+  listByCg(cgId: string): Promise<PatientRow[]>;
+  byCode(code: string): Promise<PatientRow | null>;
+  byId(id: string): Promise<PatientRow | null>;
+  countAll(): Promise<number>;
+  create(p: Omit<PatientRow, 'id' | 'created_at'>): Promise<PatientRow>;
+  update(id: string, patch: PatientPatch): Promise<void>;
+}
+
+export type TopicWithDays = TopicRow & { days: string[] };
+
+export interface TopicRepo {
+  listByPatients(patientIds: string[]): Promise<TopicWithDays[]>;
+  byId(id: string): Promise<TopicWithDays | null>;
+  create(t: Omit<TopicRow, 'id' | 'created_at'>, days: string[]): Promise<TopicWithDays>;
+  update(id: string, t: Pick<TopicRow, 'name' | 'rounds' | 'fields'>, days: string[]): Promise<void>;
+  delete(id: string): Promise<void>;
+}
+
+export interface VisitRepo {
+  listByPatients(patientIds: string[]): Promise<VisitRow[]>; // newest created first
+  byId(id: string): Promise<VisitRow | null>;
+  create(v: Omit<VisitRow, 'id' | 'created_at'>): Promise<VisitRow>;
+  setComment(id: string, comment: string): Promise<void>;
+}
+
+export interface FileStore {
+  put(path: string, bytes: Uint8Array, contentType: string): Promise<string>;
+  url(path: string): Promise<string>;
+}
+
+export interface Repos {
+  facilities: FacilityRepo;
+  profiles: ProfileRepo;
+  patients: PatientRepo;
+  topics: TopicRepo;
+  visits: VisitRepo;
+  files: FileStore;
+}
+
+export class NotImplemented extends Error {
+  constructor(what: string) {
+    super(`NotImplemented: ${what}`);
+  }
+}

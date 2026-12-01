@@ -1,0 +1,587 @@
+'use client';
+import { Fragment, type ComponentType, type ReactNode } from 'react';
+import { shortDate } from '@/lib/format/thai';
+import type { Visit } from '@/lib/domain/types';
+import { createCg, createFacility, createPatient } from '@/app/actions';
+import { useApp } from './App';
+import { $v, Btn, Chip, ChipL, Fl, Head, Li, RQ, St, Ta, Tbl, fn, msg } from './ui';
+import { PatientDetail } from './patient';
+import { HCalendar } from './calendar';
+import { AssignPage } from './assign';
+import { RecordPage } from './record';
+
+const ST: [string, string][] = [
+  ['', 'ทั้งหมด'],
+  ['รอตรวจ', 'รอตรวจ'],
+  ['ตรวจแล้ว', 'ตรวจแล้ว'],
+];
+const NONE = <p>ไม่พบรายการ</p>;
+
+/** fb(ph, ss) + #lst (the list is re-rendered live like upd()). */
+function Fb({ ph, ss, children }: { ph: string; ss?: [string, string][]; children: ReactNode }) {
+  const { G, render } = useApp();
+  return (
+    <>
+      <div className="fb">
+        <input
+          aria-label={ph}
+          placeholder={ph}
+          value={G.F.q}
+          onChange={(e) => {
+            G.F.q = e.target.value;
+            render();
+          }}
+        />
+        {ss ? (
+          <div className="ac">
+            {ss.map((s) => (
+              <button
+                key={s[0]}
+                className={'tg ' + (G.F.s === s[0] ? 'on' : '')}
+                onClick={() => {
+                  G.F.s = s[0];
+                  render();
+                }}
+              >
+                {s[1]}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div id="lst" className="lsx">
+        {children}
+      </div>
+    </>
+  );
+}
+
+function useHit() {
+  const { G } = useApp();
+  return (a: string, s: string) => (!G.F.q || a.includes(G.F.q)) && (!G.F.s || s === G.F.s);
+}
+
+const orNone = (a: ReactNode[]) => (a.length ? a : NONE);
+
+// ---------------- admin ----------------
+function AdminHome() {
+  const { W, go } = useApp();
+  const hit = useHit();
+  const AC = W.AC;
+  return (
+    <>
+      <Head t="ภาพรวมบัญชี รพ.สต." s="อ.เชียงของ จ.เชียงราย" b={<Btn l="เพิ่มบัญชี รพ.สต." on={() => go('aa')} />} />
+      <div className="st">
+        <St l="บัญชีทั้งหมด" n={AC.length} />
+        <St l="เปิดใช้งาน" n={AC.filter((a) => a.s === 'เปิดใช้งาน').length} />
+      </div>
+      <Fb
+        ph="ค้นหาชื่อหน่วยบริการ"
+        ss={[
+          ['', 'ทั้งหมด'],
+          ['เปิดใช้งาน', 'เปิดใช้งาน'],
+          ['ระงับใช้งาน', 'ระงับใช้งาน'],
+        ]}
+      >
+        {orNone(AC.filter((a) => hit(a.n, a.s)).map((a) => <Li key={a.c} t={a.n} sb={a.c} c={<Chip s={a.s} />} d={'อีเมล: ' + a.e} />))}
+      </Fb>
+    </>
+  );
+}
+
+function AdminAdd() {
+  const { go, cf } = useApp();
+  const addA = () => {
+    const a1 = $v('a1'),
+      a2 = $v('a2'),
+      a3 = $v('a3'),
+      a4 = $v('a4');
+    if (!a1 || !a3) return msg('กรอกชื่อหน่วยและอีเมลก่อน');
+    cf(
+      'ยืนยันสร้างบัญชี รพ.สต. ไหม?',
+      <>
+        <div className="dt">
+          <small>หน่วยบริการ</small>
+          <b>{a1}</b>
+        </div>
+        <div className="dt">
+          <small>อีเมล</small>
+          {a3}
+        </div>
+        <p className="ex">ข้อมูลบัญชีแก้ไขไม่ได้หลังสร้าง</p>
+      </>,
+      'ยืนยันสร้างบัญชี',
+      async () => {
+        const r = await createFacility({ name: a1, code: a2, email: a3, password: a4 });
+        if (!r.ok) return msg(r.error);
+        msg('สร้างบัญชีแล้ว');
+        go('h');
+      },
+    );
+  };
+  return (
+    <>
+      <Head t="เพิ่มบัญชี รพ.สต." s="สร้างบัญชีให้หน่วยบริการในพื้นที่ อ.เชียงของ" />
+      <div className="card fm">
+        <Fl l="ชื่อหน่วยบริการ" id="a1" ph="เช่น รพ.สต. บ้านเวียง" />
+        <Fl l="รหัสหน่วยบริการ" id="a2" />
+        <Fl l="อีเมล (ใช้เป็นชื่อผู้ใช้งาน)" id="a3" t="email" ph="name@example.com" />
+        <Fl l="รหัสผ่านเริ่มต้น" id="a4" t="password" />
+        <div className="nt">บัญชี รพ.สต. เป็นข้อมูลตายตัว สร้างแล้วแก้ไขไม่ได้ ตรวจสอบก่อนบันทึก</div>
+        <div className="ac">
+          <Btn l="ยกเลิก" on={() => go('h')} s />
+          <Btn l="สร้างบัญชี" on={addA} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ---------------- shared: todayH + latest records ----------------
+function TodayH() {
+  const { E, R, go } = useApp();
+  const groups = E.todayH();
+  if (!groups.length) return <p className="ex">วันนี้ไม่มีนัดเยี่ยม</p>;
+  const five = R === 'cg' || R === 'hosp';
+  return (
+    <>
+      {groups.map(({ k, rows }) => (
+        <div className="hpg" key={k}>
+          <div className="hpc">{k ? E.cl(k) : 'CG: ยังไม่มี'}</div>
+          <Tbl h={['ผู้ป่วย', 'รอบ', 'เวลา', 'สถานะ', ''].slice(0, five ? 5 : 4)}>
+            {rows.map((a, i) => (
+              <tr key={i}>
+                <td>
+                  {a.first ? (
+                    <b
+                      className="pl2"
+                      role="link"
+                      tabIndex={0}
+                      onClick={() => go('ptd', a.p.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') go('ptd', a.p.id);
+                      }}
+                    >
+                      {a.p.n}
+                    </b>
+                  ) : null}
+                </td>
+                <td>{a.lab}</td>
+                <td>{a.v ? (a.v.d.split(' · ')[1] || '-') + ' น.' : '-'}</td>
+                <td>
+                  <Chip s={a.v ? 'ตรวจแล้ว' : 'รอตรวจ'} />
+                </td>
+                {five ? (
+                  <td>
+                    {a.v ? (
+                      <Btn l="ดูบันทึก" on={() => go(R === 'cg' ? 'hd' : 'rvd', a.v!.id)} s />
+                    ) : (R === 'cg' || a.p.g === 'HOSP') && a.isNext ? (
+                      <Btn l="บันทึกการเยี่ยม" on={() => go('rec', a.p.id)} s />
+                    ) : null}
+                  </td>
+                ) : null}
+              </tr>
+            ))}
+          </Tbl>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function Latest({ list, page }: { list: Visit[]; page: string }) {
+  const { E, go } = useApp();
+  if (!list.length) return <p className="ex">วันนี้ยังไม่มีบันทึก</p>;
+  return (
+    <>
+      {list.map((v) => (
+        <div className="dt" key={v.id}>
+          <b>{E.pn(v.p)}</b>
+          <small>
+            {E.cn(v.g)} · {v.d}
+          </small>
+          <a style={{ color: 'var(--tl)', cursor: 'pointer' }} onClick={() => go(page, v.id)}>
+            ดูบันทึก
+          </a>
+        </div>
+      ))}
+    </>
+  );
+}
+
+// ---------------- hosp ----------------
+function HospHome() {
+  const { W, E, go } = useApp();
+  const c = E.hCnt(W.PT);
+  const today = shortDate(E.TY, E.TM, E.TD);
+  return (
+    <>
+      <Head
+        t="ภาพรวมการเยี่ยมบ้าน"
+        s={`${W.hospName} · ${today}`}
+        b={
+          <>
+            <Btn l="เพิ่มผู้ป่วย" on={() => go('pta')} s />
+            <Btn l="มอบหมายงานเยี่ยม" on={() => go('as')} />
+          </>
+        }
+      />
+      <div className="st">
+        <St l="ผู้ป่วยในความดูแล" n={W.PT.length} />
+        <St l="CG ในหน่วยบริการ" n={W.CGS.length} />
+        <St l="รอตรวจวันนี้ (ครั้ง)" n={c.t - c.d} />
+        <St l="ตรวจแล้ววันนี้ (ครั้ง)" n={c.d} />
+      </div>
+      <div className="g2 cgh">
+        <div className="card">
+          <h2>นัดเยี่ยมวันนี้</h2>
+          <TodayH />
+        </div>
+        <div className="card">
+          <h2>บันทึกล่าสุด</h2>
+          <Latest list={W.V.filter((v) => E.isToday(v))} page="rvd" />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function HospCg() {
+  const { W, go } = useApp();
+  const hit = useHit();
+  return (
+    <>
+      <Head t="บัญชี CG" s={`CG ${W.CGS.length} คน`} b={<Btn l="เพิ่มบัญชี CG" on={() => go('cga')} />} />
+      <Fb ph="ค้นหาชื่อหรือรหัส CG">
+        {orNone(
+          W.CGS.filter((g) => hit(g.n + g.c, '')).map((g) => {
+            const ps = W.PT.filter((p) => p.g === g.c);
+            return (
+              <Li
+                key={g.c}
+                t={g.n}
+                sb={g.c}
+                c={<span className="chip">{ps.length} คน</span>}
+                d={
+                  <>
+                    {'อีเมล: ' + g.e}
+                    <br />
+                    {'ผู้ป่วย: ' + (ps.map((p) => p.n).join(', ') || '-')}
+                  </>
+                }
+              />
+            );
+          }),
+        )}
+      </Fb>
+    </>
+  );
+}
+
+function HospCga() {
+  const { W, go, cf } = useApp();
+  const addC = () => {
+    if (!$v('c1').trim() || !$v('c2')) return msg('กรอกชื่อและอีเมลก่อน');
+    if (!$v('c1p')) return msg('เลือกคำนำหน้าก่อน');
+    const name = fn('c1'),
+      email = $v('c2');
+    cf(
+      'ยืนยันสร้างบัญชี CG ไหม?',
+      <>
+        <div className="dt">
+          <small>ชื่อ-สกุล</small>
+          <b>{name}</b>
+        </div>
+        <div className="dt">
+          <small>รหัส CG ที่จะออกให้</small>
+          {W.nextCgCode}
+        </div>
+        <div className="dt">
+          <small>อีเมล (ระบบจะส่งลิงก์ตั้งรหัสผ่าน)</small>
+          {email}
+        </div>
+      </>,
+      'ยืนยันสร้างบัญชี',
+      async () => {
+        const r = await createCg({ name, email });
+        if (!r.ok) return msg(r.error);
+        msg('สร้างบัญชี ' + r.data + ' และส่งอีเมลให้ตั้งรหัสผ่าน (ตัวอย่าง)');
+        go('cg');
+      },
+    );
+  };
+  return (
+    <>
+      <Head t="เพิ่มบัญชี CG" s="ระบบจะออกรหัส CG ให้อัตโนมัติ" />
+      <div className="card fm">
+        <Fl l="ชื่อ-นามสกุล" id="c1" ph="เช่น สายใจ ใจดี" pf />
+        <Fl l="อีเมล" id="c2" t="email" ph="name@example.com" />
+        <div className="nt">รหัสถัดไป: {W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง</div>
+        <div className="ac">
+          <Btn l="ยกเลิก" on={() => go('cg')} s />
+          <Btn l="สร้างบัญชี CG" on={addC} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function HospPt() {
+  const { W, E, go } = useApp();
+  const hit = useHit();
+  return (
+    <>
+      <Head t="ข้อมูลผู้ป่วย" s={`${W.PT.length} คนในความดูแล`} b={<Btn l="เพิ่มผู้ป่วย" on={() => go('pta')} />} />
+      <Fb ph="ค้นหาชื่อหรือเบอร์โทร" ss={ST}>
+        {orNone(
+          W.PT.filter((p) => hit(p.n + p.id + p.ph, E.sinfo(p).c)).map((p) => {
+            const si = E.sinfo(p);
+            return (
+              <button key={p.id} className="li lb" onClick={() => go('ptd', p.id)}>
+                <span>
+                  <b>{p.n}</b>
+                  <small>{p.g ? 'ดูแลโดย ' + E.cn(p.g) : 'ยังไม่มี CG ดูแล'}</small>
+                </span>
+                <ChipL E={E} p={p} si={si} />
+              </button>
+            );
+          }),
+        )}
+      </Fb>
+    </>
+  );
+}
+
+function HospPta() {
+  const { go, cf } = useApp();
+  const addP = () => {
+    if (!$v('p1').trim() || !$v('p2').trim() || !$v('p3').trim()) return msg('กรอกชื่อ-สกุล เบอร์โทร และที่อยู่ให้ครบก่อน');
+    if (!$v('p1p')) return msg('เลือกคำนำหน้าก่อน');
+    const name = fn('p1'),
+      phone = $v('p2'),
+      address = $v('p3');
+    cf(
+      'ยืนยันเพิ่มผู้ป่วยไหม?',
+      <>
+        <div className="dt">
+          <small>ชื่อ-สกุล</small>
+          <b>{name}</b>
+        </div>
+        <div className="dt">
+          <small>เบอร์โทร</small>
+          {phone}
+        </div>
+        <div className="dt">
+          <small>ที่อยู่</small>
+          {address}
+        </div>
+      </>,
+      'ยืนยันเพิ่มผู้ป่วย',
+      async () => {
+        const r = await createPatient({ name, phone, address });
+        if (!r.ok) return msg(r.error);
+        msg('บันทึกผู้ป่วยแล้ว');
+        go('pt');
+      },
+    );
+  };
+  return (
+    <>
+      <Head t="เพิ่มผู้ป่วย" s="กรอกข้อมูลเบื้องต้น ส่วนอาการและสิ่งที่ต้องทำเพิ่มได้ในหน้าผู้ป่วย" />
+      <div className="card fm">
+        <Fl l={RQ('ชื่อ-สกุล')} id="p1" pf />
+        <Fl l={RQ('เบอร์โทร')} id="p2" t="tel" ph="เช่น 081-234-5678" />
+        <Ta l={RQ('ที่อยู่')} id="p3" />
+        <div className="ac">
+          <Btn l="บันทึกผู้ป่วย" on={addP} />
+          <Btn l="ยกเลิก" on={() => go('pt')} s />
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ---------------- visit detail ----------------
+export function VisitView({ v }: { v: Visit }) {
+  const { E } = useApp();
+  if (!v.r)
+    return (
+      <div className="card">
+        <h2>
+          {E.pn(v.p)} <Chip s={v.s} />
+        </h2>
+        <div className="dt">
+          <small>บันทึกโดย {E.cn(v.g)}</small>
+          {v.d}
+        </div>
+        <div className="dt">
+          <small>สัญญาณชีพ</small>ความดัน {v.bp} mmHg · ชีพจร {v.hr} ครั้ง/นาที · อุณหภูมิ {v.tp} °C
+        </div>
+        <div className="dt">
+          <small>อาการ</small>
+          {v.sy}
+        </div>
+        <div className="dt">
+          <small>กิจกรรมที่ดูแล</small>
+          {v.ac}
+        </div>
+        <div className="dt">
+          <small>หมายเหตุ</small>
+          {v.nt}
+        </div>
+        <div className="dt">
+          <small>หลักฐาน {v.ev} รายการ</small>
+          <div className="ev">
+            {Array.from({ length: Math.min(v.ev, 6) }, (_, i) => (
+              <i key={i}>รูปที่ {i + 1}</i>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  const g: Record<string, NonNullable<Visit['r']>> = {};
+  v.r.forEach((a) => (g[a.t] = g[a.t] || []).push(a));
+  const ks = Object.keys(g);
+  return (
+    <div className="card">
+      <h2>
+        {E.pn(v.p)} <Chip s={v.s} />
+      </h2>
+      <div className="dt">
+        <small>บันทึกโดย {E.cn(v.g)}</small>
+        {v.d}
+      </div>
+      {ks.length ? (
+        ks.map((t) => (
+          <div className="dt" key={t}>
+            <small>{t}</small>
+            {g[t].map((a, i) => (
+              <div key={i}>
+                <b>{a.l}</b>:{' '}
+                {a.k === 'sign' && a.v !== '-' ? (
+                  <img
+                    alt="ลายเซ็น"
+                    src={a.url || a.v}
+                    style={{ display: 'block', maxWidth: 240, background: '#fff', border: '1px solid var(--bd)', borderRadius: 8 }}
+                  />
+                ) : (
+                  a.v
+                )}
+              </div>
+            ))}
+          </div>
+        ))
+      ) : (
+        <div className="dt">ไม่มีช่องบันทึก</div>
+      )}
+    </div>
+  );
+}
+
+function HospRvd() {
+  const { W, E, x, bk, go } = useApp();
+  const v = W.V.find((z) => z.id === x);
+  if (!v) return null;
+  return (
+    <>
+      <Head
+        t="บันทึกการเยี่ยม"
+        s={E.pn(v.p)}
+        b={
+          <>
+            <Btn l="กลับ" on={() => bk('rv')} s />
+            <Btn l="ข้อมูลผู้ป่วย" on={() => go('ptd', v.p)} s />
+          </>
+        }
+      />
+      <VisitView v={v} />
+    </>
+  );
+}
+
+function CgHd() {
+  const { W, E, x, bk } = useApp();
+  const v = W.V.find((z) => z.id === x);
+  if (!v) return null;
+  return (
+    <>
+      <Head t="รายละเอียดการเยี่ยม" s={E.pn(v.p)} b={<Btn l="กลับ" on={() => bk('hs')} s />} />
+      <VisitView v={v} />
+    </>
+  );
+}
+
+// ---------------- cg ----------------
+function CgHome() {
+  const { W, E } = useApp();
+  const M = W.PT.filter((p) => p.g === W.me);
+  const cnt = E.hCnt(M);
+  return (
+    <>
+      <Head t="ภาพรวมงานของฉัน" s={`${W.meName} · ${shortDate(E.TY, E.TM, E.TD)}`} />
+      <div className="st">
+        <St l="ผู้ป่วยที่ได้รับมอบหมาย" n={M.length} />
+        <St l="รอตรวจวันนี้ (ครั้ง)" n={cnt.t - cnt.d} />
+        <St l="ตรวจแล้ววันนี้ (ครั้ง)" n={cnt.d} />
+      </div>
+      <div className="g2 cgh">
+        <div className="card">
+          <h2>นัดเยี่ยมวันนี้</h2>
+          <TodayH />
+        </div>
+        <div className="card">
+          <h2>บันทึกล่าสุด</h2>
+          <Latest list={W.V.filter((v) => v.g === W.me && E.isToday(v))} page="hd" />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function CgTk() {
+  const { W, E, go } = useApp();
+  const hit = useHit();
+  return (
+    <>
+      <Head t="งานที่ได้รับมอบหมาย" s="แตะชื่อผู้ป่วยเพื่อดูรายละเอียด" />
+      <Fb ph="ค้นหาชื่อผู้ป่วย" ss={ST}>
+        {orNone(
+          W.PT.filter((p) => p.g === W.me && hit(p.n + p.id, E.sinfo(p).c)).map((p) => (
+            <button key={p.id} className="li lb" onClick={() => go('ptd', p.id)}>
+              <span>
+                <b>{p.n}</b>
+                <small>{p.id}</small>
+              </span>
+              <ChipL E={E} p={p} si={E.sinfo(p)} />
+            </button>
+          )),
+        )}
+      </Fb>
+    </>
+  );
+}
+
+export const PAGES: Record<string, ComponentType> = {
+  'admin.h': AdminHome,
+  'admin.aa': AdminAdd,
+  'hosp.h': HospHome,
+  'hosp.cg': HospCg,
+  'hosp.cga': HospCga,
+  'hosp.pt': HospPt,
+  'hosp.pta': HospPta,
+  'hosp.ptd': PatientDetail,
+  'hosp.as': AssignPage,
+  'hosp.sc': HCalendar,
+  'hosp.rv': HCalendar,
+  'hosp.rvd': HospRvd,
+  'hosp.rec': RecordPage,
+  'cg.h': CgHome,
+  'cg.tk': CgTk,
+  'cg.ptd': PatientDetail,
+  'cg.sc': HCalendar,
+  'cg.hs': HCalendar,
+  'cg.hd': CgHd,
+  'cg.rec': RecordPage,
+};
+
+export { Fragment };
