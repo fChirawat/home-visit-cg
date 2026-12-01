@@ -45,6 +45,13 @@ export function nextCgCode(count: number, today: Today, prefix?: string) {
 
 export const nextPatientCode = (count: number) => 'PT' + String(count + 1).padStart(3, '0');
 
+/** pmDayTxt(): 'ทุกวัน' | 'ทุกวันจันทร์ พุธ' | 'เลือกเอง N วัน' */
+export function pmDayTxt(dm: string, wd: number[], ndays: number) {
+  if (dm === 'all') return 'ทุกวัน';
+  if (dm === 'wk') return 'ทุกวัน' + wd.map((w) => DAYF[w].replace('วัน', '')).join(' ');
+  return 'เลือกเอง ' + ndays + ' วัน';
+}
+
 /** Wizard text helpers */
 export function pmTmTxt(s: string) {
   const a = [...s].map((c) => PRN[c]);

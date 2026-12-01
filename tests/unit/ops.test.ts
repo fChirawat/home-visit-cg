@@ -1,0 +1,110 @@
+// Server-side permission matrix (§5.8, §7): server operations reject forbidden calls.
+process.env.DATA_BACKEND = 'memory';
+process.env.APP_FIXED_TODAY = '2026-12-01';
+process.env.APP_TZ = 'Asia/Bangkok';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+import { memoryRepos, memStore, resetMemStore } from '@/lib/data/memory';
+import type { ProfileRow } from '@/lib/data/rows';
+import * as ops from '@/lib/server/ops';
+import { loadWorld } from '@/lib/data/world';
+import { Engine } from '@/lib/domain/engine';
+
+const R = memoryRepos();
+const prof = (email: string) => memStore().profiles.find((p) => p.email === email) as ProfileRow;
+const admin = () => prof('admin@example.com');
+const hosp = () => prof('wiang@example.com');
+const cg1 = () => prof('saijai@example.com');
+const cg2 = () => prof('aree@example.com');
+const at = { iso: '2026-12-01T03:00:00.000Z' };
+const noSign = async () => 'x';
+const fullValues = { f_0_0: '120', f_0_1: '80', f_0_2: '72', f_0_3: '36.5', f_1_0: true };
+
+beforeEach(() => resetMemStore());
+
+describe('permission matrix', () => {
+  it('admin: only facility management', async () => {
+    await expect(ops.createPatient(R, admin(), { name: 'x', phone: '1', address: 'a' })).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.updateSymptom(R, admin(), 'PT001', 'x')).rejects.toBeInstanceOf(ops.Forbidden);
+    await ops.createFacility(R, admin(), { name: 'รพ.สต. ใหม่', code: '', email: 'n@example.com', password: 'p' }, async () => 'uid-new');
+    expect((await R.facilities.list()).map((f) => f.code)).toContain('HC004');
+    expect((await R.facilities.list()).length).toBe(4);
+  });
+
+  it('hosp/cg cannot create facilities; unauthenticated is rejected everywhere', async () => {
+    await expect(ops.createFacility(R, hosp(), { name: 'a', code: '', email: 'e', password: '' }, async () => 'x')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.createFacility(R, cg1(), { name: 'a', code: '', email: 'e', password: '' }, async () => 'x')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.createPatient(R, null, { name: 'x', phone: '1', address: 'a' })).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.submitVisit(R, null, { code: 'PT001', round: 'ย', values: {} }, at, noSign)).rejects.toBeInstanceOf(ops.Forbidden);
+  });
+
+  it('cg: no CRUD on patients / topics / caretaker / CG accounts / comments', async () => {
+    await expect(ops.createPatient(R, cg1(), { name: 'x', phone: '1', address: 'a' })).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.updatePatient(R, cg1(), 'PT001', {})).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.updateSymptom(R, cg1(), 'PT001', 'x')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.upsertTopic(R, cg1(), 'PT001', { n: 'x', s: 'ช', f: [], d: { 0: [5] } })).rejects.toBeInstanceOf(ops.Forbidden);
+    const t = (await R.topics.listByPatients([memStore().patients[0].id]))[0];
+    await expect(ops.deleteTopic(R, cg1(), t.id)).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.changeCaretaker(R, cg1(), 'PT001', 'HOSP')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.assignCaretaker(R, cg1(), ['PT001'], 'HOSP')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.createCg(R, cg1(), { name: 'x', email: 'y' }, async () => 'z', '6911')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.saveVisitComment(R, cg1(), memStore().visits[0].id, 'x')).rejects.toBeInstanceOf(ops.Forbidden);
+  });
+
+  it('cg: may record only own patients, next round, valid values', async () => {
+    // PT002 belongs to CG6911002
+    await expect(ops.submitVisit(R, cg1(), { code: 'PT002', round: 'ย', values: fullValues }, at, noSign)).rejects.toThrow(/not your patient/);
+    // PT001 today: rounds ชย, 1 visit -> current round is ย (sequential); claiming ช is rejected
+    await expect(ops.submitVisit(R, cg1(), { code: 'PT001', round: 'ช', values: fullValues }, at, noSign)).rejects.toThrow(/out-of-order/);
+    // required / numeric validation on the server
+    await expect(ops.submitVisit(R, cg1(), { code: 'PT001', round: 'ย', values: { ...fullValues, f_0_3: 'abc' } }, at, noSign)).rejects.toThrow(/ตัวเลข/);
+    await expect(ops.submitVisit(R, cg1(), { code: 'PT001', round: 'ย', values: {} }, at, noSign)).rejects.toThrow(/ให้ครบ/);
+    const v = await ops.submitVisit(R, cg1(), { code: 'PT001', round: 'ย', values: fullValues }, at, noSign);
+    expect(v.answers!.map((a) => `${a.t}|${a.l}|${a.v}`)).toEqual([
+      'วัดความดัน ชีพจร อุณหภูมิ|ความดันตัวบน|120 mmHg',
+      'วัดความดัน ชีพจร อุณหภูมิ|ความดันตัวล่าง|80 mmHg',
+      'วัดความดัน ชีพจร อุณหภูมิ|ชีพจร|72 ครั้ง/นาที',
+      'วัดความดัน ชีพจร อุณหภูมิ|อุณหภูมิ|36.5 °C',
+    ]);
+    expect(v.recorded_by).toBe(cg1().id);
+    // all rounds done -> round '' (extra visit) is the only accepted value
+    await expect(ops.submitVisit(R, cg1(), { code: 'PT001', round: 'ย', values: fullValues }, at, noSign)).rejects.toThrow(/out-of-order/);
+  });
+
+  it('hosp: records only HOSP-assigned patients', async () => {
+    await expect(ops.submitVisit(R, hosp(), { code: 'PT002', round: 'ย', values: fullValues }, at, noSign)).rejects.toThrow(/HOSP-assigned/);
+    await ops.changeCaretaker(R, hosp(), 'PT002', 'HOSP');
+    const v = await ops.submitVisit(R, hosp(), { code: 'PT002', round: 'ย', values: fullValues }, at, noSign);
+    expect(v.recorded_by_type).toBe('hosp');
+    const W = await loadWorld(R, hosp());
+    expect(new Engine(W).hCnt(W.PT)).toEqual({ t: 8, d: 5 });
+  });
+
+  it('hosp: cannot touch another facility; cg list is facility-scoped', async () => {
+    const other = await R.patients.create({ ...memStore().patients[0], code: 'PT900', facility_id: memStore().facilities[1].id, assignee_type: null, assigned_cg_id: null });
+    await expect(ops.updateSymptom(R, hosp(), other.code, 'x')).rejects.toThrow(/other facility/);
+    await expect(ops.changeCaretaker(R, hosp(), 'PT001', 'CG9999999')).rejects.toBeInstanceOf(ops.Forbidden);
+  });
+
+  it('cg world only contains own patients', async () => {
+    const W = await loadWorld(R, cg2());
+    expect(W.PT.map((p) => p.id).sort()).toEqual(['PT002', 'PT006']);
+    expect(W.V.every((v) => ['PT002', 'PT006'].includes(v.p))).toBe(true);
+  });
+
+  it('createPatient / createCg codes, assignment requires topics with days', async () => {
+    const p = await ops.createPatient(R, hosp(), { name: 'นายทดสอบ', phone: '1', address: 'a' });
+    expect(p.code).toBe('PT007');
+    expect(await ops.createCg(R, hosp(), { name: 'นางสาวใหม่', email: 'n@x' }, async () => 'uid-cg', '6911')).toBe('CG6911004');
+    await expect(ops.assignCaretaker(R, hosp(), ['PT007'], 'CG6911001')).rejects.toThrow(/ผู้ป่วยทุกคนต้องมีหัวข้อ/);
+    await ops.upsertTopic(R, hosp(), 'PT007', { n: 'วัดชีพจร', s: 'ยช', f: [{ l: 'ชีพจร', k: 'num', rq: 1, u: 'ครั้ง/นาที' }], d: { 0: [2, 3], 1: [5] } });
+    const t = (await R.topics.listByPatients([p.id]))[0];
+    expect(t.rounds).toBe('ชย');
+    expect(t.days).toEqual(['2026-12-02', '2026-12-03', '2027-01-05']);
+    await ops.assignCaretaker(R, hosp(), ['PT007'], 'CG6911001');
+    expect((await R.patients.byCode('PT007'))!.assignee_type).toBe('cg');
+    await expect(
+      ops.upsertTopic(R, hosp(), 'PT007', { n: 'x', s: 'ช', f: [{ l: 'a', k: 'one', rq: 0, o: ['only'] }], d: { 0: [4] } }),
+    ).rejects.toThrow(/2 ตัวเลือก/);
+  });
+});

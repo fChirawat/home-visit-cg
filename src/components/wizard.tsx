@@ -1,7 +1,7 @@
 'use client';
 // Add/Edit-topic wizard (Reference pmOpen / pmHtml / pmFields / pmCheck / pmSave — final versions).
 import { DAYF, ROUND_BTNS, esc } from '@/lib/format/thai';
-import { KN, PRESET, defF, nd, pmSec, pmTmTxt } from '@/lib/domain/engine';
+import { KN, PRESET, defF, nd, pmDayTxt as pmDayTxtE, pmSec, pmTmTxt } from '@/lib/domain/engine';
 import type { Field, FieldKind } from '@/lib/domain/types';
 import { upsertTopic } from '@/app/actions';
 import { useApp } from './App';
@@ -215,7 +215,7 @@ export function PmDialog() {
     msg('บันทึกหัวข้อแล้ว');
     render();
   };
-  const pmDayTxt = () => (PM.dm === 'all' ? 'ทุกวัน' : PM.dm === 'wk' ? 'ทุกวัน' + PM.wd.map((w) => DAYF[w].replace('วัน', '')).join(' ') : 'เลือกเอง ' + nd(PM) + ' วัน');
+  const pmDayTxt = () => pmDayTxtE(PM.dm, PM.wd, nd(PM));
   const cancel = () => {
     G.PM = null;
     R_();
