@@ -29,15 +29,21 @@ const status = {};
 let failed = false;
 for (const [key, name, cmd, args] of steps) {
   console.log(`\n=== ${name} ===`);
-  const r = spawnSync(cmd, args, { stdio: 'inherit', env, shell: process.platform === 'win32' });
+  const pipe = key === 'db';
+  const r = spawnSync(cmd, args, { stdio: pipe ? 'pipe' : 'inherit', encoding: 'utf8', env, shell: process.platform === 'win32' });
+  if (pipe) process.stdout.write((r.stdout || '') + (r.stderr || ''));
   const pass = r.status === 0;
+  const skipped = pipe && /SKIPPED/.test(r.stdout || '');
   status[key] = pass;
-  results.push(`${pass ? 'PASS' : 'FAIL'}  ${name}`);
+  if (skipped) status[key + '_skipped'] = true;
+  results.push(`${skipped ? 'SKIP' : pass ? 'PASS' : 'FAIL'}  ${name}${skipped ? ' — ' + (r.stdout || '').trim() : ''}`);
   if (!pass) failed = true;
 }
 fs.mkdirSync('test-results', { recursive: true });
 fs.writeFileSync('test-results/verify-status.json', JSON.stringify(status, null, 2));
 console.log('\n=== PARITY.md ===');
-spawnSync('node', ['scripts/gen-parity.mjs'], { stdio: 'inherit', env, shell: process.platform === 'win32' });
+const gp = spawnSync('node', ['scripts/gen-parity.mjs'], { stdio: 'inherit', env, shell: process.platform === 'win32' });
+results.push(`${gp.status === 0 ? 'PASS' : 'FAIL'}  PARITY.md generation`);
+if (gp.status !== 0) failed = true;
 console.log('\n=== verify summary ===\n' + results.join('\n'));
 process.exit(failed ? 1 : 0);

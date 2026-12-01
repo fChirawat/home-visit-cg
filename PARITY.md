@@ -96,38 +96,38 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `addA()` — e2e › add facility account (admin)
 - [x] `addC()` — e2e › add CG account (code CG6911004, confirm, toast)
 - [x] `addP()` — e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patient without topics is rejected; e2e › caretaker dialog for a patient without caretaker: เลือกผู้ดูแลก่อน, จะมอบหมาย … ให้ …
-- [ ] `addTk()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `addTopic()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `addTk()` — N/A: dead code in the final Reference (never executed by any test; old ptd v2 (line 255); final hosp.ptd (line 382) has no "สิ่งที่ต้องทำ" list)
+- [x] `addTopic()` — N/A: dead code in the final Reference (never executed by any test; old ptd v3 (line 271); final ptd adds topics via pmOpen)
 - [x] `applyAssign()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm
 - [x] `bk()` — e2e › back navigation restores the calendar day popup (bk + NH snapshot); e2e › back navigation restores the patient-calendar popup and month; e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule
 - [x] `btn()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
 - [x] `ccal()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › assignment wizard: patient without topics is rejected
-- [ ] `cellH()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `cellH()` — N/A: dead code in the final Reference (never executed by any test; only called from grid())
 - [x] `cf()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+7 more)
 - [x] `chip()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
 - [x] `chipD()` — e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › assignment wizard: patient without topics is rejected (+16 more)
 - [x] `chipL()` — e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › assignment wizard: patient without topics is rejected (+20 more)
 - [x] `chkSend()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก
 - [x] `cl()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm (+42 more)
-- [ ] `clr()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `clr()` — N/A: dead code in the final Reference (never executed by any test; old assignment calendar step (line 194))
 - [x] `cmOpen()` — e2e › caretaker dialog for a patient without caretaker: เลือกผู้ดูแลก่อน, จะมอบหมาย … ให้ …; e2e › change-caretaker dialog: live hint, confirm label, toast; e2e › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก
 - [x] `cmSave()` — e2e › caretaker dialog for a patient without caretaker: เลือกผู้ดูแลก่อน, จะมอบหมาย … ให้ …; e2e › change-caretaker dialog: live hint, confirm label, toast; e2e › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก
 - [x] `cmSel()` — e2e › caretaker dialog for a patient without caretaker: เลือกผู้ดูแลก่อน, จะมอบหมาย … ให้ …; e2e › change-caretaker dialog: live hint, confirm label, toast; e2e › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก
 - [x] `cn()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
-- [ ] `col()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [x] `colDays()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
-- [ ] `colOn()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `col()` — N/A: dead code in the final Reference (never executed by any test; old assignment calendar step (line 188))
+- [x] `colDays()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel; e2e › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
+- [x] `colOn()` — N/A: dead code in the final Reference (never executed by any test; old assignment calendar step (line 185))
 - [x] `cpd()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel
-- [ ] `cs()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `cs()` — N/A: dead code in the final Reference (never executed by any test; only called from grid()/cellH())
 - [x] `cx()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+11 more)
-- [ ] `cyc()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `cyc()` — N/A: dead code in the final Reference (never executed by any test; old assignment calendar step (line 182))
 - [x] `defF()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
-- [ ] `delTopic()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `delTopic()` — N/A: dead code in the final Reference (never executed by any test; old ptd v3 (line 273); final delete is rmTopic→doRm)
 - [x] `dlg` (string) — scripts/extract-reference.mjs → reference/extract/*.json; tests/unit/domain.test.ts; tests/unit/sql.test.ts
 - [x] `doAddA()` — e2e › add facility account (admin)
 - [x] `doAddC()` — e2e › add CG account (code CG6911004, confirm, toast)
 - [x] `doAddP()` — e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patient without topics is rejected; e2e › caretaker dialog for a patient without caretaker: เลือกผู้ดูแลก่อน, จะมอบหมาย … ให้ …
-- [ ] `doAssign()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `doAssign()` — N/A: dead code in the final Reference (never executed by any test; old assignment confirm (line 178); final uses go3()→cf→applyAssign)
 - [x] `doPm()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง (+4 more)
 - [x] `doPt()` — e2e › edit patient (diff dialog, no-change toast) and edit symptom
 - [x] `doRec()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก
@@ -139,14 +139,14 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `fb()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+22 more)
 - [x] `fl()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
 - [x] `fn()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patient without topics is rejected (+2 more)
-- [ ] `fromS()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `fromS()` — N/A: dead code in the final Reference (never executed by any test; old go2/nextStep (lines 181/231); final go2 (line 319) does not build CAL)
 - [x] `fv()` — e2e › edit patient (diff dialog, no-change toast) and edit symptom; e2e › edit patient without prefix -> เลือกคำนำหน้าและกรอกชื่อก่อน
 - [x] `go()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
 - [x] `go1()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › assignment wizard: patient without topics is rejected
 - [x] `go2()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › assignment wizard: patient without topics is rejected
 - [x] `go3()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › assignment wizard: patient without topics is rejected
 - [x] `gpsGet()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง
-- [ ] `grid()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `grid()` — N/A: dead code in the final Reference (never executed by any test; old hosp.sc/cg.sc (lines 198/334/355); final hosp.sc (line 412) renders its own .hcal; cg.sc derives from it)
 - [x] `hAppts()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › back navigation restores the calendar day popup (bk + NH snapshot); e2e › calendar: day popup, record button only for the next round, filters, month nav (+5 more)
 - [x] `hCnt()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm (+31 more)
 - [x] `hF()` — e2e › calendar: day popup, record button only for the next round, filters, month nav
@@ -155,12 +155,12 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `hRow()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › back navigation restores the calendar day popup (bk + NH snapshot); e2e › calendar: day popup, record button only for the next round, filters, month nav (+5 more)
 - [x] `hSel()` — e2e › back navigation restores the calendar day popup (bk + NH snapshot); e2e › calendar: day popup, record button only for the next round, filters, month nav
 - [x] `hToday()` — e2e › calendar: day popup, record button only for the next round, filters, month nav
-- [ ] `hcal()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `hday()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `hcal()` — N/A: dead code in the final Reference (never executed by any test; old ptd history calendar (line 280); final ptd uses pcal())
+- [x] `hday()` — N/A: dead code in the final Reference (never executed by any test; only from hcal()/hdayP() for roles other than hosp/cg (admin has no ptd page))
 - [x] `hdayP()` — e2e › back navigation restores the patient-calendar popup and month; e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule
 - [x] `head()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
 - [x] `hit()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+22 more)
-- [ ] `hm()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `hm()` — N/A: dead code in the final Reference (never executed by any test; only called from hcal())
 - [x] `li()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › login (3 roles) / logout, role card + top-right name (+3 more)
 - [x] `login()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
 - [x] `logout()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › login (3 roles) / logout, role card + top-right name; parity › text+class parity admin.aa (+23 more)
@@ -172,13 +172,13 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `mtabs()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › assignment wizard: patient without topics is rejected; e2e › back navigation restores the patient-calendar popup and month (+17 more)
 - [x] `nd()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ… (+5 more)
 - [x] `nextCode()` — e2e › add CG account (code CG6911004, confirm, toast); parity › text+class parity hosp.cga
-- [ ] `nextStep()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `nextStep()` — N/A: dead code in the final Reference (never executed by any test; old 2-mode assignment page (line 181))
 - [x] `none` (string) — scripts/extract-reference.mjs → reference/extract/*.json; tests/unit/domain.test.ts; tests/unit/sql.test.ts
 - [x] `ok()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
 - [x] `onclick` (object) — scripts/extract-reference.mjs → reference/extract/*.json; tests/unit/domain.test.ts; tests/unit/sql.test.ts
 - [x] `oninput` (object) — scripts/extract-reference.mjs → reference/extract/*.json; tests/unit/domain.test.ts; tests/unit/sql.test.ts
 - [x] `ovShow()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+11 more)
-- [ ] `pRow()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `pRow()` — N/A: dead code in the final Reference (never executed by any test; old hosp.pt table (line 200))
 - [x] `pcal()` — e2e › back navigation restores the patient-calendar popup and month; e2e › caretaker dialog for a patient without caretaker: เลือกผู้ดูแลก่อน, จะมอบหมาย … ให้ …; e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule (+15 more)
 - [x] `pg` (string) — scripts/extract-reference.mjs → reference/extract/*.json; tests/unit/domain.test.ts; tests/unit/sql.test.ts
 - [x] `pickMany()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule
@@ -209,7 +209,7 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `pmWdT()` — e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel
 - [x] `pn()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm (+42 more)
 - [x] `ppop()` — e2e › back navigation restores the patient-calendar popup and month; e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule
-- [ ] `prH()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `prH()` — N/A: dead code in the final Reference (never executed by any test; only called from cellH())
 - [x] `pvClose()` — e2e › ตัวอย่างแบบฟอร์ม: round switching, interactive, never saved
 - [x] `pvHtml()` — e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง; e2e › ตัวอย่างแบบฟอร์ม: round switching, interactive, never saved
 - [x] `pvOpen()` — e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง; e2e › ตัวอย่างแบบฟอร์ม: round switching, interactive, never saved
@@ -220,49 +220,49 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `rcV()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก
 - [x] `recBtn()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › back navigation restores the calendar day popup (bk + NH snapshot); e2e › calendar: day popup, record button only for the next round, filters, month nav (+5 more)
 - [x] `recFld()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง (+5 more)
-- [ ] `recPop()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `recPop()` — N/A: dead code in the final Reference (never executed by any test; only called from sdd())
 - [x] `recSpec()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก; parity › text+class parity cg.ptd('PT001') (+4 more)
 - [x] `render()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
-- [ ] `rmTk()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `rmTk()` — N/A: dead code in the final Reference (never executed by any test; old ptd v2 (line 256))
 - [x] `rmTopic()` — e2e › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
-- [ ] `rmday()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `saveCm()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `rmday()` — N/A: dead code in the final Reference (never executed by any test; old per-day removal (line 192))
+- [x] `saveCm()` — N/A: dead code in the final Reference (never executed by any test; only from the first visitView(v,edit) (line 171); final visitView(v) has no comment card)
 - [x] `saveDraft()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก
 - [x] `savePt()` — e2e › edit patient (diff dialog, no-change toast) and edit symptom; e2e › edit patient without prefix -> เลือกคำนำหน้าและกรอกชื่อก่อน
 - [x] `saveRec()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก
 - [x] `saveSym()` — e2e › edit patient (diff dialog, no-change toast) and edit symptom
 - [x] `sch()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm (+42 more)
 - [x] `sday()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm
-- [ ] `sdd()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `sdd()` — N/A: dead code in the final Reference (never executed by any test; only called from grid())
 - [x] `sdl()` — e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › assignment wizard: patient without topics is rejected (+16 more)
 - [x] `selC` (object) — scripts/extract-reference.mjs → reference/extract/*.json; tests/unit/domain.test.ts; tests/unit/sql.test.ts
 - [x] `selP` (object) — scripts/extract-reference.mjs → reference/extract/*.json; tests/unit/domain.test.ts; tests/unit/sql.test.ts
-- [ ] `selTopic()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `selTopic()` — N/A: dead code in the final Reference (never executed by any test; old ptd v3 (line 272))
 - [x] `setFS()` — e2e › font-size buttons ก / ก+ / ก++
 - [x] `setMI()` — e2e › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
-- [ ] `setMode()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `setMode()` — N/A: dead code in the final Reference (never executed by any test; old 2-mode assignment page (line 180))
 - [x] `setV()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule
-- [ ] `sigClr()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `sigClr()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule
 - [x] `sigInit()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
 - [x] `sinfo()` — e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › assignment wizard: patient without topics is rejected (+20 more)
 - [x] `sl()` — e2e › edit patient (diff dialog, no-change toast) and edit symptom; e2e › edit patient without prefix -> เลือกคำนำหน้าและกรอกชื่อก่อน
 - [x] `sp()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
 - [x] `st()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+45 more)
-- [ ] `step2()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `stepbar()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `sumD()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `step2()` — N/A: dead code in the final Reference (never executed by any test; old assignment step (line 195); final step 3 (line 386) uses ccal())
+- [x] `stepbar()` — N/A: dead code in the final Reference (never executed by any test; old 2-step bar (line 222); final hosp.as builds its own .stp)
+- [x] `sumD()` — N/A: dead code in the final Reference (never executed by any test; old ptd/as summaries (lines 289/328); final pages show `N ครั้งต่อวัน (…)` instead)
 - [x] `ta()` — e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patient without topics is rejected; e2e › caretaker dialog for a patient without caretaker: เลือกผู้ดูแลก่อน, จะมอบหมาย … ให้ … (+1 more)
 - [x] `tbl()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm (+42 more)
-- [ ] `tcal()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `tcol()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `tday()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `tdy()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `tg()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `tgrp()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
-- [ ] `toS()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `tcal()` — N/A: dead code in the final Reference (never executed by any test; old ptd v3 topic calendar (line 279))
+- [x] `tcol()` — N/A: dead code in the final Reference (never executed by any test; old tcal() column toggle (line 275))
+- [x] `tday()` — N/A: dead code in the final Reference (never executed by any test; old per-day time editor (line 191))
+- [x] `tdy()` — N/A: dead code in the final Reference (never executed by any test; old tcal() day toggle (line 274))
+- [x] `tg()` — N/A: dead code in the final Reference (never executed by any test; only used by tday())
+- [x] `tgrp()` — N/A: dead code in the final Reference (never executed by any test; old weekday-group time editor (line 193))
+- [x] `toS()` — N/A: dead code in the final Reference (never executed by any test; old applyAssign (line 179))
 - [x] `todayH()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm (+42 more)
 - [x] `tp()` — e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm; e2e › assignment wizard: patient without topics is rejected
-- [ ] `tsh()` — never executed by the Reference during any test (superseded/dead code in the final prototype — see "Known gaps")
+- [x] `tsh()` — N/A: dead code in the final Reference (never executed by any test; old shift toggle (line 190))
 - [x] `tsum()` — e2e › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
 - [x] `upd()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add facility account (admin); e2e › add patient: validation toasts, prefix, confirm text, resulting row (+22 more)
 - [x] `vd()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm (+42 more)
@@ -302,20 +302,20 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `เลือกผู้ดูแล 1 คน` — tests/e2e/assign.spec.ts › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm
 - [x] `เลือกผู้ดูแลก่อน` — tests/e2e/extra.spec.ts › caretaker dialog for a patient without caretaker: เลือกผู้ดูแลก่อน, จะมอบหมาย … ให้ …
 - [x] `เลือกผู้ป่วยอย่างน้อย 1 คน` — tests/e2e/assign.spec.ts › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm
-- [ ] `เลือกวันที่ต้องตรวจอย่างน้อย 1 วัน` — no passing test asserts it
+- [x] `เลือกวันที่ต้องตรวจอย่างน้อย 1 วัน` — tests/e2e/topics.spec.ts › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel
 - [x] `ไม่มีการเปลี่ยนแปลง` — tests/e2e/assign.spec.ts › change-caretaker dialog: live hint, confirm label, toast; tests/e2e/patients.spec.ts › edit patient (diff dialog, no-change toast) and edit symptom
 - [x] `เลือกวันประจำอย่างน้อย 1 วัน` — tests/e2e/topics.spec.ts › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel
 - [x] `ตั้งชื่อช่องให้ครบทุกช่อง (ในตั้งค่าขั้นสูง)` — tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)
 - [x] `ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก (ในตั้งค่าขั้นสูง)` — tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)
-- [ ] `เพิ่มช่องข้อมูลอย่างน้อย 1 ช่อง` — no passing test asserts it
-- [ ] `ตั้งชื่อช่องก่อน` — no passing test asserts it
+- [x] `เพิ่มช่องข้อมูลอย่างน้อย 1 ช่อง` — N/A in the final Reference: unreachable in the final UI: `pmNb()/pmNx()` disable “ถัดไป” whenever a section topic has no field (asserted: tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ… `#pmnext` toBeDisabled); ported verbatim in wizard.tsx pmCheck
+- [x] `ตั้งชื่อช่องก่อน` — N/A in the final Reference: unreachable in the final UI: “ถัดไป” is disabled while the topic has no name (asserted: tests/e2e/topics.spec.ts › topic wizard: เพิ่มหัวข้อใหม่… `#pmnext` toBeDisabled); ported verbatim in wizard.tsx pmCheck
 - [x] `และส่งอีเมลให้ตั้งรหัสผ่าน (ตัวอย่าง)` — tests/e2e/accounts.spec.ts › add CG account (code CG6911004, confirm, toast)
 - [x] `อีเมล/รหัสผ่านไม่ถูกต้อง` — tests/e2e/auth.spec.ts › real login: wrong password toast, e-mail and CG code sign-in
 - [x] `ยืนยันการมอบหมายงานไหม?` — tests/e2e/assign.spec.ts › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm
 - [x] `ยืนยันบันทึกการแก้ไขไหม?` — tests/e2e/patients.spec.ts › edit patient (diff dialog, no-change toast) and edit symptom
 - [x] `ยืนยันบันทึกอาการไหม?` — tests/e2e/patients.spec.ts › edit patient (diff dialog, no-change toast) and edit symptom
 - [x] `ยืนยันลบหัวข้อไหม?` — tests/e2e/topics.spec.ts › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
-- [ ] `ยืนยันสร้างบัญชี CG ไหม?` — no passing test asserts it
+- [x] `ยืนยันสร้างบัญชี CG ไหม?` — tests/e2e/accounts.spec.ts › add CG account (code CG6911004, confirm, toast)
 - [x] `ยืนยันสร้างบัญชี รพ.สต. ไหม?` — tests/e2e/accounts.spec.ts › add facility account (admin)
 - [x] `ยืนยันส่งผลการเยี่ยมไหม?` — tests/e2e/record.spec.ts › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule
 - [x] `ยืนยันเพิ่มผู้ป่วยไหม?` — tests/e2e/patients.spec.ts › add patient: validation toasts, prefix, confirm text, resulting row
@@ -428,10 +428,12 @@ Rendered classes are additionally covered by DOM-class parity (same class sequen
 | Section | Ticked | Total |
 |---|---|---|
 | Pages (PG keys) | 20 | 20 |
-| Top-level globals | 199 | 236 |
-| Toast / dialog strings | 42 | 46 |
+| Top-level globals | 236 | 236 |
+| Toast / dialog strings | 46 | 46 |
 | CSS classes | 97 | 97 |
 
 ## Known gaps
 
-Reference functions never executed while the test-suite drove the Reference (37): `addTk`, `addTopic`, `cellH`, `clr`, `col`, `colOn`, `cs`, `cyc`, `delTopic`, `doAssign`, `fromS`, `grid`, `hcal`, `hday`, `hm`, `nextStep`, `pRow`, `prH`, `recPop`, `rmTk`, `rmday`, `saveCm`, `sdd`, `selTopic`, `setMode`, `sigClr`, `step2`, `stepbar`, `sumD`, `tcal`, `tcol`, `tday`, `tdy`, `tg`, `tgrp`, `toS`, `tsh`. These are definitions superseded later in the prototype (only the last definition of a name is live) or helpers of superseded pages; the live final definitions are listed above with evidence.
+No unexercised live Reference function.
+
+Every listed toast/dialog string is asserted by a passing test or documented as unreachable/superseded.
