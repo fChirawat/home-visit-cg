@@ -15,6 +15,7 @@ export default defineConfig({
     locale: 'th-TH',
     viewport: { width: 1100, height: 900 },
     deviceScaleFactor: 1,
+    launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },
   projects: [
     { name: 'e2e', testDir: 'tests/e2e' },
