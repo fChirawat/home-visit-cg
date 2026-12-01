@@ -83,11 +83,14 @@ export function RecFld({
 }) {
   const v = vals[id] == null ? '' : vals[id];
   const sv = String(v);
-  const lb = (
+  const unit = f.k === 'num' && f.u ? ' (' + f.u + ')' : '';
+  const lb = f.rq ? (
     <>
-      {f.rq ? RQ(f.l) : f.l}
-      {f.k === 'num' && f.u ? ' (' + f.u + ')' : ''}
+      {RQ(f.l)}
+      {unit}
     </>
+  ) : (
+    f.l + unit
   );
   const ai = inv && id in inv ? String(inv[id]) : undefined;
   const dat = { 'data-f': '1', 'data-k': f.k, ...(f.rq ? { 'data-rq': '1' } : {}) };

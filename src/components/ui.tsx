@@ -36,9 +36,11 @@ export const St = ({ l, n }: { l: string; n: ReactNode }) => (
   </div>
 );
 
-export const RQ = (l: ReactNode) => (
+// NOTE: text that is one text node in the Reference is emitted as ONE string here (Thai shaping differs across nodes).
+export const RQ = (l: string) => (
   <>
-    {l} <span className="rq">*</span>
+    {l + ' '}
+    <span className="rq">*</span>
   </>
 );
 
@@ -136,7 +138,7 @@ export function ChipD({ E, p, si }: { E: Engine; p: Patient; si: { c: string; pa
   if ('part' in d && d.part)
     return (
       <span className="chip pp">
-        วันนี้:{' '}
+        {'วันนี้: '}
         {d.part.map((x, i) => (
           <Fragment key={i}>
             {i ? ' · ' : ''}

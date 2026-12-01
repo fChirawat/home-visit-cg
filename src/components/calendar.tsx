@@ -92,7 +92,7 @@ export function HCalendar() {
             <div className="ac" hidden={!G.HFO}>
               {isCg ? null : (
                 <label>
-                  CG{' '}
+                  {'CG '}
                   <select value={G.HFC} onChange={(e) => hF('c', e.target.value)}>
                     <option value="">ทั้งหมด</option>
                     {cgs.map((g) => (
@@ -104,7 +104,7 @@ export function HCalendar() {
                 </label>
               )}
               <label>
-                ผู้ป่วย{' '}
+                {'ผู้ป่วย '}
                 <select value={G.HFP} onChange={(e) => hF('p', e.target.value)}>
                   <option value="">ทั้งหมด</option>
                   {W.PT.filter((p) => (R !== 'cg' || p.g === W.me) && (!G.HFC || p.g === G.HFC)).map((p) => (
@@ -144,9 +144,7 @@ export function HCalendar() {
             .sort((a, b) => a - b)
             .map((d) => (
               <div className="card" style={{ marginBottom: 10 }} key={d}>
-                <h3>
-                  {d} {M.l}
-                </h3>
+                <h3>{`${d} ${M.l}`}</h3>
                 {by[d].map((a, i) => (
                   <HRow key={i} a={a} L={L} />
                 ))}
@@ -183,9 +181,7 @@ export function HpopDialog() {
     <div className="mod" role="dialog" aria-modal="true">
       <div className="dlg" style={{ width: '100%', maxWidth: 720, maxHeight: '90vh', overflow: 'auto' }}>
         <div className="ac" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h3 style={{ margin: 0 }}>
-            วันที่ {G.HSD} {M.l}
-          </h3>
+          <h3 style={{ margin: 0 }}>{`วันที่ ${G.HSD} ${M.l}`}</h3>
           <Btn
             l="ปิด"
             on={() => {
@@ -202,7 +198,7 @@ export function HpopDialog() {
               <div className="hpc">{k ? E.cl(k) : 'CG: ยังไม่มี'}</div>
               {Object.values(g[k]).map((o) => (
                 <div className="hpp" key={o.p.id}>
-                  <span className="hpn">ผู้ป่วย: {o.p.n}</span>
+                  <span className="hpn">{'ผู้ป่วย: ' + o.p.n}</span>
                   <b className="prs">
                     {o.r.map((a, i) => (
                       <i className="pr" key={i}>

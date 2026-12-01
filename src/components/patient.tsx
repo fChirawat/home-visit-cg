@@ -98,9 +98,7 @@ function Pcal({ p }: { p: Patient }) {
         </div>
         {day && R !== 'hosp' ? (
           <div className="nt" style={{ marginTop: 12 }}>
-            <b>
-              วันที่ {day} {M.l}
-            </b>
+            <b>{`วันที่ ${day} ${M.l}`}</b>
             {ts.length ? (
               ts.map((t, i) => <div key={i}>{`${t.n} · ${t.s.length} ครั้ง (${TL(t.s)})`}</div>)
             ) : (
@@ -108,7 +106,8 @@ function Pcal({ p }: { p: Patient }) {
             )}
             {ds.map((o) => (
               <div key={o.v.id}>
-                ตรวจแล้ว {o.v.d} <Btn l="ดูบันทึก" on={() => go(R === 'cg' ? 'hd' : 'rvd', o.v.id)} s />
+                {`ตรวจแล้ว ${o.v.d} `}
+                <Btn l="ดูบันทึก" on={() => go(R === 'cg' ? 'hd' : 'rvd', o.v.id)} s />
               </div>
             ))}
           </div>
@@ -151,9 +150,7 @@ export function PpopDialog() {
     <div className="mod" role="dialog" aria-modal="true">
       <div className="dlg" style={{ width: '100%', maxWidth: 640, maxHeight: '90vh', overflow: 'auto' }}>
         <div className="ac" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h3 style={{ margin: 0 }}>
-            วันที่ {G.HD} {M.l}
-          </h3>
+          <h3 style={{ margin: 0 }}>{`วันที่ ${G.HD} ${M.l}`}</h3>
           <Btn l="ปิด" on={close} s />
         </div>
         <div className="nt">
@@ -246,7 +243,8 @@ export function PatientDetail() {
         {ch.map(([k, l]) => (
           <div className="dt" key={k}>
             <small>{l}</small>
-            {(p[k] as string) || '-'} → <b>{nv[k] || '-'}</b>
+            {`${(p[k] as string) || '-'} → `}
+            <b>{nv[k] || '-'}</b>
           </div>
         ))}
       </>,
@@ -408,7 +406,8 @@ export function PatientDetail() {
         t={p.n}
         s={
           <>
-            {p.id} <ChipL E={E} p={p} si={si} />
+            {p.id + ' '}
+            <ChipL E={E} p={p} si={si} />
           </>
         }
         b={
@@ -427,7 +426,7 @@ export function PatientDetail() {
             {p.g && p.g !== 'HOSP' ? (
               <>
                 <br />
-                <small>รหัส CG: {p.g}</small>
+                <small>{'รหัส CG: ' + p.g}</small>
               </>
             ) : null}
           </div>

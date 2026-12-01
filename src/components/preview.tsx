@@ -21,12 +21,12 @@ function PvBody({ c }: { c: string }) {
                 <RecFld key={fi} id={'pv_' + o.ti + '_' + fi} f={f} vals={vals} set={(id, v) => setVals((x) => ({ ...x, [id]: v }))} />
               ))
             ) : (
-              <div className="nt">หัวข้อ “{o.t.n}” ยังไม่มีช่องให้กรอก</div>
+              <div className="nt">{`หัวข้อ “${o.t.n}” ยังไม่มีช่องให้กรอก`}</div>
             )}
           </fieldset>
         ))
       ) : (
-        <div className="nt">ไม่มีหัวข้อที่ตรวจในช่วง{RN[c]}</div>
+        <div className="nt">{'ไม่มีหัวข้อที่ตรวจในช่วง' + RN[c]}</div>
       )}
     </fieldset>
   );
@@ -42,7 +42,7 @@ export function PvDialog() {
     <div className="mod" role="dialog" aria-modal="true">
       <div className="dlg pvb" style={{ width: '100%', maxWidth: 640, maxHeight: '92vh', overflow: 'auto' }}>
         <h3>ตัวอย่างแบบฟอร์มบันทึกผล</h3>
-        <p className="ex">{p.n} · ลองกรอกดูได้ ตัวอย่างนี้ไม่บันทึกข้อมูล</p>
+        <p className="ex">{`${p.n} · ลองกรอกดูได้ ตัวอย่างนี้ไม่บันทึกข้อมูล`}</p>
         <div className="ac">
           {ROUND_BTNS.map(([k, l]) => (
             <button

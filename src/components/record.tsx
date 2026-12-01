@@ -74,12 +74,11 @@ export function RecordPage() {
       <>
         <div className="dt">
           <small>ผู้ป่วย</small>
-          {E.pn(p.id)}
-          {sp.c ? ' · รอบ' + RN[sp.c] : ''}
+          {E.pn(p.id) + (sp.c ? ' · รอบ' + RN[sp.c] : '')}
         </div>
         <div className="dt">
           <small>หัวข้อที่บันทึก</small>
-          {sp.T.length} หัวข้อ
+          {`${sp.T.length} หัวข้อ`}
         </div>
         <div className="dt">
           <small>สถานะจะเปลี่ยนเป็น</small>
@@ -137,7 +136,7 @@ export function RecordPage() {
                   ) : null,
                 )
               ) : (
-                <div className="nt">หัวข้อ “{o.t.n}” ยังไม่มีช่องให้กรอก</div>
+                <div className="nt">{`หัวข้อ “${o.t.n}” ยังไม่มีช่องให้กรอก`}</div>
               )}
             </fieldset>
           ))

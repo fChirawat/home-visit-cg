@@ -197,9 +197,7 @@ function Latest({ list, page }: { list: Visit[]; page: string }) {
       {list.map((v) => (
         <div className="dt" key={v.id}>
           <b>{E.pn(v.p)}</b>
-          <small>
-            {E.cn(v.g)} · {v.d}
-          </small>
+          <small>{`${E.cn(v.g)} · ${v.d}`}</small>
           <a style={{ color: 'var(--tl)', cursor: 'pointer' }} onClick={() => go(page, v.id)}>
             ดูบันทึก
           </a>
@@ -316,7 +314,7 @@ function HospCga() {
       <div className="card fm">
         <Fl l="ชื่อ-นามสกุล" id="c1" ph="เช่น สายใจ ใจดี" pf />
         <Fl l="อีเมล" id="c2" t="email" ph="name@example.com" />
-        <div className="nt">รหัสถัดไป: {W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง</div>
+        <div className="nt">{`รหัสถัดไป: ${W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง`}</div>
         <div className="ac">
           <Btn l="ยกเลิก" on={() => go('cg')} s />
           <Btn l="สร้างบัญชี CG" on={addC} />
@@ -408,14 +406,16 @@ export function VisitView({ v }: { v: Visit }) {
     return (
       <div className="card">
         <h2>
-          {E.pn(v.p)} <Chip s={v.s} />
+          {E.pn(v.p) + ' '}
+          <Chip s={v.s} />
         </h2>
         <div className="dt">
-          <small>บันทึกโดย {E.cn(v.g)}</small>
+          <small>{'บันทึกโดย ' + E.cn(v.g)}</small>
           {v.d}
         </div>
         <div className="dt">
-          <small>สัญญาณชีพ</small>ความดัน {v.bp} mmHg · ชีพจร {v.hr} ครั้ง/นาที · อุณหภูมิ {v.tp} °C
+          <small>สัญญาณชีพ</small>
+          {`ความดัน ${v.bp} mmHg · ชีพจร ${v.hr} ครั้ง/นาที · อุณหภูมิ ${v.tp} °C`}
         </div>
         <div className="dt">
           <small>อาการ</small>
@@ -430,10 +430,10 @@ export function VisitView({ v }: { v: Visit }) {
           {v.nt}
         </div>
         <div className="dt">
-          <small>หลักฐาน {v.ev} รายการ</small>
+          <small>{`หลักฐาน ${v.ev} รายการ`}</small>
           <div className="ev">
             {Array.from({ length: Math.min(v.ev, 6) }, (_, i) => (
-              <i key={i}>รูปที่ {i + 1}</i>
+              <i key={i}>{`รูปที่ ${i + 1}`}</i>
             ))}
           </div>
         </div>
@@ -445,10 +445,11 @@ export function VisitView({ v }: { v: Visit }) {
   return (
     <div className="card">
       <h2>
-        {E.pn(v.p)} <Chip s={v.s} />
+        {E.pn(v.p) + ' '}
+        <Chip s={v.s} />
       </h2>
       <div className="dt">
-        <small>บันทึกโดย {E.cn(v.g)}</small>
+        <small>{'บันทึกโดย ' + E.cn(v.g)}</small>
         {v.d}
       </div>
       {ks.length ? (
@@ -457,15 +458,18 @@ export function VisitView({ v }: { v: Visit }) {
             <small>{t}</small>
             {g[t].map((a, i) => (
               <div key={i}>
-                <b>{a.l}</b>:{' '}
+                <b>{a.l}</b>
                 {a.k === 'sign' && a.v !== '-' ? (
-                  <img
-                    alt="ลายเซ็น"
-                    src={a.url || a.v}
-                    style={{ display: 'block', maxWidth: 240, background: '#fff', border: '1px solid var(--bd)', borderRadius: 8 }}
-                  />
+                  <>
+                    {': '}
+                    <img
+                      alt="ลายเซ็น"
+                      src={a.url || a.v}
+                      style={{ display: 'block', maxWidth: 240, background: '#fff', border: '1px solid var(--bd)', borderRadius: 8 }}
+                    />
+                  </>
                 ) : (
-                  a.v
+                  ': ' + a.v
                 )}
               </div>
             ))}

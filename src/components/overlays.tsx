@@ -75,9 +75,7 @@ function CmDialog({ id, sel }: { id: string; sel: string | null }) {
     <div className="mod" role="dialog" aria-modal="true">
       <div className="dlg" style={{ width: '100%', maxWidth: 480 }}>
         <h3>เลือกผู้ดูแล</h3>
-        <p className="ex">
-          ผู้ป่วย: {p.n} · ปัจจุบัน: {p.g ? E.cn(p.g) : 'ยังไม่มี CG'}
-        </p>
+        <p className="ex">{`ผู้ป่วย: ${p.n} · ปัจจุบัน: ${p.g ? E.cn(p.g) : 'ยังไม่มี CG'}`}</p>
         {list.map((g) => (
           <label className="row" key={g.c}>
             <input
@@ -94,7 +92,7 @@ function CmDialog({ id, sel }: { id: string; sel: string | null }) {
               {g.n}
               <small>{g.c === 'HOSP' ? 'เจ้าหน้าที่ รพ.สต. บันทึกผลเอง' : g.c}</small>
             </span>
-            <em>ดูแลอยู่ {W.PT.filter((x) => x.g === g.c).length} คน</em>
+            <em>{`ดูแลอยู่ ${W.PT.filter((x) => x.g === g.c).length} คน`}</em>
           </label>
         ))}
         <p id="cmt" className="sm">

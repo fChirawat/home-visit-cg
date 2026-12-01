@@ -95,7 +95,7 @@ function PmFields({ c }: { c?: boolean }) {
           ช่องที่ต้องกรอกตอนบันทึก (CG จะเห็นเฉพาะช่องเหล่านี้)
         </p>
       )}
-      {PM.f.length ? null : <p className="ex">ยังไม่มีช่อง กด “{c ? '+ เพิ่มช่องข้อมูล' : '+ เพิ่มช่อง'}”</p>}
+      {PM.f.length ? null : <p className="ex">{`ยังไม่มีช่อง กด “${c ? '+ เพิ่มช่องข้อมูล' : '+ เพิ่มช่อง'}”`}</p>}
       {PM.f.map((f: Field, i: number) => (
         <div className="fb" key={i}>
           <div className="fbh">
@@ -239,7 +239,7 @@ export function PmDialog() {
           <div style={{ marginTop: 16 }}>
             <b>ข้อมูลที่ CG ต้องกรอก</b>
             <p className="ex" style={{ margin: '4px 0 8px' }}>
-              CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม{PM.name === 'อื่นๆ' && !(PM.ti >= 0 && PM.other.trim()) ? ' · ชื่อช่องแรกจะใช้เป็นชื่อหัวข้อ' : ''}
+              {'CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม' + (PM.name === 'อื่นๆ' && !(PM.ti >= 0 && PM.other.trim()) ? ' · ชื่อช่องแรกจะใช้เป็นชื่อหัวข้อ' : '')}
             </p>
             <PmFields c />
           </div>
@@ -251,7 +251,7 @@ export function PmDialog() {
               PM.adv = (e.target as HTMLDetailsElement).open ? 1 : 0;
             }}
           >
-            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>ตั้งค่าขั้นสูง · ช่องที่ต้องกรอก ({PM.f.length} ช่อง ระบบตั้งให้แล้ว)</summary>
+            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{`ตั้งค่าขั้นสูง · ช่องที่ต้องกรอก (${PM.f.length} ช่อง ระบบตั้งให้แล้ว)`}</summary>
             <PmFields />
           </details>
         )}
@@ -350,7 +350,7 @@ export function PmDialog() {
           </div>
           <div className="dt">
             <small>จำนวนวันที่ตรวจ</small>
-            {nd(PM)} วัน
+            {`${nd(PM)} วัน`}
           </div>
           <div className="dt">
             <small>ช่องที่ CG ต้องกรอก</small>
@@ -391,9 +391,7 @@ export function PmDialog() {
           ))}
         </div>
         <p className="ex" style={{ margin: '8px 0 14px' }}>
-          <b>
-            ขั้นที่ {st} จาก 3 · {T[st - 1]}
-          </b>
+          <b>{`ขั้นที่ ${st} จาก 3 · ${T[st - 1]}`}</b>
         </p>
         {b}
         <div className="ac" style={{ marginTop: 18, justifyContent: 'space-between' }}>

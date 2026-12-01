@@ -50,7 +50,7 @@ function Ccal({ p }: { p: Patient }) {
       </div>
       {day ? (
         <div className="nt" style={{ marginTop: 12 }}>
-          <b>วันที่ {day} ต้องตรวจ</b>
+          <b>{`วันที่ ${day} ต้องตรวจ`}</b>
           <br />
           {p.tk
             .filter((t) => tdays(t, MI).includes(day))
@@ -99,7 +99,8 @@ export function AssignPage() {
       'ยืนยันการมอบหมายงานไหม?',
       <>
         <p>
-          ผู้ดูแล: <b>{E.cn(selC)}</b>
+          {'ผู้ดูแล: '}
+          <b>{E.cn(selC)}</b>
         </p>
         {selP.map((id) => {
           const p = pt(id);
@@ -108,14 +109,16 @@ export function AssignPage() {
               <b>{p.n}</b>
               {p.g && p.g !== selC ? (
                 <>
-                  เปลี่ยนผู้ดูแลจาก {E.cn(p.g)} เป็น <b>{E.cn(selC)}</b>
+                  {`เปลี่ยนผู้ดูแลจาก ${E.cn(p.g)} เป็น `}
+                  <b>{E.cn(selC)}</b>
                 </>
               ) : (
                 <>
-                  มอบหมายให้ <b>{E.cn(selC)}</b>
+                  {'มอบหมายให้ '}
+                  <b>{E.cn(selC)}</b>
                 </>
               )}
-              <small>{p.tk.length} หัวข้อการตรวจ</small>
+              <small>{`${p.tk.length} หัวข้อการตรวจ`}</small>
             </div>
           );
         })}
@@ -188,7 +191,7 @@ export function AssignPage() {
                 {g.n}
                 <small>{g.c === 'HOSP' ? 'เจ้าหน้าที่ รพ.สต. บันทึกผลเอง' : g.c}</small>
               </span>
-              <em>ดูแลอยู่ {W.PT.filter((p) => p.g === g.c).length} คน</em>
+              <em>{`ดูแลอยู่ ${W.PT.filter((p) => p.g === g.c).length} คน`}</em>
             </label>
           ))}
         </div>
@@ -240,17 +243,19 @@ export function AssignPage() {
       <div className="stp">
         {S.map((t, i) => (
           <span key={i} className={STEP === i + 1 ? 'on' : ''}>
-            {i + 1} {t}
+            {`${i + 1} ${t}`}
           </span>
         ))}
       </div>
       {STEP > 1 ? (
         <div className="sm">
-          <b>ผู้ป่วย:</b> {G.selP.map((id) => E.pn(id)).join(', ')}
+          <b>ผู้ป่วย:</b>
+          {' ' + G.selP.map((id) => E.pn(id)).join(', ')}
           {STEP > 2 ? (
             <>
               <br />
-              <b>ผู้ดูแล:</b> {E.cn(G.selC!)}
+              <b>ผู้ดูแล:</b>
+              {' ' + E.cn(G.selC!)}
             </>
           ) : null}
         </div>
