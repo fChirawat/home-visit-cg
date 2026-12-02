@@ -13,6 +13,7 @@ type Store = {
   visits: VisitRow[];
   files: Map<string, { bytes: Uint8Array; type: string }>;
   passwords: Map<string, string>; // profile id -> password
+  reads: { profile_id: string; visit_id: string }[]; // notification bell read state
 };
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -29,6 +30,7 @@ function fresh(): Store {
     visits: s.visits,
     files: new Map(),
     passwords: new Map(s.profiles.map((p) => [p.id, s.demoPassword])),
+    reads: [],
   };
 }
 
@@ -169,6 +171,18 @@ export function memoryRepos(): Repos {
       async setComment(id, comment) {
         const v = S().visits.find((x) => x.id === id);
         if (v) v.comment = comment;
+      },
+    },
+    notifications: {
+      async readIds(profileId) {
+        return S()
+          .reads.filter((r) => r.profile_id === profileId)
+          .map((r) => r.visit_id);
+      },
+      async markRead(profileId, visitIds) {
+        const s = S();
+        for (const visit_id of visitIds)
+          if (!s.reads.some((r) => r.profile_id === profileId && r.visit_id === visit_id)) s.reads.push({ profile_id: profileId, visit_id });
       },
     },
     files,

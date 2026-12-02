@@ -104,7 +104,12 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
   const cgCode = (id: string | null) => (id ? codeById.get(id) || '' : '');
   pts.sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   const ids = pts.map((p) => p.id);
-  const [topics, visits] = await Promise.all([R.topics.listByPatients(ids), R.visits.listByPatients(ids)]);
+  const [topics, visits, readIds] = await Promise.all([
+    R.topics.listByPatients(ids),
+    R.visits.listByPatients(ids),
+    base.bell ? R.notifications.readIds(me.id) : Promise.resolve([] as string[]),
+  ]);
+  base.readIds = readIds;
   base.PT = pts.map((p) =>
     patientToRef(
       p,

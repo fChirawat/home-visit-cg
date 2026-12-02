@@ -28,7 +28,8 @@ A CG may also sign in with the CG code (e.g. `CG6911001`) instead of the e-mail.
    `SUPABASE_SERVICE_ROLE_KEY` (server only), `SESSION_SECRET`; keep `DATA_BACKEND=supabase`.
 3. Apply migrations in order: `supabase/migrations/0001_init.sql` (plain PostgreSQL schema), `0002_rls.sql`
    (Supabase-only: auth FK + RLS), `0003_storage.sql` (private bucket `visit-files` + policies),
-   `0004_realtime.sql` (Supabase-only: publishes table changes so open browsers reload data only when it changes).
+   `0004_realtime.sql` (Supabase-only: publishes table changes so open browsers reload data only when it changes),
+   `0005_notification_reads.sql` (plain SQL: notification-bell read state) and `0006_notification_reads_rls.sql` (Supabase-only: its RLS + Realtime).
    Locally: `npx supabase db reset` (also loads the seed). Hosted: `npx supabase db push` or run the files in the SQL editor.
 4. Seed demo data: `pnpm db:seed` (local: `supabase db reset`; hosted: set `SUPABASE_DB_URL` to the direct
    connection string → `psql -f supabase/seed.sql`). The seed also creates the demo auth users.

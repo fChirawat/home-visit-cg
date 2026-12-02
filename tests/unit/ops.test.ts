@@ -108,3 +108,35 @@ describe('permission matrix', () => {
     ).rejects.toThrow(/2 ตัวเลือก/);
   });
 });
+
+describe('notification bell read state (owner-requested)', () => {
+  const visitOf = (code: string) => {
+    const s = memStore();
+    const p = s.patients.find((x) => x.code === code)!;
+    return s.visits.find((v) => v.patient_id === p.id)!.id;
+  };
+  it('marks only visits the caller may see; per user; idempotent; admin/anonymous rejected', async () => {
+    const own = visitOf('PT001'); // saijai's patient, hosp HC001
+    const other = visitOf('PT002'); // aree's patient
+    await ops.markNotificationsRead(R, hosp(), [own, other]);
+    expect((await R.notifications.readIds(hosp().id)).sort()).toEqual([own, other].sort());
+    await ops.markNotificationsRead(R, hosp(), [own]); // again: no duplicate
+    expect((await R.notifications.readIds(hosp().id)).length).toBe(2);
+    expect(await R.notifications.readIds(cg1().id)).toEqual([]); // other users unaffected
+    await expect(ops.markNotificationsRead(R, cg1(), [other])).rejects.toBeInstanceOf(ops.Forbidden); // not her patient
+    await ops.markNotificationsRead(R, cg1(), [own]);
+    expect(await R.notifications.readIds(cg1().id)).toEqual([own]);
+    await expect(ops.markNotificationsRead(R, admin(), [own])).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.markNotificationsRead(R, null, [own])).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.markNotificationsRead(R, hosp(), ['no-such-visit'])).rejects.toBeInstanceOf(ops.Forbidden);
+  });
+  it('world carries the read ids when the bell is on', async () => {
+    process.env.NOTIFY_BELL = 'true';
+    const own = visitOf('PT001');
+    await ops.markNotificationsRead(R, hosp(), [own]);
+    expect((await loadWorld(R, hosp())).readIds).toEqual([own]);
+    process.env.NOTIFY_BELL = 'false';
+    expect((await loadWorld(R, hosp())).readIds).toEqual([]);
+    delete process.env.NOTIFY_BELL;
+  });
+});

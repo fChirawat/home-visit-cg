@@ -43,6 +43,12 @@ export interface VisitRepo {
   setComment(id: string, comment: string): Promise<void>;
 }
 
+/** Notification-bell read state (owner-requested; table notification_reads). */
+export interface NotificationRepo {
+  readIds(profileId: string): Promise<string[]>;
+  markRead(profileId: string, visitIds: string[]): Promise<void>; // idempotent
+}
+
 export interface FileStore {
   put(path: string, bytes: Uint8Array, contentType: string): Promise<string>;
   url(path: string): Promise<string>;
@@ -54,6 +60,7 @@ export interface Repos {
   patients: PatientRepo;
   topics: TopicRepo;
   visits: VisitRepo;
+  notifications: NotificationRepo;
   files: FileStore;
 }
 

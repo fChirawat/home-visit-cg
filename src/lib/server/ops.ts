@@ -267,4 +267,23 @@ export async function uploadVisitFile(R: Repos, me0: ProfileRow | null, code: st
   return R.files.put(`${p.id}/${Date.now()}-${safe}`, bytes, type || 'application/octet-stream');
 }
 
+// ---------- notification bell (owner-requested) ----------
+export const ReadIn = z.array(z.string().min(1).max(64)).max(200);
+/** Marks visits as read in the caller's bell. Only visits the caller may see are accepted (as RLS in 0006). */
+export async function markNotificationsRead(R: Repos, me0: ProfileRow | null, raw: unknown) {
+  const me = need(me0, 'hosp', 'cg');
+  const ids = [...new Set(ReadIn.parse(raw))];
+  if (!ids.length) return;
+  const ok = await Promise.all(
+    ids.map(async (id) => {
+      const v = await R.visits.byId(id);
+      const p = v ? await R.patients.byId(v.patient_id) : null;
+      if (!p) return false;
+      return me.role === 'hosp' ? p.facility_id === me.facility_id : p.assigned_cg_id === me.id;
+    }),
+  );
+  if (ok.some((x) => !x)) throw new Forbidden('visit');
+  await R.notifications.markRead(me.id, ids);
+}
+
 export { defF, tdays };

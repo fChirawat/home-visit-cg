@@ -69,4 +69,6 @@ export type World = {
   demo: boolean;
   /** app-only: show the notification bell (env NOTIFY_BELL, default on) */
   bell?: boolean;
+  /** app-only: visit ids this user already read in the bell (stored server-side, same on every device) */
+  readIds?: string[];
 };

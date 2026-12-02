@@ -121,6 +121,14 @@ export async function deleteTopic(topicId: string) {
     await ops.deleteTopic(R, me, topicId);
   });
 }
+/** Notification bell: mark these visits as read for the signed-in user (all devices). */
+export async function markNotificationsRead(visitIds: string[]) {
+  return run(async () => {
+    const { R, me } = await ctx();
+    await ops.markNotificationsRead(R, me, visitIds);
+  });
+}
+
 export async function saveVisitComment(id: string, cm: string) {
   return run(async () => {
     const { R, me } = await ctx();

@@ -5,7 +5,7 @@
 // Kept in src/lib/data so components never import Supabase directly (portability, CLAUDE.md §2).
 import { createBrowserClient } from '@supabase/ssr';
 
-const TABLES = ['facilities', 'profiles', 'patients', 'topics', 'topic_days', 'visits'] as const;
+const TABLES = ['facilities', 'profiles', 'patients', 'topics', 'topic_days', 'visits', 'notification_reads'] as const;
 
 export type LiveChange = { table: string; type: 'INSERT' | 'UPDATE' | 'DELETE'; row: Record<string, unknown> };
 

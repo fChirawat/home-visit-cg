@@ -1,48 +1,28 @@
 'use client';
 // User-requested addition (not in the Reference, see DECISIONS.md): notification bell in the top bar.
 // Lists visits recorded by *someone else* for patients this user can see (hosp: by CGs; cg: by others on
-// their patients), newest first. Read state is per browser (localStorage — a viewer convenience):
-// `b` = visits before this time count as read (first use: start of today), `ids` = visits opened in the bell.
-// Tracking ids (not a "seen up to" time) keeps it correct with future-dated visits and skewed clocks.
-// Opening the panel marks all as read. The list stays live because the world reloads on Realtime changes.
+// their patients), newest first. Read state is stored in the database (notification_reads, via the
+// markNotificationsRead server action), so it is the same on every device; Realtime reloads the other
+// devices when something is marked read. Unread = not read AND recorded within the last UNREAD_DAYS days
+// (older visits never raise the badge). Opening the panel marks everything listed as read.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { markNotificationsRead } from '@/app/actions';
 import { useApp } from './App';
 
 const MAX = 20;
-const KEEP_IDS = 200;
-
-type Seen = { b: number; ids: string[] };
-
-function startOfToday() {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-
-function loadSeen(key: string): Seen {
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw) {
-      const v = JSON.parse(raw) as Seen | number;
-      if (typeof v === 'number') return { b: v, ids: [] };
-      if (v && typeof v.b === 'number' && Array.isArray(v.ids)) return v;
-    }
-  } catch {}
-  return { b: startOfToday(), ids: [] };
-}
+const UNREAD_DAYS = 7;
 
 export function Bell() {
   const { W, R, go } = useApp();
-  const key = `hvcg-bell-seen:${R}:${W.me || W.hospName}`;
-  const [seen, setSeen] = useState<Seen | null>(null); // null until read from storage (SSR shows no badge)
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState<Set<string>>(new Set()); // unread at the moment the panel was opened
+  const [local, setLocal] = useState<Set<string>>(new Set()); // marked read here, before the server confirms
+  const [now, setNow] = useState<number | null>(null); // client-only (SSR shows no badge → no mismatch)
   const box = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
-    setSeen(loadSeen(key));
-  }, [key]);
+  useEffect(() => setNow(Date.now()), [W]);
 
+  const read = useMemo(() => new Set([...(W.readIds || []), ...local]), [W, local]);
   const items = useMemo(
     () =>
       W.V.filter((v) => v.at && (R === 'cg' ? v.g !== W.me : v.g !== 'HOSP'))
@@ -50,44 +30,44 @@ export function Bell() {
         .slice(0, MAX),
     [W, R],
   );
-  const isNew = (v: { id: string; at?: string }) => seen !== null && Date.parse(v.at!) > seen.b && !seen.ids.includes(v.id);
-  const unread = items.filter(isNew).length;
+  const isNew = (v: { id: string; at?: string }) => now !== null && !read.has(v.id) && Date.parse(v.at!) >= now - UNREAD_DAYS * 86_400_000;
+  const unread = items.filter(isNew);
 
   useEffect(() => {
     if (!open) return;
     const down = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
-    const key = (e: KeyboardEvent) => {
+    const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
     document.addEventListener('pointerdown', down);
-    document.addEventListener('keydown', key);
+    document.addEventListener('keydown', esc);
     return () => {
       document.removeEventListener('pointerdown', down);
-      document.removeEventListener('keydown', key);
+      document.removeEventListener('keydown', esc);
     };
   }, [open]);
 
   const toggle = () => {
-    if (!open) {
-      setHi(new Set(items.filter(isNew).map((v) => v.id)));
-      const cur = seen || loadSeen(key);
-      const next: Seen = { b: cur.b, ids: [...new Set([...items.map((v) => v.id), ...cur.ids])].slice(0, KEEP_IDS) };
-      setSeen(next);
-      try {
-        localStorage.setItem(key, JSON.stringify(next));
-      } catch {}
-    }
+    if (!open && unread.length) {
+      const ids = unread.map((v) => v.id);
+      setHi(new Set(ids));
+      setLocal((s) => new Set([...s, ...ids]));
+      void markNotificationsRead(ids).then((r) => {
+        if (!r.ok) setLocal((s) => new Set([...s].filter((id) => !ids.includes(id)))); // not saved: unread again
+      });
+    } else if (!open) setHi(new Set());
     setOpen(!open);
   };
 
   const who = (g: string) => (g === 'HOSP' ? W.hospName : 'CG: ' + (W.CGS.find((c) => c.c === g)?.n || g));
+  const n = unread.length;
   return (
     <span className="bellw" ref={box}>
       <button
         className={'bell' + (open ? ' on' : '')}
-        aria-label={unread ? `การแจ้งเตือน ยังไม่อ่าน ${unread} รายการ` : 'การแจ้งเตือน'}
+        aria-label={n ? `การแจ้งเตือน ยังไม่อ่าน ${n} รายการ` : 'การแจ้งเตือน'}
         aria-expanded={open}
         aria-haspopup="true"
         onClick={toggle}
@@ -102,7 +82,7 @@ export function Bell() {
             strokeLinejoin="round"
           />
         </svg>
-        {unread ? <span className="bdg">{unread > 9 ? '9+' : unread}</span> : null}
+        {n ? <span className="bdg">{n > 9 ? '9+' : n}</span> : null}
       </button>
       {open ? (
         <div className="bpn" role="dialog" aria-label="การแจ้งเตือน">

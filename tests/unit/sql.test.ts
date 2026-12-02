@@ -35,6 +35,10 @@ beforeAll(async () => {
   await db.exec(rd('supabase/seed.sql'));
   await db.exec(rd('supabase/migrations/0002_rls.sql'));
   await db.exec(rd('supabase/migrations/0003_storage.sql'));
+  await db.exec('create publication supabase_realtime;'); // exists on every Supabase project
+  await db.exec(rd('supabase/migrations/0004_realtime.sql'));
+  await db.exec(rd('supabase/migrations/0005_notification_reads.sql'));
+  await db.exec(rd('supabase/migrations/0006_notification_reads_rls.sql'));
   await db.exec(`grant select, insert, update, delete on all tables in schema public to authenticated; revoke update on visits from authenticated; grant update (comment) on visits to authenticated; grant select, insert on storage.objects to authenticated;`);
 });
 afterAll(async () => db?.close());
@@ -113,5 +117,24 @@ describe('SQL migrations + seed (PGlite)', () => {
       await db.exec(`insert into storage.objects (bucket_id, name) values ('visit-files', '${own}/a.png')`);
       await expect(db.exec(`insert into storage.objects (bucket_id, name) values ('visit-files', '${other}/a.png')`)).rejects.toThrow();
     });
+  });
+  it('notification_reads (bell): own rows only, only for visible visits, realtime publication', async () => {
+    const vis = async (code: string) => (await one(`select v.id from visits v join patients p on p.id=v.patient_id where p.code='${code}' limit 1`)).id;
+    const own = await vis('PT001'), // saijai's
+      other = await vis('PT002'); // aree's
+    const sai = (await one(`select id from profiles where email='saijai@example.com'`)).id;
+    const wiang = (await one(`select id from profiles where email='wiang@example.com'`)).id;
+    await as('saijai@example.com', async () => {
+      await db.exec(`insert into notification_reads (profile_id, visit_id) values ('${sai}','${own}')`);
+      await expect(db.exec(`insert into notification_reads (profile_id, visit_id) values ('${sai}','${other}')`)).rejects.toThrow();
+      await expect(db.exec(`insert into notification_reads (profile_id, visit_id) values ('${wiang}','${own}')`)).rejects.toThrow();
+      await db.exec(`insert into notification_reads (profile_id, visit_id) values ('${sai}','${own}') on conflict do nothing`);
+    });
+    await as('wiang@example.com', async () => {
+      await db.exec(`insert into notification_reads (profile_id, visit_id) values ('${wiang}','${other}')`);
+      expect(await count('notification_reads')).toBe(1); // sees only its own row
+    });
+    expect(await count('notification_reads')).toBe(2);
+    expect(await count('pg_publication_tables', "pubname='supabase_realtime' and tablename='notification_reads'")).toBe(1);
   });
 });

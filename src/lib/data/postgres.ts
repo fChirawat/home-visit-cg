@@ -21,6 +21,7 @@ export function postgresRepos(): Repos {
     patients: stub('patients') as Repos['patients'],
     topics: stub('topics') as Repos['topics'],
     visits: stub('visits') as Repos['visits'],
+    notifications: stub('notifications') as Repos['notifications'],
     files: stub('files') as Repos['files'],
   };
 }

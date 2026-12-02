@@ -116,6 +116,18 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
         must(await db.from('visits').update({ comment }).eq('id', id).select('id'));
       },
     },
+    notifications: {
+      async readIds(profileId) {
+        // tolerate a missing table (0005/0006 not applied yet): the bell then simply shows nothing as read
+        const r = await db.from('notification_reads').select('visit_id').eq('profile_id', profileId).limit(5000);
+        return r.error ? [] : (r.data as { visit_id: string }[]).map((x) => x.visit_id);
+      },
+      async markRead(profileId, visitIds) {
+        if (!visitIds.length) return;
+        const rows = visitIds.map((visit_id) => ({ profile_id: profileId, visit_id }));
+        must(await db.from('notification_reads').upsert(rows, { onConflict: 'profile_id,visit_id', ignoreDuplicates: true }).select('visit_id'));
+      },
+    },
     files: {
       async put(path, bytes, contentType) {
         const r = await db.storage.from(BUCKET).upload(path, bytes, { contentType, upsert: false });
