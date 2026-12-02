@@ -23,6 +23,11 @@ export interface AuthProvider {
   userFromLinkToken(token: string): Promise<string | null>;
 }
 
+/** The password itself was refused (the link/token is fine): the message is Thai and safe to show. */
+export class PasswordRejected extends Error {
+  name = 'PasswordRejected';
+}
+
 /** Supabase's mailer errors are English; the free mailer is limited to a few e-mails per hour. */
 function mailError(m: string): Error {
   if (/rate limit/i.test(m)) return new Error('ส่งอีเมลเกินจำนวนที่ระบบอนุญาตต่อชั่วโมง ลองใหม่ภายหลัง หรือใช้วิธีตั้งรหัสผ่านเอง');
@@ -123,7 +128,12 @@ const supabaseAuth: AuthProvider = {
   },
   async setPassword(userId, password) {
     const r = await adminClient().auth.admin.updateUserById(userId, { password });
-    if (r.error) throw new Error(r.error.message);
+    if (r.error) {
+      console.error('[auth] setPassword failed:', r.error.code, r.error.message);
+      if (r.error.code === 'same_password') throw new PasswordRejected('รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม');
+      if (r.error.code === 'weak_password') throw new PasswordRejected('รหัสผ่านง่ายเกินไป ลองใช้ตัวอักษรผสมตัวเลขและยาวขึ้น');
+      throw new Error(r.error.message);
+    }
   },
 };
 

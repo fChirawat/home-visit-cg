@@ -102,7 +102,9 @@ export async function setPasswordFromLink(token: string, password: string): Prom
     return { ok: true };
   } catch (e) {
     if (e instanceof ops.Invalid) return { ok: false, error: e.message };
+    if (e instanceof Error && e.name === 'PasswordRejected') return { ok: false, error: e.message }; // link is fine, retry
     if (e instanceof Error && e.name === 'ZodError') return { ok: false, error: `รหัสผ่านต้องมีอย่างน้อย ${ops.PW_MIN} ตัว` };
+    console.error('[set-password] failed:', e);
     return { ok: false, error: ops.LINK_BAD };
   }
 }

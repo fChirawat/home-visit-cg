@@ -8,7 +8,24 @@ import { setPasswordFromLink } from '@/app/actions';
 import { $v, Btn, Fl, msg } from './ui';
 
 const PW_MIN = 6; // = ops.PW_MIN
-type St = { k: 'load' } | { k: 'bad' } | { k: 'form'; token: string; invite: boolean } | { k: 'done' };
+type St = { k: 'load' } | { k: 'bad' } | { k: 'form'; token: string; invite: boolean } | { k: 'done'; again?: boolean };
+
+// After success the token is gone from the URL, and the e-mailed link is one-time: a refresh or a second click
+// on the link would land on the "bad link" screen although the password WAS set. Remember the success briefly.
+const DONE_KEY = 'hv_setpw_done';
+const DONE_MS = 30 * 60 * 1000;
+const markDone = () => {
+  try {
+    localStorage.setItem(DONE_KEY, String(Date.now()));
+  } catch {}
+};
+const recentlyDone = () => {
+  try {
+    return Date.now() - Number(localStorage.getItem(DONE_KEY) || 0) < DONE_MS;
+  } catch {
+    return false;
+  }
+};
 
 export function SetPassword() {
   const router = useRouter();
@@ -18,7 +35,8 @@ export function SetPassword() {
     const token = h.get('access_token');
     // keep the token out of the address bar / history
     if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
-    setSt(token && !h.get('error_code') ? { k: 'form', token, invite: h.get('type') === 'invite' } : { k: 'bad' });
+    if (token && !h.get('error_code')) setSt({ k: 'form', token, invite: h.get('type') === 'invite' });
+    else setSt(recentlyDone() ? { k: 'done', again: true } : { k: 'bad' });
   }, []);
   const save = async () => {
     if (st.k !== 'form') return;
@@ -29,9 +47,11 @@ export function SetPassword() {
     const r = await setPasswordFromLink(st.token, p1);
     if (!r.ok) {
       msg(r.error);
-      if (!/รหัสผ่านต้อง/.test(r.error)) setSt({ k: 'bad' });
+      // only a bad/expired link leaves the form; a refused password (too short, same as before…) can be retried
+      if (r.error.startsWith('ลิงก์')) setSt({ k: 'bad' });
       return;
     }
+    markDone();
     setSt({ k: 'done' });
   };
   const toLogin = <Btn l="ไปหน้าเข้าสู่ระบบ" on={() => router.replace('/login')} />;
@@ -55,7 +75,7 @@ export function SetPassword() {
           {st.k === 'bad' ? (
             <>
               <p className="spm">ลิงก์นี้ใช้ไม่ได้หรือหมดอายุแล้ว ขอให้ รพ.สต. ส่งลิงก์ใหม่</p>
-              <p className="ex">ลิงก์ในอีเมลใช้ได้ครั้งเดียว และหมดอายุภายในเวลาที่กำหนด</p>
+              <p className="ex">ลิงก์ในอีเมลใช้ได้ครั้งเดียว และหมดอายุภายในเวลาที่กำหนด ถ้าตั้งรหัสผ่านจากลิงก์นี้ไปแล้ว เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย</p>
               <div className="ac">{toLogin}</div>
             </>
           ) : null}
@@ -84,6 +104,7 @@ export function SetPassword() {
           {st.k === 'done' ? (
             <>
               <p className="spm">ตั้งรหัสผ่านเรียบร้อยแล้ว</p>
+              {st.again ? <p className="ex">ลิงก์ในอีเมลใช้ไปแล้ว ไม่ต้องกดซ้ำ</p> : null}
               <p className="ex">เข้าสู่ระบบด้วยอีเมลหรือรหัส CG และรหัสผ่านใหม่</p>
               <div className="ac">{toLogin}</div>
             </>

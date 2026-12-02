@@ -183,6 +183,10 @@ test('send set-password link by e-mail: CG opens it, sets own password (validate
   await toast(cp, 'รหัสผ่านทั้งสองช่องไม่ตรงกัน');
   await setPw(cp, 'Malee2026');
   await expect(cp.locator('.lg')).toContainText('ตั้งรหัสผ่านเรียบร้อยแล้ว');
+  // a refresh after success still says it worked (the token is no longer in the URL)
+  await cp.reload();
+  await expect(cp.locator('.lg')).toContainText('ตั้งรหัสผ่านเรียบร้อยแล้ว');
+  await expect(cp.locator('.lg')).toContainText('ลิงก์ในอีเมลใช้ไปแล้ว ไม่ต้องกดซ้ำ');
   // one-time link (about:blank first: a hash-only change would not reload the page)
   await cp.goto('about:blank');
   await cp.goto(m.link);
