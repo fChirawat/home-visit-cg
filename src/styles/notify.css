@@ -168,3 +168,20 @@
   padding: 0;
   accent-color: var(--tl);
 }
+/* owner-requested: /set-password page + "how to set the password" choice on เพิ่มบัญชี CG */
+.lg .spw p {
+  margin: 4px 0;
+}
+.spm {
+  font-weight: 700;
+}
+.pwm {
+  margin-bottom: 8px;
+}
+.pwm > span {
+  display: block;
+  margin-bottom: 6px;
+}
+.pwm .tg {
+  margin: 0 6px 6px 0;
+}

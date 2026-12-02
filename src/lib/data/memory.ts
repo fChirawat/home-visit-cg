@@ -14,6 +14,8 @@ type Store = {
   files: Map<string, { bytes: Uint8Array; type: string }>;
   passwords: Map<string, string>; // profile id -> password
   reads: { profile_id: string; visit_id: string }[]; // notification bell read state
+  linkTokens: Map<string, string>; // set-password link token -> profile id (memory stand-in for e-mail links)
+  outbox: { email: string; type: 'invite' | 'recovery'; link: string }[]; // "sent" e-mails (tests)
 };
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -31,6 +33,8 @@ function fresh(): Store {
     files: new Map(),
     passwords: new Map(s.profiles.map((p) => [p.id, s.demoPassword])),
     reads: [],
+    linkTokens: new Map(),
+    outbox: [],
   };
 }
 

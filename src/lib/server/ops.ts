@@ -46,25 +46,25 @@ export async function createFacility(R: Repos, me0: ProfileRow | null, raw: unkn
 /** owner-requested CG phone: digits, spaces, '-', '+' only; '' = not given */
 export const PHONE_RE = /^[0-9+\-\s]{0,20}$/;
 const Phone = z.string().trim().regex(PHONE_RE);
-// owner decision: the hosp user sets the CG's initial password (no invitation e-mail — the app has no
-// set-password page and Supabase's mailer is rate-limited); the CG can sign in right away.
+// owner decision: by default the hosp user sets the CG's initial password (the CG can sign in right away);
+// without a password an invitation e-mail is sent and the CG sets it on /set-password.
 export const CgIn = z.object({
   name: z.string().trim().min(1),
   email: z.string().trim().min(1),
   phone: Phone.optional(),
-  password: z.string().min(6).max(72),
+  password: z.string().min(6).max(72).optional(),
 });
 export async function createCg(
   R: Repos,
   me0: ProfileRow | null,
   raw: unknown,
-  createUser: (email: string, password: string) => Promise<string>,
+  createUser: (email: string, password?: string) => Promise<string>,
   prefix: string,
 ) {
   const me = need(me0, 'hosp');
   const i = CgIn.parse(raw);
   const code = nextCgCode(await R.profiles.countCgs(), todayParts(), prefix);
-  const uid = await createUser(i.email, i.password);
+  const uid = await createUser(i.email, i.password || undefined);
   await R.profiles.create({
     id: uid,
     role: 'cg',
@@ -123,6 +123,33 @@ export async function setCgPassword(
   const me = need(me0, 'hosp');
   const cg = await ownCg(R, me, code);
   await auth.setPassword(cg.id, NewPassword.parse(password));
+}
+
+/** owner-requested: e-mail the CG a one-time link to set the password themself. Returns the address used. */
+export async function sendCgPasswordLink(
+  R: Repos,
+  me0: ProfileRow | null,
+  code: unknown,
+  auth: { sendPasswordLink(email: string, redirectTo: string): Promise<void> },
+  redirectTo: string,
+) {
+  const me = need(me0, 'hosp');
+  const cg = await ownCg(R, me, code);
+  await auth.sendPasswordLink(cg.email, redirectTo);
+  return cg.email;
+}
+
+/** /set-password: whoever holds a valid invite/recovery link token sets the password of THAT account only. */
+export const LINK_BAD = 'ลิงก์นี้ใช้ไม่ได้หรือหมดอายุแล้ว ขอให้ รพ.สต. ส่งลิงก์ใหม่';
+export async function setPasswordFromLink(
+  token: unknown,
+  password: unknown,
+  auth: { userFromLinkToken(token: string): Promise<string | null>; setPassword(userId: string, password: string): Promise<void> },
+) {
+  const pw = NewPassword.parse(password);
+  const uid = await auth.userFromLinkToken(z.string().max(4096).parse(token));
+  if (!uid) throw new Invalid(LINK_BAD);
+  await auth.setPassword(uid, pw);
 }
 
 // ---------- hosp: patients ----------

@@ -1,7 +1,7 @@
 'use server';
 // Server Actions — thin wrappers around src/lib/server/ops.ts (permission check + zod + repository).
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { auth } from '@/lib/auth/provider';
 import { currentProfile } from '@/lib/auth/session';
 import { HOME, ROLE_COOKIE, sign } from '@/lib/auth/sign';
@@ -73,12 +73,38 @@ export async function createFacility(input: { name: string; code: string; email:
 }
 
 // ---------- hosp ----------
-export async function createCg(input: { name: string; email: string; phone?: string; password: string }) {
+/** Where e-mailed links land: APP_URL if set, else the origin the request came from. */
+async function setPasswordUrl() {
+  const h = await headers();
+  const base = env.appUrl() || h.get('origin') || `${h.get('x-forwarded-proto') || 'http'}://${h.get('host')}`;
+  return base.replace(/\/+$/, '') + '/set-password';
+}
+
+export async function createCg(input: { name: string; email: string; phone?: string; password?: string }) {
   return run(async () => {
     const { R, me } = await ctx();
-    // inviteUser with a password = create the account directly (confirmed), no invitation e-mail
-    return ops.createCg(R, me, input, (e, pw) => auth().inviteUser(e, pw), env.cgPrefix());
+    // with a password: account created directly (confirmed), no e-mail; without: invitation e-mail → /set-password
+    const to = await setPasswordUrl();
+    return ops.createCg(R, me, input, (e, pw) => auth().inviteUser(e, pw, pw ? undefined : to), env.cgPrefix());
   });
+}
+/** owner-requested: e-mail the CG a link to set the password themself */
+export async function sendCgPasswordLink(code: string) {
+  return run(async () => {
+    const { R, me } = await ctx();
+    return ops.sendCgPasswordLink(R, me, code, auth(), await setPasswordUrl());
+  });
+}
+/** /set-password page (public): the token comes from the e-mailed link */
+export async function setPasswordFromLink(token: string, password: string): Promise<Res> {
+  try {
+    await ops.setPasswordFromLink(token, password, auth());
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof ops.Invalid) return { ok: false, error: e.message };
+    if (e instanceof Error && e.name === 'ZodError') return { ok: false, error: `รหัสผ่านต้องมีอย่างน้อย ${ops.PW_MIN} ตัว` };
+    return { ok: false, error: ops.LINK_BAD };
+  }
 }
 /** owner-requested: edit a CG account (hosp, own facility) */
 export async function updateCg(code: string, input: { name: string; email: string; phone: string }) {

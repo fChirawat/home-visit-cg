@@ -21,6 +21,11 @@ export async function userClient(): Promise<SupabaseClient> {
   });
 }
 
+/** Anonymous, session-less client using the implicit flow (password-reset e-mails opened on another device). */
+export function implicitClient(): SupabaseClient {
+  return createClient(env.supabaseUrl(), env.supabaseAnon(), { auth: { persistSession: false, autoRefreshToken: false, flowType: 'implicit' } });
+}
+
 /** Service-role client (server only): invitations, code lookups, global counters. */
 export function adminClient(): SupabaseClient {
   return createClient(env.supabaseUrl(), env.serviceRole(), { auth: { persistSession: false, autoRefreshToken: false } });

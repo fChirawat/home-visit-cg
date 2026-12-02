@@ -1,8 +1,8 @@
 'use client';
-import { Fragment, type ComponentType, type ReactNode } from 'react';
+import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import { shortDate } from '@/lib/format/thai';
 import type { Visit } from '@/lib/domain/types';
-import { createCg, createFacility, createPatient, setCgPassword, updateCg } from '@/app/actions';
+import { createCg, createFacility, createPatient, sendCgPasswordLink, setCgPassword, updateCg } from '@/app/actions';
 import { useApp } from './App';
 import { $v, Btn, Chip, ChipL, Fl, Head, Li, RQ, St, Ta, Tbl, fn, msg } from './ui';
 import { PatientDetail } from './patient';
@@ -325,6 +325,28 @@ function HospCg() {
         msg('ตั้งรหัสผ่านใหม่แล้ว');
       },
     );
+  // owner-requested: instead of typing it, e-mail the CG a link to set the password themself
+  const sendLink = (g: Cg) =>
+    cf(
+      'ส่งลิงก์ตั้งรหัสผ่านทางอีเมลไหม?',
+      <>
+        <div className="dt">
+          <small>CG</small>
+          <b>{g.n + ' · ' + g.c}</b>
+        </div>
+        <div className="dt">
+          <small>ส่งไปที่อีเมล</small>
+          {g.e}
+        </div>
+        <p className="ex">CG กดลิงก์ในอีเมลเพื่อตั้งรหัสผ่านเอง ลิงก์ใช้ได้ครั้งเดียว รหัสผ่านเดิมยังใช้ได้จนกว่า CG จะตั้งใหม่</p>
+      </>,
+      'ส่งลิงก์',
+      async () => {
+        const r = await sendCgPasswordLink(g.c);
+        if (!r.ok) return msg(r.error);
+        msg('ส่งลิงก์ตั้งรหัสผ่านไปที่ ' + g.e + ' แล้ว');
+      },
+    );
   return (
     <>
       <Head t="บัญชี CG" s={`CG ${W.CGS.length} คน`} b={<Btn l="เพิ่มบัญชี CG" on={() => go('cga')} />} />
@@ -350,6 +372,7 @@ function HospCg() {
                     <span data-extra="" className="cgac">
                       <Btn l="แก้ไขข้อมูล" on={() => editCg(g)} s />
                       <Btn l="รีเซ็ตรหัสผ่าน" on={() => resetPw(g)} s />
+                      <Btn l="ส่งลิงก์ตั้งรหัสทางอีเมล" on={() => sendLink(g)} s />
                     </span>
                   </>
                 }
@@ -364,13 +387,17 @@ function HospCg() {
 
 function HospCga() {
   const { W, go, cf } = useApp();
+  // owner-requested: 'pw' = hosp types the initial password (default), 'mail' = invitation e-mail, CG sets it
+  const [mode, setMode] = useState<'pw' | 'mail'>('pw');
+  const mail = mode === 'mail';
   const addC = () => {
     if (!$v('c1').trim() || !$v('c2')) return msg('กรอกชื่อและอีเมลก่อน');
     if (!$v('c1p')) return msg('เลือกคำนำหน้าก่อน');
     const phone = $v('c3').trim();
     if (!PHONE_OK(phone)) return msg(PHONE_BAD);
-    const password = $v('c4');
-    if (password.length < PW_MIN) return msg(`รหัสผ่านต้องมีอย่างน้อย ${PW_MIN} ตัว`);
+    if (mail && !EMAIL_OK($v('c2'))) return msg('รูปแบบอีเมลไม่ถูกต้อง');
+    const password = mail ? '' : $v('c4');
+    if (!mail && password.length < PW_MIN) return msg(`รหัสผ่านต้องมีอย่างน้อย ${PW_MIN} ตัว`);
     const name = fn('c1'),
       email = $v('c2');
     cf(
@@ -388,7 +415,7 @@ function HospCga() {
           {/* data-ref = the prototype's wording (shown only in prototype-comparison tests) */}
           <small>
             <span data-ref="">อีเมล (ระบบจะส่งลิงก์ตั้งรหัสผ่าน)</span>
-            <span data-extra="">อีเมล (ใช้เข้าสู่ระบบ)</span>
+            <span data-extra="">{mail ? 'อีเมล (ระบบจะส่งลิงก์ตั้งรหัสผ่าน)' : 'อีเมล (ใช้เข้าสู่ระบบ)'}</span>
           </small>
           {email}
         </div>
@@ -397,15 +424,16 @@ function HospCga() {
           {phone || '-'}
         </div>
         <div className="dt" data-extra="">
-          <small>รหัสผ่านเริ่มต้น</small>
-          {'ตั้งแล้ว ' + password.length + ' ตัว (แจ้ง CG ให้ใช้เข้าสู่ระบบ)'}
+          <small>{mail ? 'รหัสผ่าน' : 'รหัสผ่านเริ่มต้น'}</small>
+          {mail ? 'CG ตั้งเองจากลิงก์ในอีเมล' : 'ตั้งแล้ว ' + password.length + ' ตัว (แจ้ง CG ให้ใช้เข้าสู่ระบบ)'}
         </div>
       </>,
       'ยืนยันสร้างบัญชี',
       async () => {
-        const r = await createCg({ name, email, phone, password });
+        const r = await createCg(mail ? { name, email, phone } : { name, email, phone, password });
         if (!r.ok) return msg(r.error);
-        msg('สร้างบัญชี ' + r.data + ' แล้ว CG เข้าสู่ระบบได้ทันที');
+        // mail: the prototype's own toast text
+        msg(mail ? 'สร้างบัญชี ' + r.data + ' และส่งอีเมลให้ตั้งรหัสผ่าน' : 'สร้างบัญชี ' + r.data + ' แล้ว CG เข้าสู่ระบบได้ทันที');
         go('cg');
       },
     );
@@ -419,12 +447,27 @@ function HospCga() {
         <div data-extra="">
           <Fl l="เบอร์โทร" id="c3" t="tel" ph="เช่น 081-234-5678" />
         </div>
-        <div data-extra="">
-          <Fl l={`รหัสผ่านเริ่มต้น (อย่างน้อย ${PW_MIN} ตัว)`} id="c4" t="password" />
+        <div data-extra="" className="pwm">
+          <span>วิธีตั้งรหัสผ่าน</span>
+          <button className={'tg ' + (mail ? '' : 'on')} onClick={() => setMode('pw')}>
+            ตั้งรหัสผ่านเริ่มต้นเอง
+          </button>
+          <button className={'tg ' + (mail ? 'on' : '')} onClick={() => setMode('mail')}>
+            ส่งอีเมลให้ CG ตั้งเอง
+          </button>
         </div>
+        {mail ? null : (
+          <div data-extra="">
+            <Fl l={`รหัสผ่านเริ่มต้น (อย่างน้อย ${PW_MIN} ตัว)`} id="c4" t="password" />
+          </div>
+        )}
         <div className="nt">
           <span data-ref="">{`รหัสถัดไป: ${W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง`}</span>
-          <span data-extra="">{`รหัสถัดไป: ${W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) CG เข้าสู่ระบบด้วยอีเมลหรือรหัส CG และรหัสผ่านเริ่มต้นนี้`}</span>
+          <span data-extra="">
+            {mail
+              ? `รหัสถัดไป: ${W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง`
+              : `รหัสถัดไป: ${W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) CG เข้าสู่ระบบด้วยอีเมลหรือรหัส CG และรหัสผ่านเริ่มต้นนี้`}
+          </span>
         </div>
         <div className="ac">
           <Btn l="ยกเลิก" on={() => go('cg')} s />

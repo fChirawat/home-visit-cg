@@ -184,7 +184,8 @@ describe('CG account management (owner-requested)', () => {
     await expect(ops.setCgPassword(R, admin(), 'CG6911002', 'NewPass9', a)).rejects.toBeInstanceOf(ops.Forbidden);
     await expect(ops.setCgPassword(R, { ...hosp(), facility_id: 'x' }, 'CG6911002', 'NewPass9', a)).rejects.toBeInstanceOf(ops.Forbidden);
     expect(a.calls.length).toBe(1);
-  });  it('createCg: typed initial password + phone', async () => {
+  });
+  it('createCg: typed initial password + phone', async () => {
     const made: string[] = [];
     const code = await ops.createCg(R, hosp(), { name: 'นายทดสอบ', email: 't@example.com', phone: '089 111 2222', password: 'Start123' }, async (e, pw) => (made.push(`${e}:${pw}`), 'uid-cg-new'), '6911');
     expect(made).toEqual(['t@example.com:Start123']); // account created with the typed initial password
@@ -192,6 +193,34 @@ describe('CG account management (owner-requested)', () => {
     expect(code).toBe('CG6911004');
     await expect(ops.createCg(R, hosp(), { name: 'x', email: 'x@example.com', phone: 'no', password: 'Start123' }, async () => 'uid-x', '6911')).rejects.toThrow();
     await expect(ops.createCg(R, hosp(), { name: 'x', email: 'x@example.com', password: '12345' }, async () => 'uid-x', '6911')).rejects.toThrow(); // too short
-    await expect(ops.createCg(R, hosp(), { name: 'x', email: 'x@example.com' }, async () => 'uid-x', '6911')).rejects.toThrow(); // missing
+  });
+  it('createCg without a password = invitation e-mail (createUser gets no password)', async () => {
+    const made: string[] = [];
+    const code = await ops.createCg(R, hosp(), { name: 'นายเชิญ', email: 'inv@example.com' }, async (e, pw) => (made.push(`${e}:${pw ?? 'INVITE'}`), 'uid-inv'), '6911');
+    expect(made).toEqual(['inv@example.com:INVITE']);
+    expect(code).toBe('CG6911004');
+    expect(prof('inv@example.com').role).toBe('cg');
+  });
+  it('send set-password link: own-facility CG only, to the CG e-mail on file', async () => {
+    const sent: string[] = [];
+    const a = { sendPasswordLink: async (e: string, to: string) => void sent.push(`${e}>${to}`) };
+    expect(await ops.sendCgPasswordLink(R, hosp(), 'CG6911002', a, 'http://h/set-password')).toBe(cg2().email);
+    expect(sent).toEqual([`${cg2().email}>http://h/set-password`]);
+    await expect(ops.sendCgPasswordLink(R, cg1(), 'CG6911002', a, 'x')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.sendCgPasswordLink(R, admin(), 'CG6911002', a, 'x')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.sendCgPasswordLink(R, { ...hosp(), facility_id: 'x' }, 'CG6911002', a, 'x')).rejects.toBeInstanceOf(ops.Forbidden);
+    expect(sent.length).toBe(1);
+  });
+  it('set password from link: valid token sets that account only; bad token / short password rejected', async () => {
+    const calls: string[] = [];
+    const a = {
+      userFromLinkToken: async (t: string) => (t === 'good' ? 'uid-1' : null),
+      setPassword: async (id: string, pw: string) => void calls.push(`${id}:${pw}`),
+    };
+    await ops.setPasswordFromLink('good', 'Mine1234', a);
+    expect(calls).toEqual(['uid-1:Mine1234']);
+    await expect(ops.setPasswordFromLink('bad', 'Mine1234', a)).rejects.toThrow(ops.LINK_BAD);
+    await expect(ops.setPasswordFromLink('good', '123', a)).rejects.toThrow();
+    expect(calls.length).toBe(1);
   });
 });

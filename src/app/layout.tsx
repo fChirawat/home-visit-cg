@@ -3,6 +3,7 @@ import '@/styles/globals.css';
 import '@/styles/loading.css';
 import '@/styles/notify.css';
 import { LoadingBar } from '@/components/LoadingBar';
+import { LinkForward } from '@/components/SetPassword';
 
 export const metadata: Metadata = {
   title: 'ระบบเยี่ยมบ้าน CG อ.เชียงของ',
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <LoadingBar />
+        <LinkForward />
       </body>
     </html>
   );

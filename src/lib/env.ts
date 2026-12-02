@@ -9,5 +9,7 @@ export const env = {
   supabaseAnon: () => e('NEXT_PUBLIC' + '_SUPABASE_ANON_KEY') || '',
   serviceRole: () => e('SUPABASE' + '_SERVICE_ROLE_KEY') || '',
   sessionSecret: () => e('SESSION' + '_SECRET') || 'dev-insecure-session-secret',
+  /** optional public base URL for e-mailed links (e.g. https://homevisit.example.com); default = request origin */
+  appUrl: () => e('APP' + '_URL') || '',
   testReset: () => e('ENABLE' + '_TEST_RESET') === '1',
 };

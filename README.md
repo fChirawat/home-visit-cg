@@ -33,7 +33,10 @@ A CG may also sign in with the CG code (e.g. `CG6911001`) instead of the e-mail.
    Locally: `npx supabase db reset` (also loads the seed). Hosted: `npx supabase db push` or run the files in the SQL editor.
 4. Seed demo data: `pnpm db:seed` (local: `supabase db reset`; hosted: set `SUPABASE_DB_URL` to the direct
    connection string → `psql -f supabase/seed.sql`). The seed also creates the demo auth users.
-5. Auth → URL configuration: add your site URL so invitation links (CG / รพ.สต. accounts) land on `/login`.
+5. Auth → URL configuration: set **Site URL** to your public address and add `<your site>/set-password` to
+   **Redirect URLs** — CG invitation / "ส่งลิงก์ตั้งรหัสทางอีเมล" links land there. Supabase's built-in mailer sends only a
+   few e-mails per hour and only to real inboxes; for production set a custom SMTP (Auth → Emails → SMTP Settings).
+   E-mail templates (Auth → Emails → Templates) are in English by default and can be translated there.
 6. `pnpm build && pnpm start`. Set `NEXT_PUBLIC_DEMO_MODE=false` in production (removes the prototype paragraph,
    role cards and the footer note).
 
@@ -48,6 +51,7 @@ A CG may also sign in with the CG code (e.g. `CG6911001`) instead of the e-mail.
 | `APP_FIXED_TODAY` | optional `YYYY-MM-DD`, freezes "today" |
 | `APP_TZ` | time zone for "today" and visit times (default `Asia/Bangkok`) |
 | `CG_CODE_PREFIX` | optional `yymm` override for CG codes (e.g. `6911`); default = today's BE year + month |
+| `APP_URL` | optional public base URL used in e-mailed set-password links (default = the address the request came from) |
 | `SESSION_SECRET` | HMAC secret for the role cookie (and the memory backend's session cookie) |
 
 All of these are read at **runtime** on the server, so one build serves every mode.
