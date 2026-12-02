@@ -105,7 +105,17 @@ class Store {
   };
 }
 
-const Ctx = createContext<Store | null>(null);
+/**
+ * A React context whose identity is shared through globalThis. In `next dev`, compiling several routes at
+ * once can load a second instance of a client module during SSR; a plain module-level createContext() would
+ * then give the layout's Provider and the page's consumer two different contexts (value null → crash).
+ */
+export function sharedContext<T>(key: string): React.Context<T | null> {
+  const g = globalThis as unknown as Record<string, React.Context<T | null> | undefined>;
+  return (g[key] ??= createContext<T | null>(null));
+}
+
+const Ctx = sharedContext<Store>('__hvcg_store_ctx');
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const ref = useRef<Store | null>(null);

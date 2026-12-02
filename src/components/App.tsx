@@ -1,11 +1,11 @@
 'use client';
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Engine } from '@/lib/domain/engine';
 import type { World } from '@/lib/domain/types';
 import { signOutAction } from '@/app/actions';
-import { useG, type G, type Snap } from './store';
+import { sharedContext, useG, type G, type Snap } from './store';
 import { Btn } from './ui';
 import { PAGES } from './pages';
 import { PmDialog } from './wizard';
@@ -80,7 +80,7 @@ type AppApi = {
   cf: (title: string, body: ReactNode, label: string, run: () => void | Promise<void>) => void;
   cx: () => void;
 };
-const Ctx = createContext<AppApi | null>(null);
+const Ctx = sharedContext<AppApi>('__hvcg_app_ctx');
 export const useApp = () => useContext(Ctx)!;
 
 export function App({ world, pg, x }: { world: World; pg: string; x?: string | null }) {
