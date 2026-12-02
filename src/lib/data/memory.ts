@@ -94,9 +94,9 @@ export function memoryRepos(): Repos {
         S().profiles.push(row);
         return clone(row);
       },
-      async setPhone(id, phone) {
+      async update(id, patch) {
         const p = S().profiles.find((x) => x.id === id);
-        if (p) p.phone = phone;
+        if (p) Object.assign(p, patch);
       },
     },
     patients: {

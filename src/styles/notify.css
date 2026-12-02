@@ -137,3 +137,13 @@
     width: auto;
   }
 }
+/* owner-requested CG account actions (บัญชี CG) */
+.cgac {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cgac .btn {
+  margin-top: 0;
+}

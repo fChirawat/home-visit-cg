@@ -28,6 +28,7 @@ export function OvLayer() {
                 void o.run();
               }}
             />
+            {o.one ? null : (
             <Btn
               l="ยกเลิก"
               on={() => {
@@ -36,6 +37,7 @@ export function OvLayer() {
               }}
               s
             />
+            )}
           </div>
         </div>
       </div>

@@ -303,19 +303,19 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `เลือกผู้ดูแลก่อน` — tests/e2e/extra.spec.ts › caretaker dialog for a patient without caretaker: เลือกผู้ดูแลก่อน, จะมอบหมาย … ให้ …
 - [x] `เลือกผู้ป่วยอย่างน้อย 1 คน` — tests/e2e/assign.spec.ts › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm
 - [x] `เลือกวันที่ต้องตรวจอย่างน้อย 1 วัน` — tests/e2e/topics.spec.ts › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel
-- [x] `ไม่มีการเปลี่ยนแปลง` — tests/e2e/assign.spec.ts › change-caretaker dialog: live hint, confirm label, toast; tests/e2e/patients.spec.ts › edit patient (diff dialog, no-change toast) and edit symptom
+- [x] `ไม่มีการเปลี่ยนแปลง` — tests/e2e/assign.spec.ts › change-caretaker dialog: live hint, confirm label, toast; tests/e2e/patients.spec.ts › edit patient (diff dialog, no-change toast) and edit symptom; tests/extras/cg-account.spec.ts › edit CG: validation keeps what was typed, no-change toast, save name / e-mail / phone, new e-mail logs in
 - [x] `เลือกวันประจำอย่างน้อย 1 วัน` — tests/e2e/topics.spec.ts › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel
 - [x] `ตั้งชื่อช่องให้ครบทุกช่อง (ในตั้งค่าขั้นสูง)` — tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)
 - [x] `ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก (ในตั้งค่าขั้นสูง)` — tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)
 - [x] `เพิ่มช่องข้อมูลอย่างน้อย 1 ช่อง` — N/A in the final Reference: unreachable in the final UI: `pmNb()/pmNx()` disable “ถัดไป” whenever a section topic has no field (asserted: tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ… `#pmnext` toBeDisabled); ported verbatim in wizard.tsx pmCheck
 - [x] `ตั้งชื่อช่องก่อน` — N/A in the final Reference: unreachable in the final UI: “ถัดไป” is disabled while the topic has no name (asserted: tests/e2e/topics.spec.ts › topic wizard: เพิ่มหัวข้อใหม่… `#pmnext` toBeDisabled); ported verbatim in wizard.tsx pmCheck
 - [x] `และส่งอีเมลให้ตั้งรหัสผ่าน (ตัวอย่าง)` — tests/e2e/accounts.spec.ts › add CG account (code CG6911004, confirm, toast)
-- [x] `อีเมล/รหัสผ่านไม่ถูกต้อง` — tests/e2e/auth.spec.ts › real login: wrong password toast, e-mail and CG code sign-in
+- [x] `อีเมล/รหัสผ่านไม่ถูกต้อง` — tests/e2e/auth.spec.ts › real login: wrong password toast, e-mail and CG code sign-in; tests/extras/cg-account.spec.ts › reset CG password: confirm, new password shown once, old one stops working, new one signs in
 - [x] `ยืนยันการมอบหมายงานไหม?` — tests/e2e/assign.spec.ts › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm
 - [x] `ยืนยันบันทึกการแก้ไขไหม?` — tests/e2e/patients.spec.ts › edit patient (diff dialog, no-change toast) and edit symptom
 - [x] `ยืนยันบันทึกอาการไหม?` — tests/e2e/patients.spec.ts › edit patient (diff dialog, no-change toast) and edit symptom
 - [x] `ยืนยันลบหัวข้อไหม?` — tests/e2e/topics.spec.ts › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
-- [x] `ยืนยันสร้างบัญชี CG ไหม?` — tests/e2e/accounts.spec.ts › add CG account (code CG6911004, confirm, toast); tests/extras/cg-phone.spec.ts › hosp: new CG account with a phone number (confirm dialog shows it)
+- [x] `ยืนยันสร้างบัญชี CG ไหม?` — tests/e2e/accounts.spec.ts › add CG account (code CG6911004, confirm, toast); tests/extras/cg-account.spec.ts › new CG account with a phone number (confirm dialog shows it)
 - [x] `ยืนยันสร้างบัญชี รพ.สต. ไหม?` — tests/e2e/accounts.spec.ts › add facility account (admin)
 - [x] `ยืนยันส่งผลการเยี่ยมไหม?` — tests/e2e/record.spec.ts › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule
 - [x] `ยืนยันเพิ่มผู้ป่วยไหม?` — tests/e2e/patients.spec.ts › add patient: validation toasts, prefix, confirm text, resulting row

@@ -79,11 +79,18 @@ export async function createCg(input: { name: string; email: string; phone?: str
     return ops.createCg(R, me, input, (e) => auth().inviteUser(e), env.cgPrefix());
   });
 }
-/** owner-requested: set a CG's phone number (hosp, own facility) */
-export async function updateCgPhone(code: string, phone: string) {
+/** owner-requested: edit a CG account (hosp, own facility) */
+export async function updateCg(code: string, input: { name: string; email: string; phone: string }) {
   return run(async () => {
     const { R, me } = await ctx();
-    await ops.updateCgPhone(R, me, code, phone);
+    await ops.updateCg(R, me, code, input, auth());
+  });
+}
+/** owner-requested: reset a CG's password; returns the new password (shown once to the hosp user) */
+export async function resetCgPassword(code: string) {
+  return run(async () => {
+    const { R, me } = await ctx();
+    return ops.resetCgPassword(R, me, code, auth(), (n) => crypto.getRandomValues(new Uint8Array(n)));
   });
 }
 export async function createPatient(input: { name: string; phone: string; address: string }) {

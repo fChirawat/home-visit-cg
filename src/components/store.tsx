@@ -22,7 +22,7 @@ export type PMState = {
 
 export type Ov =
   | null
-  | { k: 'cf'; title: string; body: React.ReactNode; label: string; run: () => void | Promise<void> }
+  | { k: 'cf'; title: string; body: React.ReactNode; label: string; run: () => void | Promise<void>; one?: boolean /* no ยกเลิก (info dialog) */ }
   | { k: 'cm'; id: string; sel: string | null }
   | { k: 'hpop' }
   | { k: 'ppop' };

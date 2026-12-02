@@ -79,7 +79,7 @@ type AppApi = {
   go: (p: string, c?: string) => void;
   bk: (f: string) => void;
   refresh: () => void;
-  cf: (title: string, body: ReactNode, label: string, run: () => void | Promise<void>) => void;
+  cf: (title: string, body: ReactNode, label: string, run: () => void | Promise<void>, one?: boolean) => void;
   cx: () => void;
 };
 const Ctx = sharedContext<AppApi>('__hvcg_app_ctx');
@@ -108,8 +108,8 @@ export function App({ pg, x }: { pg: string; x?: string | null }) {
       G.ov = null;
       render();
     },
-    cf: (title, body, label, run) => {
-      G.ov = { k: 'cf', title, body, label, run };
+    cf: (title, body, label, run, one) => {
+      G.ov = { k: 'cf', title, body, label, run, ...(one ? { one } : {}) };
       render();
     },
     go: (p, c) => {

@@ -65,12 +65,52 @@ export async function createCg(R: Repos, me0: ProfileRow | null, raw: unknown, i
   return code;
 }
 
-/** owner-requested: hosp sets/clears the phone number of a CG of its own facility */
-export async function updateCgPhone(R: Repos, me0: ProfileRow | null, code: unknown, phone: unknown) {
-  const me = need(me0, 'hosp');
+async function ownCg(R: Repos, me: ProfileRow, code: unknown) {
   const cg = await R.profiles.byCode(z.string().parse(code));
   if (!cg || cg.role !== 'cg' || cg.facility_id !== me.facility_id) throw new Forbidden('cg');
-  await R.profiles.setPhone(cg.id, Phone.parse(phone));
+  return cg;
+}
+
+/** owner-requested: hosp edits name / e-mail / phone of a CG of its own facility (e-mail also changes the login). */
+export const CgEditIn = z.object({ name: z.string().trim().min(1), email: z.string().trim().toLowerCase().email(), phone: Phone });
+export async function updateCg(
+  R: Repos,
+  me0: ProfileRow | null,
+  code: unknown,
+  raw: unknown,
+  auth: { updateEmail(userId: string, email: string): Promise<void> },
+) {
+  const me = need(me0, 'hosp');
+  const cg = await ownCg(R, me, code);
+  const i = CgEditIn.parse(raw);
+  const emailChanged = i.email !== cg.email.toLowerCase();
+  if (emailChanged) {
+    const taken = await R.profiles.byEmail(i.email);
+    if (taken && taken.id !== cg.id) throw new Invalid('อีเมลนี้ถูกใช้แล้ว');
+    await auth.updateEmail(cg.id, i.email);
+  }
+  try {
+    await R.profiles.update(cg.id, { display_name: i.name, email: emailChanged ? i.email : cg.email, phone: i.phone });
+  } catch (e) {
+    if (emailChanged) await auth.updateEmail(cg.id, cg.email).catch(() => undefined); // keep login and profile in step
+    throw e;
+  }
+}
+
+const PW_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; // no 0/O, 1/l/I
+/** owner-requested: hosp resets a CG's password to a new random one, returned once so it can be handed over. */
+export async function resetCgPassword(
+  R: Repos,
+  me0: ProfileRow | null,
+  code: unknown,
+  auth: { setPassword(userId: string, password: string): Promise<void> },
+  random: (n: number) => Uint8Array,
+) {
+  const me = need(me0, 'hosp');
+  const cg = await ownCg(R, me, code);
+  const pw = [...random(10)].map((b) => PW_CHARS[b % PW_CHARS.length]).join('');
+  await auth.setPassword(cg.id, pw);
+  return pw;
 }
 
 // ---------- hosp: patients ----------

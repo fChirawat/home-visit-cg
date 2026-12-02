@@ -2,7 +2,7 @@
 import { Fragment, type ComponentType, type ReactNode } from 'react';
 import { shortDate } from '@/lib/format/thai';
 import type { Visit } from '@/lib/domain/types';
-import { createCg, createFacility, createPatient, updateCgPhone } from '@/app/actions';
+import { createCg, createFacility, createPatient, resetCgPassword, updateCg } from '@/app/actions';
 import { useApp } from './App';
 import { $v, Btn, Chip, ChipL, Fl, Head, Li, RQ, St, Ta, Tbl, fn, msg } from './ui';
 import { PatientDetail } from './patient';
@@ -248,29 +248,78 @@ function HospHome() {
 const PHONE_OK = (s: string) => /^[0-9+\-\s]{0,20}$/.test(s.trim());
 const PHONE_BAD = 'เบอร์โทรใช้ได้เฉพาะตัวเลข เว้นวรรค - และ +';
 
+const EMAIL_OK = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+
 function HospCg() {
   const { W, go, cf } = useApp();
   const hit = useHit();
-  const editPhone = (g: (typeof W.CGS)[number]) =>
+  type Cg = (typeof W.CGS)[number];
+  // owner-requested: edit name / e-mail / phone. On a validation error the dialog re-opens with what was typed.
+  const editCg = (g: Cg, draft?: { name: string; email: string; phone: string }) => {
+    const d = draft || { name: g.n, email: g.e, phone: g.ph || '' };
     cf(
-      'แก้ไขเบอร์โทร CG',
+      'แก้ไขข้อมูล CG',
+      <>
+        <div className="dt">
+          <small>รหัส CG</small>
+          <b>{g.c}</b>
+        </div>
+        <Fl l="ชื่อ-นามสกุล" id="ecn" pf dv={d.name} />
+        <Fl l="อีเมล (ใช้เข้าสู่ระบบ)" id="ece" t="email" dv={d.email} />
+        <Fl l="เบอร์โทร" id="ecp" t="tel" ph="เช่น 081-234-5678" dv={d.phone} />
+      </>,
+      'บันทึกข้อมูล',
+      async () => {
+        const typed = { name: $v('ecn').trim() ? fn('ecn') : '', email: $v('ece').trim(), phone: $v('ecp').trim() };
+        const again = (t: string) => {
+          msg(t);
+          editCg(g, typed);
+        };
+        if (!$v('ecn').trim() || !typed.email) return again('กรอกชื่อและอีเมลก่อน');
+        if (!$v('ecnp')) return again('เลือกคำนำหน้าก่อน');
+        if (!EMAIL_OK(typed.email)) return again('รูปแบบอีเมลไม่ถูกต้อง');
+        if (!PHONE_OK(typed.phone)) return again(PHONE_BAD);
+        if (typed.name === g.n && typed.email.toLowerCase() === g.e.toLowerCase() && typed.phone === (g.ph || '')) return msg('ไม่มีการเปลี่ยนแปลง');
+        const r = await updateCg(g.c, typed);
+        if (!r.ok) return again(r.error);
+        msg('บันทึกข้อมูล CG แล้ว');
+      },
+    );
+  };
+  // owner-requested: reset the password to a new random one and show it once to hand over to the CG
+  const resetPw = (g: Cg) =>
+    cf(
+      'รีเซ็ตรหัสผ่าน CG ไหม?',
       <>
         <div className="dt">
           <small>CG</small>
           <b>{g.n + ' · ' + g.c}</b>
         </div>
-        <label className="f">
-          เบอร์โทร
-          <input id="cgph" type="tel" placeholder="เช่น 081-234-5678" defaultValue={g.ph || ''} />
-        </label>
+        <p className="ex">ระบบจะสร้างรหัสผ่านใหม่ให้ทันที รหัสผ่านเดิมจะใช้ไม่ได้อีก</p>
       </>,
-      'บันทึกเบอร์โทร',
+      'รีเซ็ตรหัสผ่าน',
       async () => {
-        const ph = $v('cgph').trim();
-        if (!PHONE_OK(ph)) return msg(PHONE_BAD);
-        const r = await updateCgPhone(g.c, ph);
-        if (!r.ok) return msg(r.error);
-        msg('บันทึกเบอร์โทรแล้ว');
+        const r = await resetCgPassword(g.c);
+        if (!r.ok || !r.data) return msg(r.ok ? 'รีเซ็ตรหัสผ่านไม่สำเร็จ' : r.error);
+        cf(
+          'รีเซ็ตรหัสผ่านแล้ว',
+          <>
+            <div className="dt">
+              <small>CG</small>
+              {g.n + ' · ' + g.c}
+            </div>
+            <div className="dt">
+              <small>รหัสผ่านใหม่</small>
+              <b id="newpw" style={{ fontSize: '1.4em', letterSpacing: '.08em', fontFamily: 'monospace' }}>
+                {r.data}
+              </b>
+            </div>
+            <p className="ex">{`แจ้งรหัสนี้ให้ CG เข้าสู่ระบบด้วยอีเมลหรือรหัส ${g.c} รหัสนี้จะแสดงครั้งเดียว`}</p>
+          </>,
+          'ปิด',
+          () => undefined,
+          true,
+        );
       },
     );
   return (
@@ -295,9 +344,9 @@ function HospCg() {
                       <br />
                     </span>
                     {'ผู้ป่วย: ' + (ps.map((p) => p.n).join(', ') || '-')}
-                    <span data-extra="">
-                      <br />
-                      <Btn l={g.ph ? 'แก้ไขเบอร์โทร' : 'เพิ่มเบอร์โทร'} on={() => editPhone(g)} s />
+                    <span data-extra="" className="cgac">
+                      <Btn l="แก้ไขข้อมูล" on={() => editCg(g)} s />
+                      <Btn l="รีเซ็ตรหัสผ่าน" on={() => resetPw(g)} s />
                     </span>
                   </>
                 }

@@ -51,9 +51,9 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
       async create(p) {
         return must(await admin.from('profiles').insert(p).select('*').single()) as ProfileRow;
       },
-      async setPhone(id, phone) {
+      async update(id, patch) {
         // through the user's client: RLS (prof_hosp_cg) limits it to CGs of the caller's facility
-        const r = must(await db.from('profiles').update({ phone }).eq('id', id).select('id')) as { id: string }[];
+        const r = must(await db.from('profiles').update(patch).eq('id', id).select('id')) as { id: string }[];
         if (!r.length) throw new Error('not allowed');
       },
     },

@@ -137,16 +137,55 @@ describe('notification bell read state (owner-requested)', () => {
     expect((await loadWorld(R, cg1())).readIds).toEqual([]); // per user
   });
 });
-describe('CG phone (owner-requested)', () => {
-  it('hosp sets a phone for its own CG; validation; cg/admin/other facility rejected; createCg stores phone', async () => {
-    await ops.updateCgPhone(R, hosp(), 'CG6911001', '081-234-5678');
-    expect(prof('saijai@example.com').phone).toBe('081-234-5678');
-    await expect(ops.updateCgPhone(R, hosp(), 'CG6911001', 'abc')).rejects.toThrow();
-    await expect(ops.updateCgPhone(R, cg1(), 'CG6911001', '1')).rejects.toBeInstanceOf(ops.Forbidden);
-    await expect(ops.updateCgPhone(R, admin(), 'CG6911001', '1')).rejects.toBeInstanceOf(ops.Forbidden);
-    await expect(ops.updateCgPhone(R, hosp(), 'HC001', '1')).rejects.toBeInstanceOf(ops.Forbidden); // not a CG
+describe('CG account management (owner-requested)', () => {
+  const auth = () => {
+    const calls: string[] = [];
+    return {
+      calls,
+      async updateEmail(id: string, email: string) {
+        calls.push(`email:${id}:${email}`);
+      },
+      async setPassword(id: string, pw: string) {
+        calls.push(`pw:${id}:${pw}`);
+      },
+    };
+  };
+  const rnd = (n: number) => Uint8Array.from({ length: n }, (_, i) => i * 7);
+
+  it('hosp edits name / email / phone of its own CG; e-mail change also updates the login', async () => {
+    const a = auth();
+    await ops.updateCg(R, hosp(), 'CG6911001', { name: 'นางสาวสายใจ ใจงาม', email: 'Saijai.New@Example.com', phone: '081-234-5678' }, a);
+    const p = memStore().profiles.find((x) => x.code === 'CG6911001')!;
+    expect([p.display_name, p.email, p.phone]).toEqual(['นางสาวสายใจ ใจงาม', 'saijai.new@example.com', '081-234-5678']);
+    expect(a.calls).toEqual([`email:${p.id}:saijai.new@example.com`]);
+    // same e-mail -> no login change
+    const b = auth();
+    await ops.updateCg(R, hosp(), 'CG6911001', { name: 'x y', email: 'saijai.new@example.com', phone: '' }, b);
+    expect(b.calls).toEqual([]);
+  });
+  it('edit: validation, e-mail already used, permissions', async () => {
+    const a = auth();
+    await expect(ops.updateCg(R, hosp(), 'CG6911001', { name: 'a', email: 'aree@example.com', phone: '' }, a)).rejects.toThrow('อีเมลนี้ถูกใช้แล้ว');
+    await expect(ops.updateCg(R, hosp(), 'CG6911001', { name: 'a', email: 'not-an-email', phone: '' }, a)).rejects.toThrow();
+    await expect(ops.updateCg(R, hosp(), 'CG6911001', { name: '', email: 'a@b.co', phone: '' }, a)).rejects.toThrow();
+    await expect(ops.updateCg(R, hosp(), 'CG6911001', { name: 'a', email: 'a@b.co', phone: 'abc' }, a)).rejects.toThrow();
+    await expect(ops.updateCg(R, cg1(), 'CG6911001', { name: 'a', email: 'a@b.co', phone: '' }, a)).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.updateCg(R, admin(), 'CG6911001', { name: 'a', email: 'a@b.co', phone: '' }, a)).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.updateCg(R, hosp(), 'HC001', { name: 'a', email: 'a@b.co', phone: '' }, a)).rejects.toBeInstanceOf(ops.Forbidden);
     const other = { ...hosp(), facility_id: 'another-facility' };
-    await expect(ops.updateCgPhone(R, other, 'CG6911001', '1')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.updateCg(R, other, 'CG6911001', { name: 'a', email: 'a@b.co', phone: '' }, a)).rejects.toBeInstanceOf(ops.Forbidden);
+    expect(a.calls).toEqual([]); // nothing reached the auth system
+  });
+  it('reset password: random 10 chars, only hosp of the same facility', async () => {
+    const a = auth();
+    const pw = await ops.resetCgPassword(R, hosp(), 'CG6911002', a, rnd);
+    expect(pw).toMatch(/^[A-HJ-NP-Za-km-np-z2-9]{10}$/);
+    expect(a.calls).toEqual([`pw:${cg2().id}:${pw}`]);
+    await expect(ops.resetCgPassword(R, cg1(), 'CG6911002', a, rnd)).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.resetCgPassword(R, admin(), 'CG6911002', a, rnd)).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.resetCgPassword(R, { ...hosp(), facility_id: 'x' }, 'CG6911002', a, rnd)).rejects.toBeInstanceOf(ops.Forbidden);
+  });
+  it('createCg stores the phone', async () => {
     const code = await ops.createCg(R, hosp(), { name: 'นายทดสอบ', email: 't@example.com', phone: '089 111 2222' }, async () => 'uid-cg-new', '6911');
     expect(prof('t@example.com').phone).toBe('089 111 2222');
     expect(code).toBe('CG6911004');

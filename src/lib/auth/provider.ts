@@ -13,6 +13,9 @@ export interface AuthProvider {
   getSession(): Promise<string | null>; // -> user id
   /** Create the auth user. With `password` the account is usable immediately, otherwise an invite e-mail is sent. */
   inviteUser(email: string, password?: string): Promise<string>;
+  /** owner-requested CG account management */
+  updateEmail(userId: string, email: string): Promise<void>;
+  setPassword(userId: string, password: string): Promise<void>;
 }
 
 const memoryAuth: AuthProvider = {
@@ -33,6 +36,12 @@ const memoryAuth: AuthProvider = {
     const id = randomUUID();
     if (password) memStore().passwords.set(id, password);
     return id;
+  },
+  async updateEmail() {
+    // memory sign-in looks the user up by profiles.email, which the caller updates
+  },
+  async setPassword(userId, password) {
+    memStore().passwords.set(userId, password);
   },
 };
 
@@ -63,6 +72,15 @@ const supabaseAuth: AuthProvider = {
     const r = await a.auth.admin.inviteUserByEmail(email);
     if (r.error || !r.data.user) throw new Error(r.error?.message || 'invite failed');
     return r.data.user.id;
+  },
+  async updateEmail(userId, email) {
+    // email_confirm: the new address is usable for sign-in immediately (no confirmation mail)
+    const r = await adminClient().auth.admin.updateUserById(userId, { email, email_confirm: true });
+    if (r.error) throw new Error(r.error.message);
+  },
+  async setPassword(userId, password) {
+    const r = await adminClient().auth.admin.updateUserById(userId, { password });
+    if (r.error) throw new Error(r.error.message);
   },
 };
 
