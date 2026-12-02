@@ -102,12 +102,13 @@ test('reset CG password: hosp types a new one (min length, must match, show togg
   await expect(page.locator('.top b')).toHaveText('นางอารีย์ สุขใจ · CG');
   await ctx.close();
 });
-test('new CG account with a phone number (confirm dialog shows it)', async ({ browser, baseURL }) => {
+test('new CG account: phone + initial password typed by hosp; the CG signs in right away', async ({ browser, baseURL }) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');
   await nav(page, 'บัญชี CG');
   await click(body(page), 'เพิ่มบัญชี CG');
-  await expect(page.locator('#c3')).toBeVisible();
+  // visible text only (the prototype's wording stays in the DOM as a hidden [data-ref] span)
+  expect((await page.locator('.nt').innerText()).trim()).toBe('รหัสถัดไป: CG6911004 (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) CG เข้าสู่ระบบด้วยอีเมลหรือรหัส CG และรหัสผ่านเริ่มต้นนี้');
   await page.selectOption('#c1p', 'นาย');
   await page.fill('#c1', 'ทดสอบ เบอร์');
   await page.fill('#c2', 'phone@example.com');
@@ -116,11 +117,25 @@ test('new CG account with a phone number (confirm dialog shows it)', async ({ br
   await toast(page, 'เบอร์โทรใช้ได้เฉพาะตัวเลข เว้นวรรค - และ +');
   await page.fill('#c3', '089 111 2222');
   await click(body(page), 'สร้างบัญชี CG');
+  await toast(page, 'รหัสผ่านต้องมีอย่างน้อย 6 ตัว');
+  await page.fill('#c4', 'Start123');
+  await click(body(page), 'สร้างบัญชี CG');
   await expect(dlg(page).locator('h3')).toHaveText('ยืนยันสร้างบัญชี CG ไหม?');
+  const dtext = await dlg(page).innerText();
+  expect(dtext).toContain('อีเมล (ใช้เข้าสู่ระบบ)');
+  expect(dtext).not.toContain('ส่งลิงก์');
   await expect(dlg(page)).toContainText('089 111 2222');
+  await expect(dlg(page)).toContainText('ตั้งแล้ว 8 ตัว');
+  await expect(dlg(page)).not.toContainText('Start123'); // never displayed
   await click(dlg(page), 'ยืนยันสร้างบัญชี');
+  await toast(page, 'สร้างบัญชี CG6911004 แล้ว CG เข้าสู่ระบบได้ทันที');
   await expect(page.locator('.top > span').first()).toHaveText('บัญชี CG');
   const r = await openRow(page, 'นายทดสอบ เบอร์');
   await expect(r.locator('.dd')).toContainText('เบอร์โทร: 089 111 2222');
+
+  await page.locator('a.out').click();
+  await page.locator('.lg').waitFor();
+  await formLogin(page, 'CG6911004', 'Start123');
+  await expect(page.locator('.top b')).toHaveText('นายทดสอบ เบอร์ · CG');
   await ctx.close();
 });

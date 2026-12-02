@@ -46,12 +46,25 @@ export async function createFacility(R: Repos, me0: ProfileRow | null, raw: unkn
 /** owner-requested CG phone: digits, spaces, '-', '+' only; '' = not given */
 export const PHONE_RE = /^[0-9+\-\s]{0,20}$/;
 const Phone = z.string().trim().regex(PHONE_RE);
-export const CgIn = z.object({ name: z.string().trim().min(1), email: z.string().trim().min(1), phone: Phone.optional() });
-export async function createCg(R: Repos, me0: ProfileRow | null, raw: unknown, invite: (email: string) => Promise<string>, prefix: string) {
+// owner decision: the hosp user sets the CG's initial password (no invitation e-mail — the app has no
+// set-password page and Supabase's mailer is rate-limited); the CG can sign in right away.
+export const CgIn = z.object({
+  name: z.string().trim().min(1),
+  email: z.string().trim().min(1),
+  phone: Phone.optional(),
+  password: z.string().min(6).max(72),
+});
+export async function createCg(
+  R: Repos,
+  me0: ProfileRow | null,
+  raw: unknown,
+  createUser: (email: string, password: string) => Promise<string>,
+  prefix: string,
+) {
   const me = need(me0, 'hosp');
   const i = CgIn.parse(raw);
   const code = nextCgCode(await R.profiles.countCgs(), todayParts(), prefix);
-  const uid = await invite(i.email);
+  const uid = await createUser(i.email, i.password);
   await R.profiles.create({
     id: uid,
     role: 'cg',

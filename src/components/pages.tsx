@@ -369,6 +369,8 @@ function HospCga() {
     if (!$v('c1p')) return msg('เลือกคำนำหน้าก่อน');
     const phone = $v('c3').trim();
     if (!PHONE_OK(phone)) return msg(PHONE_BAD);
+    const password = $v('c4');
+    if (password.length < PW_MIN) return msg(`รหัสผ่านต้องมีอย่างน้อย ${PW_MIN} ตัว`);
     const name = fn('c1'),
       email = $v('c2');
     cf(
@@ -383,19 +385,27 @@ function HospCga() {
           {W.nextCgCode}
         </div>
         <div className="dt">
-          <small>อีเมล (ระบบจะส่งลิงก์ตั้งรหัสผ่าน)</small>
+          {/* data-ref = the prototype's wording (shown only in prototype-comparison tests) */}
+          <small>
+            <span data-ref="">อีเมล (ระบบจะส่งลิงก์ตั้งรหัสผ่าน)</span>
+            <span data-extra="">อีเมล (ใช้เข้าสู่ระบบ)</span>
+          </small>
           {email}
         </div>
         <div className="dt" data-extra="">
           <small>เบอร์โทร</small>
           {phone || '-'}
         </div>
+        <div className="dt" data-extra="">
+          <small>รหัสผ่านเริ่มต้น</small>
+          {'ตั้งแล้ว ' + password.length + ' ตัว (แจ้ง CG ให้ใช้เข้าสู่ระบบ)'}
+        </div>
       </>,
       'ยืนยันสร้างบัญชี',
       async () => {
-        const r = await createCg({ name, email, phone });
+        const r = await createCg({ name, email, phone, password });
         if (!r.ok) return msg(r.error);
-        msg('สร้างบัญชี ' + r.data + ' และส่งอีเมลให้ตั้งรหัสผ่าน (ตัวอย่าง)');
+        msg('สร้างบัญชี ' + r.data + ' แล้ว CG เข้าสู่ระบบได้ทันที');
         go('cg');
       },
     );
@@ -409,7 +419,13 @@ function HospCga() {
         <div data-extra="">
           <Fl l="เบอร์โทร" id="c3" t="tel" ph="เช่น 081-234-5678" />
         </div>
-        <div className="nt">{`รหัสถัดไป: ${W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง`}</div>
+        <div data-extra="">
+          <Fl l={`รหัสผ่านเริ่มต้น (อย่างน้อย ${PW_MIN} ตัว)`} id="c4" t="password" />
+        </div>
+        <div className="nt">
+          <span data-ref="">{`รหัสถัดไป: ${W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง`}</span>
+          <span data-extra="">{`รหัสถัดไป: ${W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) CG เข้าสู่ระบบด้วยอีเมลหรือรหัส CG และรหัสผ่านเริ่มต้นนี้`}</span>
+        </div>
         <div className="ac">
           <Btn l="ยกเลิก" on={() => go('cg')} s />
           <Btn l="สร้างบัญชี CG" on={addC} />

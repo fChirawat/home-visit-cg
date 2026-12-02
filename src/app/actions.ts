@@ -73,10 +73,11 @@ export async function createFacility(input: { name: string; code: string; email:
 }
 
 // ---------- hosp ----------
-export async function createCg(input: { name: string; email: string; phone?: string }) {
+export async function createCg(input: { name: string; email: string; phone?: string; password: string }) {
   return run(async () => {
     const { R, me } = await ctx();
-    return ops.createCg(R, me, input, (e) => auth().inviteUser(e), env.cgPrefix());
+    // inviteUser with a password = create the account directly (confirmed), no invitation e-mail
+    return ops.createCg(R, me, input, (e, pw) => auth().inviteUser(e, pw), env.cgPrefix());
   });
 }
 /** owner-requested: edit a CG account (hosp, own facility) */

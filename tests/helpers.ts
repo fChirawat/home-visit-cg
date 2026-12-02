@@ -18,7 +18,8 @@ export const stripDates = (s: string) => s.replace(/(· )20 พ\.ย\. 2569(?! �
 
 /**
  * Owner-requested additions that the prototype does not have (bell, CG phone…) carry data-extra.
- * The prototype-comparison tests hide them so the rest of each screen is still compared 1:1;
+ * The prototype-comparison tests hide them (and show [data-ref], the prototype's wording where the app's text was
+ * changed on purpose) so the rest of each screen is still compared 1:1;
  * tests/extras covers the additions themselves.
  */
 export async function hideExtras(ctx: BrowserContext) {
@@ -27,7 +28,7 @@ export async function hideExtras(ctx: BrowserContext) {
       if (document.getElementById('__hide_extras')) return;
       const s = document.createElement('style');
       s.id = '__hide_extras';
-      s.textContent = '[data-extra]{display:none!important}';
+      s.textContent = '[data-extra]{display:none!important}[data-ref]{display:inline!important}';
       (document.head || document.documentElement).appendChild(s);
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);

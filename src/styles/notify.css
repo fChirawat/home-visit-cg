@@ -1,3 +1,7 @@
+/* data-ref = the prototype's original wording, kept only for the prototype-comparison tests (never shown in the app) */
+[data-ref] {
+  display: none;
+}
 /* User-requested notification bell (not part of the Reference CSS; globals.css stays verbatim).
    Uses the Reference design tokens so it matches the top bar and cards. */
 .tpr {

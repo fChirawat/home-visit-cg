@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { body, both, click, dlg, login, nav, toast, top, txt } from './driver';
 
-both('add CG account (code CG6911004, confirm, toast)', async (page, _t, log) => {
+both('add CG account (code CG6911004, confirm, toast)', async (page, t, log) => {
   await login(page, 'hosp');
   await nav(page, 'บัญชี CG');
   log(await txt(body(page)));
@@ -15,11 +15,14 @@ both('add CG account (code CG6911004, confirm, toast)', async (page, _t, log) =>
   await click(body(page), 'สร้างบัญชี CG');
   await toast(page, 'เลือกคำนำหน้าก่อน');
   await page.selectOption('#c1p', 'นางสาว');
+  // app only (owner decision): the initial password field is an addition, hidden here (data-extra) -> set it directly
+  if (t === 'app') await page.locator('#c4').evaluate((e) => ((e as HTMLInputElement).value = 'Start123'));
   await click(body(page), 'สร้างบัญชี CG');
   await expect(dlg(page).locator('h3')).toHaveText('ยืนยันสร้างบัญชี CG ไหม?');
   log(await txt(dlg(page)));
   await click(dlg(page), 'ยืนยันสร้างบัญชี');
-  await toast(page, 'สร้างบัญชี CG6911004 และส่งอีเมลให้ตั้งรหัสผ่าน (ตัวอย่าง)');
+  // the prototype's toast mentions the invitation e-mail; the app creates the account with the typed password
+  await toast(page, t === 'ref' ? 'สร้างบัญชี CG6911004 และส่งอีเมลให้ตั้งรหัสผ่าน (ตัวอย่าง)' : 'สร้างบัญชี CG6911004 แล้ว CG เข้าสู่ระบบได้ทันที');
   await expect(top(page)).toHaveText('บัญชี CG');
   await expect(body(page)).toContainText('CG 4 คน');
   log(await txt(body(page)));
