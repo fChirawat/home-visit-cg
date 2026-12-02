@@ -244,7 +244,7 @@ function HospHome() {
   );
 }
 
-// owner-requested CG phone (not in the Reference; only when W.extras) — same rule as ops.PHONE_RE
+// owner-requested CG phone (not in the prototype; marked data-extra) — same rule as ops.PHONE_RE
 const PHONE_OK = (s: string) => /^[0-9+\-\s]{0,20}$/.test(s.trim());
 const PHONE_BAD = 'เบอร์โทรใช้ได้เฉพาะตัวเลข เว้นวรรค - และ +';
 
@@ -290,19 +290,15 @@ function HospCg() {
                   <>
                     {'อีเมล: ' + g.e}
                     <br />
-                    {W.extras ? (
-                      <>
-                        {'เบอร์โทร: ' + (g.ph || '-')}
-                        <br />
-                      </>
-                    ) : null}
+                    <span data-extra="">
+                      {'เบอร์โทร: ' + (g.ph || '-')}
+                      <br />
+                    </span>
                     {'ผู้ป่วย: ' + (ps.map((p) => p.n).join(', ') || '-')}
-                    {W.extras ? (
-                      <>
-                        <br />
-                        <Btn l={g.ph ? 'แก้ไขเบอร์โทร' : 'เพิ่มเบอร์โทร'} on={() => editPhone(g)} s />
-                      </>
-                    ) : null}
+                    <span data-extra="">
+                      <br />
+                      <Btn l={g.ph ? 'แก้ไขเบอร์โทร' : 'เพิ่มเบอร์โทร'} on={() => editPhone(g)} s />
+                    </span>
                   </>
                 }
               />
@@ -319,7 +315,7 @@ function HospCga() {
   const addC = () => {
     if (!$v('c1').trim() || !$v('c2')) return msg('กรอกชื่อและอีเมลก่อน');
     if (!$v('c1p')) return msg('เลือกคำนำหน้าก่อน');
-    const phone = W.extras ? $v('c3').trim() : '';
+    const phone = $v('c3').trim();
     if (!PHONE_OK(phone)) return msg(PHONE_BAD);
     const name = fn('c1'),
       email = $v('c2');
@@ -338,16 +334,14 @@ function HospCga() {
           <small>อีเมล (ระบบจะส่งลิงก์ตั้งรหัสผ่าน)</small>
           {email}
         </div>
-        {W.extras ? (
-          <div className="dt">
-            <small>เบอร์โทร</small>
-            {phone || '-'}
-          </div>
-        ) : null}
+        <div className="dt" data-extra="">
+          <small>เบอร์โทร</small>
+          {phone || '-'}
+        </div>
       </>,
       'ยืนยันสร้างบัญชี',
       async () => {
-        const r = await createCg(W.extras ? { name, email, phone } : { name, email });
+        const r = await createCg({ name, email, phone });
         if (!r.ok) return msg(r.error);
         msg('สร้างบัญชี ' + r.data + ' และส่งอีเมลให้ตั้งรหัสผ่าน (ตัวอย่าง)');
         go('cg');
@@ -360,7 +354,9 @@ function HospCga() {
       <div className="card fm">
         <Fl l="ชื่อ-นามสกุล" id="c1" ph="เช่น สายใจ ใจดี" pf />
         <Fl l="อีเมล" id="c2" t="email" ph="name@example.com" />
-        {W.extras ? <Fl l="เบอร์โทร" id="c3" t="tel" ph="เช่น 081-234-5678" /> : null}
+        <div data-extra="">
+          <Fl l="เบอร์โทร" id="c3" t="tel" ph="เช่น 081-234-5678" />
+        </div>
         <div className="nt">{`รหัสถัดไป: ${W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง`}</div>
         <div className="ac">
           <Btn l="ยกเลิก" on={() => go('cg')} s />

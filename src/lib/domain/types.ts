@@ -67,10 +67,6 @@ export type World = {
   AC: Facility[];
   nextCgCode: string;
   demo: boolean;
-  /** app-only: show the notification bell (env NOTIFY_BELL, default on) */
-  bell?: boolean;
-  /** app-only: owner-requested additions are on (env REFERENCE_MODE != true), e.g. CG phone numbers */
-  extras?: boolean;
   /** app-only: visit ids this user already read in the bell (stored server-side, same on every device) */
   readIds?: string[];
 };

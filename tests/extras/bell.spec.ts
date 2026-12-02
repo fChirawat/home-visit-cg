@@ -1,10 +1,11 @@
-// Owner-requested notification bell (not in the Reference, so it runs on its own server with NOTIFY_BELL=true;
-// e2e/parity keep comparing the Reference-identical mode). Memory backend, today = 2026-12-01 (fixed clock).
+// Owner-requested notification bell (not in the prototype). Memory backend, today = 2026-12-01 (fixed clock).
 // Badge = unread count. Opening the panel does not mark anything read; opening an item (or its visit page
 // from anywhere) does, and so does "อ่านทั้งหมด". Read state lives on the server → same on every device.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { FIXED } from '../helpers';
 import { login, start, toast } from '../e2e/driver';
+
+const X = { extras: true }; // keep the owner-requested additions visible (e2e/parity hide them)
 
 const bell = (p: Page) => p.locator('.top .bell');
 const badge = (p: Page) => p.locator('.top .bell .bdg');
@@ -21,7 +22,7 @@ async function device(browser: Browser, baseURL: string) {
 }
 
 test('hosp: opening the bell keeps the count; opening an item reads only that one (on every device)', async ({ browser, baseURL }) => {
-  const a = await start(browser, baseURL!, 'app'); // re-seeds: nobody has read anything
+  const a = await start(browser, baseURL!, 'app', 1100, X); // re-seeds: nobody has read anything
   await login(a.page, 'hosp');
   await expect(badge(a.page)).toBeVisible();
   const n = await count(a.page);
@@ -74,7 +75,7 @@ test('hosp: opening the bell keeps the count; opening an item reads only that on
 });
 
 test('hosp: viewing a visit via "ดูบันทึก" outside the bell also marks it read', async ({ browser, baseURL }) => {
-  const a = await start(browser, baseURL!, 'app');
+  const a = await start(browser, baseURL!, 'app', 1100, X);
   await login(a.page, 'hosp');
   const n = await count(a.page);
   // the hosp home "บันทึกล่าสุด" card links to the newest visits
@@ -97,7 +98,7 @@ test('hosp: viewing a visit via "ดูบันทึก" outside the bell also
 
 // After "อ่านทั้งหมด" a NEW visit must raise the badge again (also with visits dated later than now).
 test('hosp: a visit a CG sends after everything was read raises the badge again', async ({ browser, baseURL }) => {
-  const h = await start(browser, baseURL!, 'app');
+  const h = await start(browser, baseURL!, 'app', 1100, X);
   await login(h.page, 'hosp');
   await bell(h.page).click();
   await h.page.locator('.bpn .bpr').click();
@@ -126,7 +127,7 @@ test('hosp: a visit a CG sends after everything was read raises the badge again'
 });
 
 test('cg: bell present, own records are not notified; admin has no bell', async ({ browser, baseURL }) => {
-  const { ctx, page } = await start(browser, baseURL!, 'app');
+  const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'cg');
   await expect(bell(page)).toBeVisible();
   await bell(page).click();

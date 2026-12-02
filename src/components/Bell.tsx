@@ -67,7 +67,8 @@ export function Bell() {
   const who = (g: string) => (g === 'HOSP' ? W.hospName : 'CG: ' + (W.CGS.find((c) => c.c === g)?.n || g));
   const n = unread.length;
   return (
-    <span className="bellw" ref={box}>
+    // data-extra: not in the prototype — the prototype-comparison tests hide it (tests/helpers.ts hideExtras)
+    <span className="bellw" ref={box} data-extra="">
       <button
         className={'bell' + (open ? ' on' : '')}
         aria-label={n ? `การแจ้งเตือน ยังไม่อ่าน ${n} รายการ` : 'การแจ้งเตือน'}

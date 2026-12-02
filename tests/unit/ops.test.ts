@@ -130,24 +130,11 @@ describe('notification bell read state (owner-requested)', () => {
     await expect(ops.markNotificationsRead(R, null, [own])).rejects.toBeInstanceOf(ops.Forbidden);
     await expect(ops.markNotificationsRead(R, hosp(), ['no-such-visit'])).rejects.toBeInstanceOf(ops.Forbidden);
   });
-  it('world carries the read ids when the bell is on', async () => {
-    const saved = { rm: process.env.REFERENCE_MODE, nb: process.env.NOTIFY_BELL };
-    try {
-      process.env.REFERENCE_MODE = 'false';
-      process.env.NOTIFY_BELL = 'true';
-      const own = visitOf('PT001');
-      await ops.markNotificationsRead(R, hosp(), [own]);
-      expect((await loadWorld(R, hosp())).readIds).toEqual([own]);
-      process.env.NOTIFY_BELL = 'false';
-      expect((await loadWorld(R, hosp())).readIds).toEqual([]);
-      process.env.NOTIFY_BELL = 'true';
-      process.env.REFERENCE_MODE = 'true'; // reference mode switches every addition off
-      expect((await loadWorld(R, hosp())).readIds).toEqual([]);
-    } finally {
-      for (const [k, v] of [['REFERENCE_MODE', saved.rm], ['NOTIFY_BELL', saved.nb]] as const)
-        if (v === undefined) delete process.env[k];
-        else process.env[k] = v;
-    }
+  it('world carries the read ids', async () => {
+    const own = visitOf('PT001');
+    await ops.markNotificationsRead(R, hosp(), [own]);
+    expect((await loadWorld(R, hosp())).readIds).toEqual([own]);
+    expect((await loadWorld(R, cg1())).readIds).toEqual([]); // per user
   });
 });
 describe('CG phone (owner-requested)', () => {

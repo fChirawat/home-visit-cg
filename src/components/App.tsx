@@ -241,7 +241,7 @@ export function App({ pg, x }: { pg: string; x?: string | null }) {
               </button>
             </span>
             <span className="tpr">
-              {R !== 'admin' && world.bell ? <Bell /> : null}
+              {R !== 'admin' ? <Bell /> : null}
               <b>{ROLE[R][1]}</b>
             </span>
           </div>

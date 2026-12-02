@@ -16,6 +16,25 @@ export const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
 /** §14.3: the header sub-lines that hard-code '20 พ.ย. 2569' show today's date in the app. */
 export const stripDates = (s: string) => s.replace(/(· )20 พ\.ย\. 2569(?! ·)/g, '$1<TODAY>').replace(/(· )1 ธ\.ค\. 2569(?! ·)/g, '$1<TODAY>');
 
+/**
+ * Owner-requested additions that the prototype does not have (bell, CG phone…) carry data-extra.
+ * The prototype-comparison tests hide them so the rest of each screen is still compared 1:1;
+ * tests/extras covers the additions themselves.
+ */
+export async function hideExtras(ctx: BrowserContext) {
+  await ctx.addInitScript(() => {
+    const add = () => {
+      if (document.getElementById('__hide_extras')) return;
+      const s = document.createElement('style');
+      s.id = '__hide_extras';
+      s.textContent = '[data-extra]{display:none!important}';
+      (document.head || document.documentElement).appendChild(s);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
+    else add();
+  });
+}
+
 export async function blockFonts(p: Page | BrowserContext) {
   await p.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
 }
@@ -42,6 +61,7 @@ export async function resetApp(page: Page) {
 export async function newApp(browser: Browser, baseURL: string, viewport = { width: 1100, height: 900 }) {
   const ctx = await browser.newContext({ baseURL, timezoneId: 'Asia/Bangkok', locale: 'th-TH', viewport, deviceScaleFactor: 1 });
   await blockFonts(ctx);
+  await hideExtras(ctx);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date(FIXED));
   return { ctx, page };
@@ -101,6 +121,7 @@ export async function bodyText(page: Page) {
 export async function bodyClasses(page: Page) {
   return page.locator('.body').evaluate((b) =>
     [...b.querySelectorAll('*')]
+      .filter((e) => !e.closest('[data-extra]'))
       .map((e) => (e.getAttribute('class') || '').split(/\s+/).filter(Boolean).join('.'))
       .filter(Boolean),
   );

@@ -1,8 +1,8 @@
-﻿// One driver for both targets: the Reference (file://) and the App share the same DOM, so the same
+// One driver for both targets: the Reference (file://) and the App share the same DOM, so the same
 // locators / inputs / assertions run on both. Each flow also records a transcript; the App's transcript
 // must equal the Reference's.
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { FIXED, REF_URL, blockFonts, norm, resetApp, stripDates } from '../helpers';
+import { FIXED, REF_URL, blockFonts, hideExtras, norm, resetApp, stripDates } from '../helpers';
 import { covStart, covStop } from '../coverage';
 
 export type Target = 'ref' | 'app';
@@ -11,7 +11,7 @@ export type Flow = (page: Page, t: Target, log: (s: string) => void) => Promise<
 export const GEO = { latitude: 19.91234, longitude: 100.40567 };
 const CARD: Record<string, string> = { admin: 'ผู้ดูแลระบบ', hosp: 'เจ้าหน้าที่ รพ.สต.', cg: 'ผู้ดูแลคนไข้ (CG)' };
 
-export type Opts = { width?: number; noGeo?: boolean; init?: string };
+export type Opts = { width?: number; noGeo?: boolean; init?: string; extras?: boolean /* keep data-extra elements visible */ };
 
 export async function start(browser: Browser, baseURL: string, t: Target, width = 1100, o: Opts = {}) {
   const ctx = await browser.newContext({
@@ -23,6 +23,7 @@ export async function start(browser: Browser, baseURL: string, t: Target, width 
     ...(o.noGeo ? {} : { geolocation: GEO, permissions: ['geolocation'] }),
   });
   await blockFonts(ctx);
+  if (t === 'app' && !o.extras) await hideExtras(ctx);
   if (o.init) await ctx.addInitScript(o.init);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date(FIXED));

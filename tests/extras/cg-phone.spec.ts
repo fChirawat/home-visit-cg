@@ -1,9 +1,11 @@
-// Owner-requested CG phone number (not in the Reference → runs on the REFERENCE_MODE=false server).
+// Owner-requested CG phone number (not in the prototype).
 import { expect, test } from '@playwright/test';
 import { body, click, dlg, login, nav, start, toast } from '../e2e/driver';
 
+const X = { extras: true }; // keep the owner-requested additions visible (e2e/parity hide them)
+
 test('hosp: add / edit a CG phone number in บัญชี CG (validation, toast, shown in the list)', async ({ browser, baseURL }) => {
-  const { ctx, page } = await start(browser, baseURL!, 'app');
+  const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');
   await nav(page, 'บัญชี CG');
   const row = page.locator('details.li', { hasText: 'นางสาวสายใจ ใจดี' });
@@ -34,7 +36,7 @@ test('hosp: add / edit a CG phone number in บัญชี CG (validation, toas
 });
 
 test('hosp: new CG account with a phone number (confirm dialog shows it)', async ({ browser, baseURL }) => {
-  const { ctx, page } = await start(browser, baseURL!, 'app');
+  const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');
   await nav(page, 'บัญชี CG');
   await click(body(page), 'เพิ่มบัญชี CG');
