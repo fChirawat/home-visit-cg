@@ -298,7 +298,7 @@ function HospCg() {
         </div>
         <Fl l={`รหัสผ่านใหม่ (อย่างน้อย ${PW_MIN} ตัว)`} id="npw1" t="password" />
         <Fl l="ยืนยันรหัสผ่านใหม่" id="npw2" t="password" />
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0 8px' }}>
+        <label className="pwshow">
           <input
             type="checkbox"
             id="npws"
