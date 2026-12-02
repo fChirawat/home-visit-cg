@@ -21,7 +21,15 @@ export function LiveSync({ url, anonKey }: { url: string; anonKey: string }) {
         router.refresh();
       }, 400);
     };
-    const stop = subscribeChanges(url, anonKey, reload);
+    // Changes made before the channel is (re)subscribed are not replayed: reload once when it becomes ready,
+    // unless it connected right after the data was loaded (nothing can have been missed in that window).
+    const mountedAt = Date.now();
+    let readyCount = 0;
+    const onReady = () => {
+      readyCount++;
+      if (readyCount > 1 || Date.now() - mountedAt > 1500) reload();
+    };
+    const stop = subscribeChanges(url, anonKey, reload, onReady);
     const onVis = () => {
       if (document.hidden) hiddenAt = Date.now();
       else if (hiddenAt && Date.now() - hiddenAt >= 60_000) reload();
