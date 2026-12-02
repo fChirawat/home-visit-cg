@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const PORT = Number(process.env.TEST_PORT || 3100);
-const BELL_PORT = PORT + 1; // same build, notification bell switched on (owner-requested addition)
+const EXTRAS_PORT = PORT + 1; // same build with the owner-requested additions on (bell, CG phone…)
 const serverEnv = {
   DATA_BACKEND: 'memory',
   NEXT_PUBLIC_DEMO_MODE: 'true',
@@ -30,7 +30,7 @@ export default defineConfig({
   projects: [
     { name: 'e2e', testDir: 'tests/e2e' },
     { name: 'parity', testDir: 'tests/parity' },
-    { name: 'bell', testDir: 'tests/bell', use: { baseURL: `http://127.0.0.1:${BELL_PORT}` } },
+    { name: 'extras', testDir: 'tests/extras', use: { baseURL: `http://127.0.0.1:${EXTRAS_PORT}` } },
   ],
   webServer: [
     {
@@ -38,15 +38,15 @@ export default defineConfig({
       url: `http://127.0.0.1:${PORT}/login`,
       reuseExistingServer: !!process.env.REUSE_SERVER,
       timeout: 180_000,
-      // Reference-identical mode: e2e + parity compare against the prototype, which has no bell
-      env: { ...serverEnv, NOTIFY_BELL: 'false' },
+      // Reference-identical mode: e2e + parity compare against the prototype (no owner-requested additions)
+      env: { ...serverEnv, REFERENCE_MODE: 'true' },
     },
     {
-      command: `pnpm exec next start -p ${BELL_PORT}`,
-      url: `http://127.0.0.1:${BELL_PORT}/login`,
+      command: `pnpm exec next start -p ${EXTRAS_PORT}`,
+      url: `http://127.0.0.1:${EXTRAS_PORT}/login`,
       reuseExistingServer: !!process.env.REUSE_SERVER,
       timeout: 180_000,
-      env: { ...serverEnv, NOTIFY_BELL: 'true' },
+      env: { ...serverEnv, REFERENCE_MODE: 'false' },
     },
   ],
 });

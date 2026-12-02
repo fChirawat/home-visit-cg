@@ -2,7 +2,7 @@
 import { Fragment, type ComponentType, type ReactNode } from 'react';
 import { shortDate } from '@/lib/format/thai';
 import type { Visit } from '@/lib/domain/types';
-import { createCg, createFacility, createPatient } from '@/app/actions';
+import { createCg, createFacility, createPatient, updateCgPhone } from '@/app/actions';
 import { useApp } from './App';
 import { $v, Btn, Chip, ChipL, Fl, Head, Li, RQ, St, Ta, Tbl, fn, msg } from './ui';
 import { PatientDetail } from './patient';
@@ -244,9 +244,35 @@ function HospHome() {
   );
 }
 
+// owner-requested CG phone (not in the Reference; only when W.extras) — same rule as ops.PHONE_RE
+const PHONE_OK = (s: string) => /^[0-9+\-\s]{0,20}$/.test(s.trim());
+const PHONE_BAD = 'เบอร์โทรใช้ได้เฉพาะตัวเลข เว้นวรรค - และ +';
+
 function HospCg() {
-  const { W, go } = useApp();
+  const { W, go, cf } = useApp();
   const hit = useHit();
+  const editPhone = (g: (typeof W.CGS)[number]) =>
+    cf(
+      'แก้ไขเบอร์โทร CG',
+      <>
+        <div className="dt">
+          <small>CG</small>
+          <b>{g.n + ' · ' + g.c}</b>
+        </div>
+        <label className="f">
+          เบอร์โทร
+          <input id="cgph" type="tel" placeholder="เช่น 081-234-5678" defaultValue={g.ph || ''} />
+        </label>
+      </>,
+      'บันทึกเบอร์โทร',
+      async () => {
+        const ph = $v('cgph').trim();
+        if (!PHONE_OK(ph)) return msg(PHONE_BAD);
+        const r = await updateCgPhone(g.c, ph);
+        if (!r.ok) return msg(r.error);
+        msg('บันทึกเบอร์โทรแล้ว');
+      },
+    );
   return (
     <>
       <Head t="บัญชี CG" s={`CG ${W.CGS.length} คน`} b={<Btn l="เพิ่มบัญชี CG" on={() => go('cga')} />} />
@@ -264,7 +290,19 @@ function HospCg() {
                   <>
                     {'อีเมล: ' + g.e}
                     <br />
+                    {W.extras ? (
+                      <>
+                        {'เบอร์โทร: ' + (g.ph || '-')}
+                        <br />
+                      </>
+                    ) : null}
                     {'ผู้ป่วย: ' + (ps.map((p) => p.n).join(', ') || '-')}
+                    {W.extras ? (
+                      <>
+                        <br />
+                        <Btn l={g.ph ? 'แก้ไขเบอร์โทร' : 'เพิ่มเบอร์โทร'} on={() => editPhone(g)} s />
+                      </>
+                    ) : null}
                   </>
                 }
               />
@@ -281,6 +319,8 @@ function HospCga() {
   const addC = () => {
     if (!$v('c1').trim() || !$v('c2')) return msg('กรอกชื่อและอีเมลก่อน');
     if (!$v('c1p')) return msg('เลือกคำนำหน้าก่อน');
+    const phone = W.extras ? $v('c3').trim() : '';
+    if (!PHONE_OK(phone)) return msg(PHONE_BAD);
     const name = fn('c1'),
       email = $v('c2');
     cf(
@@ -298,10 +338,16 @@ function HospCga() {
           <small>อีเมล (ระบบจะส่งลิงก์ตั้งรหัสผ่าน)</small>
           {email}
         </div>
+        {W.extras ? (
+          <div className="dt">
+            <small>เบอร์โทร</small>
+            {phone || '-'}
+          </div>
+        ) : null}
       </>,
       'ยืนยันสร้างบัญชี',
       async () => {
-        const r = await createCg({ name, email });
+        const r = await createCg(W.extras ? { name, email, phone } : { name, email });
         if (!r.ok) return msg(r.error);
         msg('สร้างบัญชี ' + r.data + ' และส่งอีเมลให้ตั้งรหัสผ่าน (ตัวอย่าง)');
         go('cg');
@@ -314,6 +360,7 @@ function HospCga() {
       <div className="card fm">
         <Fl l="ชื่อ-นามสกุล" id="c1" ph="เช่น สายใจ ใจดี" pf />
         <Fl l="อีเมล" id="c2" t="email" ph="name@example.com" />
+        {W.extras ? <Fl l="เบอร์โทร" id="c3" t="tel" ph="เช่น 081-234-5678" /> : null}
         <div className="nt">{`รหัสถัดไป: ${W.nextCgCode} (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง`}</div>
         <div className="ac">
           <Btn l="ยกเลิก" on={() => go('cg')} s />

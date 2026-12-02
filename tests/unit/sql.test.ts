@@ -39,6 +39,7 @@ beforeAll(async () => {
   await db.exec(rd('supabase/migrations/0004_realtime.sql'));
   await db.exec(rd('supabase/migrations/0005_notification_reads.sql'));
   await db.exec(rd('supabase/migrations/0006_notification_reads_rls.sql'));
+  await db.exec(rd('supabase/migrations/0007_profile_phone.sql'));
   await db.exec(`grant select, insert, update, delete on all tables in schema public to authenticated; revoke update on visits from authenticated; grant update (comment) on visits to authenticated; grant select, insert on storage.objects to authenticated;`);
 });
 afterAll(async () => db?.close());
@@ -136,5 +137,16 @@ describe('SQL migrations + seed (PGlite)', () => {
     });
     expect(await count('notification_reads')).toBe(2);
     expect(await count('pg_publication_tables', "pubname='supabase_realtime' and tablename='notification_reads'")).toBe(1);
+  });
+  it('profiles.phone (owner-requested): hosp updates its CGs, cg cannot update', async () => {
+    await as('wiang@example.com', async () => {
+      await db.exec(`update profiles set phone='081' where code='CG6911001'`);
+    });
+    expect((await one(`select phone from profiles where code='CG6911001'`)).phone).toBe('081');
+    await as('saijai@example.com', async () => {
+      await db.exec(`update profiles set phone='999' where code='CG6911001'`); // no update policy for cg: 0 rows
+    });
+    expect((await one(`select phone from profiles where code='CG6911001'`)).phone).toBe('081');
+    expect((await one(`select phone from profiles where code='CG6911002'`)).phone).toBe('');
   });
 });

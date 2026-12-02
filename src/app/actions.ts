@@ -73,10 +73,17 @@ export async function createFacility(input: { name: string; code: string; email:
 }
 
 // ---------- hosp ----------
-export async function createCg(input: { name: string; email: string }) {
+export async function createCg(input: { name: string; email: string; phone?: string }) {
   return run(async () => {
     const { R, me } = await ctx();
     return ops.createCg(R, me, input, (e) => auth().inviteUser(e), env.cgPrefix());
+  });
+}
+/** owner-requested: set a CG's phone number (hosp, own facility) */
+export async function updateCgPhone(code: string, phone: string) {
+  return run(async () => {
+    const { R, me } = await ctx();
+    await ops.updateCgPhone(R, me, code, phone);
   });
 }
 export async function createPatient(input: { name: string; phone: string; address: string }) {

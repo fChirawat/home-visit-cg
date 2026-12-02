@@ -131,12 +131,38 @@ describe('notification bell read state (owner-requested)', () => {
     await expect(ops.markNotificationsRead(R, hosp(), ['no-such-visit'])).rejects.toBeInstanceOf(ops.Forbidden);
   });
   it('world carries the read ids when the bell is on', async () => {
-    process.env.NOTIFY_BELL = 'true';
-    const own = visitOf('PT001');
-    await ops.markNotificationsRead(R, hosp(), [own]);
-    expect((await loadWorld(R, hosp())).readIds).toEqual([own]);
-    process.env.NOTIFY_BELL = 'false';
-    expect((await loadWorld(R, hosp())).readIds).toEqual([]);
-    delete process.env.NOTIFY_BELL;
+    const saved = { rm: process.env.REFERENCE_MODE, nb: process.env.NOTIFY_BELL };
+    try {
+      process.env.REFERENCE_MODE = 'false';
+      process.env.NOTIFY_BELL = 'true';
+      const own = visitOf('PT001');
+      await ops.markNotificationsRead(R, hosp(), [own]);
+      expect((await loadWorld(R, hosp())).readIds).toEqual([own]);
+      process.env.NOTIFY_BELL = 'false';
+      expect((await loadWorld(R, hosp())).readIds).toEqual([]);
+      process.env.NOTIFY_BELL = 'true';
+      process.env.REFERENCE_MODE = 'true'; // reference mode switches every addition off
+      expect((await loadWorld(R, hosp())).readIds).toEqual([]);
+    } finally {
+      for (const [k, v] of [['REFERENCE_MODE', saved.rm], ['NOTIFY_BELL', saved.nb]] as const)
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+    }
+  });
+});
+describe('CG phone (owner-requested)', () => {
+  it('hosp sets a phone for its own CG; validation; cg/admin/other facility rejected; createCg stores phone', async () => {
+    await ops.updateCgPhone(R, hosp(), 'CG6911001', '081-234-5678');
+    expect(prof('saijai@example.com').phone).toBe('081-234-5678');
+    await expect(ops.updateCgPhone(R, hosp(), 'CG6911001', 'abc')).rejects.toThrow();
+    await expect(ops.updateCgPhone(R, cg1(), 'CG6911001', '1')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.updateCgPhone(R, admin(), 'CG6911001', '1')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.updateCgPhone(R, hosp(), 'HC001', '1')).rejects.toBeInstanceOf(ops.Forbidden); // not a CG
+    const other = { ...hosp(), facility_id: 'another-facility' };
+    await expect(ops.updateCgPhone(R, other, 'CG6911001', '1')).rejects.toBeInstanceOf(ops.Forbidden);
+    const code = await ops.createCg(R, hosp(), { name: 'นายทดสอบ', email: 't@example.com', phone: '089 111 2222' }, async () => 'uid-cg-new', '6911');
+    expect(prof('t@example.com').phone).toBe('089 111 2222');
+    expect(code).toBe('CG6911004');
+    await expect(ops.createCg(R, hosp(), { name: 'x', email: 'x@example.com', phone: 'no' }, async () => 'uid-x', '6911')).rejects.toThrow();
   });
 });

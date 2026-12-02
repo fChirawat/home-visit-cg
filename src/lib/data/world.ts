@@ -85,6 +85,7 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
     nextCgCode: '',
     demo: env.demo(),
     bell: env.bell(),
+    extras: env.extras(),
   };
   if (me.role === 'admin') {
     base.AC = (await R.facilities.list()).map((f) => ({ uid: f.id, n: f.name, c: f.code, e: f.email, s: f.status }));
@@ -99,7 +100,7 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
     me.role === 'hosp' ? R.profiles.countCgs() : Promise.resolve(0),
   ]);
   base.hospName = fac?.name || '';
-  base.CGS = cgs.map((g) => ({ uid: g.id, c: g.code || '', n: g.display_name, e: g.email }));
+  base.CGS = cgs.map((g) => ({ uid: g.id, c: g.code || '', n: g.display_name, e: g.email, ...(base.extras ? { ph: g.phone || '' } : {}) }));
   const codeById = new Map(cgs.map((g) => [g.id, g.code || '']));
   const cgCode = (id: string | null) => (id ? codeById.get(id) || '' : '');
   pts.sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));

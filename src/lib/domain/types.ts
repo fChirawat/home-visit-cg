@@ -47,7 +47,7 @@ export type Visit = {
   at?: string;
 };
 
-export type Cg = { uid?: string; c: string; n: string; e: string };
+export type Cg = { uid?: string; c: string; n: string; e: string; ph?: string /* app-only: owner-requested phone */ };
 export type Facility = { uid?: string; n: string; c: string; e: string; s: string };
 
 export type Role = 'admin' | 'hosp' | 'cg';
@@ -69,6 +69,8 @@ export type World = {
   demo: boolean;
   /** app-only: show the notification bell (env NOTIFY_BELL, default on) */
   bell?: boolean;
+  /** app-only: owner-requested additions are on (env REFERENCE_MODE != true), e.g. CG phone numbers */
+  extras?: boolean;
   /** app-only: visit ids this user already read in the bell (stored server-side, same on every device) */
   readIds?: string[];
 };

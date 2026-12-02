@@ -9,6 +9,7 @@ export type ProfileRow = {
   code: string | null;
   display_name: string;
   email: string;
+  phone?: string; // owner-requested (migration 0007); CG phone number, '' when unknown
   status?: string;
   created_at?: string;
 };

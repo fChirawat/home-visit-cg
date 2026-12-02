@@ -43,14 +43,34 @@ export async function createFacility(R: Repos, me0: ProfileRow | null, raw: unkn
 }
 
 // ---------- hosp: accounts ----------
-export const CgIn = z.object({ name: z.string().trim().min(1), email: z.string().trim().min(1) });
+/** owner-requested CG phone: digits, spaces, '-', '+' only; '' = not given */
+export const PHONE_RE = /^[0-9+\-\s]{0,20}$/;
+const Phone = z.string().trim().regex(PHONE_RE);
+export const CgIn = z.object({ name: z.string().trim().min(1), email: z.string().trim().min(1), phone: Phone.optional() });
 export async function createCg(R: Repos, me0: ProfileRow | null, raw: unknown, invite: (email: string) => Promise<string>, prefix: string) {
   const me = need(me0, 'hosp');
   const i = CgIn.parse(raw);
   const code = nextCgCode(await R.profiles.countCgs(), todayParts(), prefix);
   const uid = await invite(i.email);
-  await R.profiles.create({ id: uid, role: 'cg', facility_id: me.facility_id, code, display_name: i.name, email: i.email, status: 'active' });
+  await R.profiles.create({
+    id: uid,
+    role: 'cg',
+    facility_id: me.facility_id,
+    code,
+    display_name: i.name,
+    email: i.email,
+    status: 'active',
+    ...(i.phone ? { phone: i.phone } : {}),
+  });
   return code;
+}
+
+/** owner-requested: hosp sets/clears the phone number of a CG of its own facility */
+export async function updateCgPhone(R: Repos, me0: ProfileRow | null, code: unknown, phone: unknown) {
+  const me = need(me0, 'hosp');
+  const cg = await R.profiles.byCode(z.string().parse(code));
+  if (!cg || cg.role !== 'cg' || cg.facility_id !== me.facility_id) throw new Forbidden('cg');
+  await R.profiles.setPhone(cg.id, Phone.parse(phone));
 }
 
 // ---------- hosp: patients ----------

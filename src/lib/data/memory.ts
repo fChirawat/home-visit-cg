@@ -94,6 +94,10 @@ export function memoryRepos(): Repos {
         S().profiles.push(row);
         return clone(row);
       },
+      async setPhone(id, phone) {
+        const p = S().profiles.find((x) => x.id === id);
+        if (p) p.phone = phone;
+      },
     },
     patients: {
       async listByFacility(fid) {

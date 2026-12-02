@@ -14,6 +14,7 @@ export interface ProfileRepo {
   listCgs(facilityId: string): Promise<ProfileRow[]>;
   countCgs(): Promise<number>;
   create(p: Omit<ProfileRow, 'created_at'>): Promise<ProfileRow>;
+  setPhone(id: string, phone: string): Promise<void>; // owner-requested CG phone
 }
 
 export interface PatientRepo {
