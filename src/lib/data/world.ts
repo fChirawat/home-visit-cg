@@ -89,12 +89,17 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
     return base;
   }
   const fid = me.facility_id!;
-  const [fac, cgs] = await Promise.all([R.facilities.byId(fid), R.profiles.listCgs(fid)]);
+  // independent queries run in parallel (each one is a network round trip on the Supabase backend)
+  const [fac, cgs, pts, cgCount] = await Promise.all([
+    R.facilities.byId(fid),
+    R.profiles.listCgs(fid),
+    me.role === 'hosp' ? R.patients.listByFacility(fid) : R.patients.listByCg(me.id),
+    me.role === 'hosp' ? R.profiles.countCgs() : Promise.resolve(0),
+  ]);
   base.hospName = fac?.name || '';
   base.CGS = cgs.map((g) => ({ uid: g.id, c: g.code || '', n: g.display_name, e: g.email }));
   const codeById = new Map(cgs.map((g) => [g.id, g.code || '']));
   const cgCode = (id: string | null) => (id ? codeById.get(id) || '' : '');
-  const pts = me.role === 'hosp' ? await R.patients.listByFacility(fid) : await R.patients.listByCg(me.id);
   pts.sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   const ids = pts.map((p) => p.id);
   const [topics, visits] = await Promise.all([R.topics.listByPatients(ids), R.visits.listByPatients(ids)]);
@@ -111,8 +116,8 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
   const codeOfPt = new Map(pts.map((p) => [p.id, p.code]));
   base.V = visits.map((v) => visitToRef(v, codeOfPt.get(v.patient_id) || '', cgCode));
   // signatures / photos stored in FileStore -> displayable URL
-  for (const v of base.V)
-    if (v.r) for (const a of v.r) if (a.path && a.k === 'sign') a.url = await R.files.url(a.path);
-  if (me.role === 'hosp') base.nextCgCode = nextCgCode(await R.profiles.countCgs(), today, env.cgPrefix());
+  const signs = base.V.flatMap((v) => (v.r || []).filter((a) => a.path && a.k === 'sign'));
+  await Promise.all(signs.map(async (a) => (a.url = await R.files.url(a.path!))));
+  if (me.role === 'hosp') base.nextCgCode = nextCgCode(cgCount, today, env.cgPrefix());
   return base;
 }

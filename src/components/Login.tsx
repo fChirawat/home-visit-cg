@@ -6,10 +6,8 @@ import { $v, Fl, msg } from './ui';
 export function Login({ demo }: { demo: boolean }) {
   const router = useRouter();
   const done = (home?: string) => {
-    if (home) {
-      router.replace(home);
-      router.refresh();
-    }
+    // role pages are force-dynamic, so replace() already fetches fresh data (a refresh() here loaded it twice)
+    if (home) router.replace(home);
   };
   const submit = async () => {
     const r = await signInAction($v('l1'), $v('l2'));

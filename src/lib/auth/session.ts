@@ -9,7 +9,12 @@ import { HOME } from './sign';
 export async function currentProfile(): Promise<ProfileRow | null> {
   const id = await auth().getSession();
   if (!id) return null;
-  return (await repos()).profiles.byId(id);
+  try {
+    const me = await (await repos()).profiles.byId(id);
+    return me && me.id === id ? me : null;
+  } catch {
+    return null; // e.g. token rejected by the database (invalid signature / expired)
+  }
 }
 
 /** Server-component guard: unauthenticated -> /login, wrong role -> own home. */

@@ -46,8 +46,12 @@ const supabaseAuth: AuthProvider = {
     await (await userClient()).auth.signOut();
   },
   async getSession() {
-    const r = await (await userClient()).auth.getUser();
-    return r.data.user?.id ?? null;
+    // Reads the session cookie locally (network only when the access token must be refreshed) instead of
+    // auth.getUser(), which costs one extra round trip on every page. The id is NOT trusted on its own:
+    // currentProfile() loads the profile through the user's client, and PostgREST verifies the JWT
+    // signature + RLS (prof_self_read) — a forged/invalid token yields no profile → treated as logged out.
+    const r = await (await userClient()).auth.getSession();
+    return r.data.session?.user.id ?? null;
   },
   async inviteUser(email, password) {
     const a = adminClient();
