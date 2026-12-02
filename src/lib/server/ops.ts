@@ -97,20 +97,19 @@ export async function updateCg(
   }
 }
 
-const PW_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; // no 0/O, 1/l/I
-/** owner-requested: hosp resets a CG's password to a new random one, returned once so it can be handed over. */
-export async function resetCgPassword(
+/** owner-requested: hosp sets a new password (typed by the hosp user) for a CG of its own facility. */
+export const PW_MIN = 6; // Supabase Auth default minimum
+export const NewPassword = z.string().min(PW_MIN).max(72);
+export async function setCgPassword(
   R: Repos,
   me0: ProfileRow | null,
   code: unknown,
+  password: unknown,
   auth: { setPassword(userId: string, password: string): Promise<void> },
-  random: (n: number) => Uint8Array,
 ) {
   const me = need(me0, 'hosp');
   const cg = await ownCg(R, me, code);
-  const pw = [...random(10)].map((b) => PW_CHARS[b % PW_CHARS.length]).join('');
-  await auth.setPassword(cg.id, pw);
-  return pw;
+  await auth.setPassword(cg.id, NewPassword.parse(password));
 }
 
 // ---------- hosp: patients ----------

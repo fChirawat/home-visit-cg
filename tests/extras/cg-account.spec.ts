@@ -64,34 +64,44 @@ test('edit CG: validation keeps what was typed, no-change toast, save name / e-m
   await ctx.close();
 });
 
-test('reset CG password: confirm, new password shown once, old one stops working, new one signs in', async ({ browser, baseURL }) => {
+test('reset CG password: hosp types a new one (min length, must match, show toggle); old stops working, new signs in', async ({ browser, baseURL }) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');
   await nav(page, 'บัญชี CG');
   const r = await openRow(page, 'นางอารีย์ สุขใจ');
   await click(r, 'รีเซ็ตรหัสผ่าน');
-  await expect(dlg(page).locator('h3')).toHaveText('รีเซ็ตรหัสผ่าน CG ไหม?');
+  await expect(dlg(page).locator('h3')).toHaveText('ตั้งรหัสผ่านใหม่ให้ CG');
+  await expect(dlg(page)).toContainText('นางอารีย์ สุขใจ · CG6911002');
   await click(dlg(page), 'ยกเลิก');
   await expect(page.locator('.mod')).toHaveCount(0);
+
   await click(r, 'รีเซ็ตรหัสผ่าน');
-  await click(dlg(page), 'รีเซ็ตรหัสผ่าน');
-  await expect(dlg(page).locator('h3')).toHaveText('รีเซ็ตรหัสผ่านแล้ว');
-  const pw = (await page.locator('#newpw').innerText()).trim();
-  expect(pw).toMatch(/^[A-Za-z2-9]{10}$/);
-  await expect(dlg(page)).toContainText('รหัส CG6911002');
-  await expect(dlg(page).getByRole('button', { name: 'ยกเลิก', exact: true })).toHaveCount(0); // info dialog: only ปิด
-  await click(dlg(page), 'ปิด');
+  await page.fill('#npw1', '123');
+  await page.fill('#npw2', '123');
+  await click(dlg(page), 'ตั้งรหัสผ่านใหม่');
+  await toast(page, 'รหัสผ่านต้องมีอย่างน้อย 6 ตัว');
+  await expect(dlg(page).locator('h3')).toHaveText('ตั้งรหัสผ่านใหม่ให้ CG'); // re-opened
+  await expect(page.locator('#npw1')).toHaveAttribute('type', 'password');
+  await page.locator('#npws').check();
+  await expect(page.locator('#npw1')).toHaveAttribute('type', 'text');
+  await page.fill('#npw1', 'Aree2026');
+  await page.fill('#npw2', 'Aree2025');
+  await click(dlg(page), 'ตั้งรหัสผ่านใหม่');
+  await toast(page, 'รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+  await page.fill('#npw1', 'Aree2026');
+  await page.fill('#npw2', 'Aree2026');
+  await click(dlg(page), 'ตั้งรหัสผ่านใหม่');
+  await toast(page, 'ตั้งรหัสผ่านใหม่แล้ว');
   await expect(page.locator('.mod')).toHaveCount(0);
 
   await page.locator('a.out').click();
   await page.locator('.lg').waitFor();
   await formLogin(page, 'CG6911002', 'Demo#12345');
   await toast(page, 'อีเมล/รหัสผ่านไม่ถูกต้อง');
-  await formLogin(page, 'CG6911002', pw);
+  await formLogin(page, 'CG6911002', 'Aree2026');
   await expect(page.locator('.top b')).toHaveText('นางอารีย์ สุขใจ · CG');
   await ctx.close();
 });
-
 test('new CG account with a phone number (confirm dialog shows it)', async ({ browser, baseURL }) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');

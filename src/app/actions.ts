@@ -86,11 +86,11 @@ export async function updateCg(code: string, input: { name: string; email: strin
     await ops.updateCg(R, me, code, input, auth());
   });
 }
-/** owner-requested: reset a CG's password; returns the new password (shown once to the hosp user) */
-export async function resetCgPassword(code: string) {
+/** owner-requested: set a new password for a CG (typed by the hosp user) */
+export async function setCgPassword(code: string, password: string) {
   return run(async () => {
     const { R, me } = await ctx();
-    return ops.resetCgPassword(R, me, code, auth(), (n) => crypto.getRandomValues(new Uint8Array(n)));
+    await ops.setCgPassword(R, me, code, password, auth());
   });
 }
 export async function createPatient(input: { name: string; phone: string; address: string }) {

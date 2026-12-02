@@ -2,7 +2,7 @@
 import { Fragment, type ComponentType, type ReactNode } from 'react';
 import { shortDate } from '@/lib/format/thai';
 import type { Visit } from '@/lib/domain/types';
-import { createCg, createFacility, createPatient, resetCgPassword, updateCg } from '@/app/actions';
+import { createCg, createFacility, createPatient, setCgPassword, updateCg } from '@/app/actions';
 import { useApp } from './App';
 import { $v, Btn, Chip, ChipL, Fl, Head, Li, RQ, St, Ta, Tbl, fn, msg } from './ui';
 import { PatientDetail } from './patient';
@@ -249,6 +249,7 @@ const PHONE_OK = (s: string) => /^[0-9+\-\s]{0,20}$/.test(s.trim());
 const PHONE_BAD = 'เบอร์โทรใช้ได้เฉพาะตัวเลข เว้นวรรค - และ +';
 
 const EMAIL_OK = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+const PW_MIN = 6; // = ops.PW_MIN (Supabase Auth minimum)
 
 function HospCg() {
   const { W, go, cf } = useApp();
@@ -286,40 +287,42 @@ function HospCg() {
       },
     );
   };
-  // owner-requested: reset the password to a new random one and show it once to hand over to the CG
+  // owner-requested: the hosp user types a new password for the CG (twice); errors re-open the dialog
   const resetPw = (g: Cg) =>
     cf(
-      'รีเซ็ตรหัสผ่าน CG ไหม?',
+      'ตั้งรหัสผ่านใหม่ให้ CG',
       <>
         <div className="dt">
           <small>CG</small>
           <b>{g.n + ' · ' + g.c}</b>
         </div>
-        <p className="ex">ระบบจะสร้างรหัสผ่านใหม่ให้ทันที รหัสผ่านเดิมจะใช้ไม่ได้อีก</p>
+        <Fl l={`รหัสผ่านใหม่ (อย่างน้อย ${PW_MIN} ตัว)`} id="npw1" t="password" />
+        <Fl l="ยืนยันรหัสผ่านใหม่" id="npw2" t="password" />
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0 8px' }}>
+          <input
+            type="checkbox"
+            id="npws"
+            onChange={(e) => {
+              for (const id of ['npw1', 'npw2']) (document.getElementById(id) as HTMLInputElement).type = e.target.checked ? 'text' : 'password';
+            }}
+          />{' '}
+          แสดงรหัสผ่าน
+        </label>
+        <p className="ex">{`รหัสผ่านเดิมจะใช้ไม่ได้ทันที แจ้งรหัสใหม่ให้ CG เข้าสู่ระบบด้วยอีเมลหรือรหัส ${g.c}`}</p>
       </>,
-      'รีเซ็ตรหัสผ่าน',
+      'ตั้งรหัสผ่านใหม่',
       async () => {
-        const r = await resetCgPassword(g.c);
-        if (!r.ok || !r.data) return msg(r.ok ? 'รีเซ็ตรหัสผ่านไม่สำเร็จ' : r.error);
-        cf(
-          'รีเซ็ตรหัสผ่านแล้ว',
-          <>
-            <div className="dt">
-              <small>CG</small>
-              {g.n + ' · ' + g.c}
-            </div>
-            <div className="dt">
-              <small>รหัสผ่านใหม่</small>
-              <b id="newpw" style={{ fontSize: '1.4em', letterSpacing: '.08em', fontFamily: 'monospace' }}>
-                {r.data}
-              </b>
-            </div>
-            <p className="ex">{`แจ้งรหัสนี้ให้ CG เข้าสู่ระบบด้วยอีเมลหรือรหัส ${g.c} รหัสนี้จะแสดงครั้งเดียว`}</p>
-          </>,
-          'ปิด',
-          () => undefined,
-          true,
-        );
+        const p1 = $v('npw1'),
+          p2 = $v('npw2');
+        const again = (t: string) => {
+          msg(t);
+          resetPw(g);
+        };
+        if (p1.length < PW_MIN) return again(`รหัสผ่านต้องมีอย่างน้อย ${PW_MIN} ตัว`);
+        if (p1 !== p2) return again('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+        const r = await setCgPassword(g.c, p1);
+        if (!r.ok) return msg(r.error);
+        msg('ตั้งรหัสผ่านใหม่แล้ว');
       },
     );
   return (

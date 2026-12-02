@@ -150,7 +150,6 @@ describe('CG account management (owner-requested)', () => {
       },
     };
   };
-  const rnd = (n: number) => Uint8Array.from({ length: n }, (_, i) => i * 7);
 
   it('hosp edits name / email / phone of its own CG; e-mail change also updates the login', async () => {
     const a = auth();
@@ -176,16 +175,16 @@ describe('CG account management (owner-requested)', () => {
     await expect(ops.updateCg(R, other, 'CG6911001', { name: 'a', email: 'a@b.co', phone: '' }, a)).rejects.toBeInstanceOf(ops.Forbidden);
     expect(a.calls).toEqual([]); // nothing reached the auth system
   });
-  it('reset password: random 10 chars, only hosp of the same facility', async () => {
+  it('set a new password: typed by hosp, min 6 chars, only hosp of the same facility', async () => {
     const a = auth();
-    const pw = await ops.resetCgPassword(R, hosp(), 'CG6911002', a, rnd);
-    expect(pw).toMatch(/^[A-HJ-NP-Za-km-np-z2-9]{10}$/);
-    expect(a.calls).toEqual([`pw:${cg2().id}:${pw}`]);
-    await expect(ops.resetCgPassword(R, cg1(), 'CG6911002', a, rnd)).rejects.toBeInstanceOf(ops.Forbidden);
-    await expect(ops.resetCgPassword(R, admin(), 'CG6911002', a, rnd)).rejects.toBeInstanceOf(ops.Forbidden);
-    await expect(ops.resetCgPassword(R, { ...hosp(), facility_id: 'x' }, 'CG6911002', a, rnd)).rejects.toBeInstanceOf(ops.Forbidden);
-  });
-  it('createCg stores the phone', async () => {
+    await ops.setCgPassword(R, hosp(), 'CG6911002', 'NewPass9', a);
+    expect(a.calls).toEqual([`pw:${cg2().id}:NewPass9`]);
+    await expect(ops.setCgPassword(R, hosp(), 'CG6911002', '12345', a)).rejects.toThrow(); // too short
+    await expect(ops.setCgPassword(R, cg1(), 'CG6911002', 'NewPass9', a)).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.setCgPassword(R, admin(), 'CG6911002', 'NewPass9', a)).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.setCgPassword(R, { ...hosp(), facility_id: 'x' }, 'CG6911002', 'NewPass9', a)).rejects.toBeInstanceOf(ops.Forbidden);
+    expect(a.calls.length).toBe(1);
+  });  it('createCg stores the phone', async () => {
     const code = await ops.createCg(R, hosp(), { name: 'นายทดสอบ', email: 't@example.com', phone: '089 111 2222' }, async () => 'uid-cg-new', '6911');
     expect(prof('t@example.com').phone).toBe('089 111 2222');
     expect(code).toBe('CG6911004');

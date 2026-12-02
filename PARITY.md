@@ -310,7 +310,7 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `เพิ่มช่องข้อมูลอย่างน้อย 1 ช่อง` — N/A in the final Reference: unreachable in the final UI: `pmNb()/pmNx()` disable “ถัดไป” whenever a section topic has no field (asserted: tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ… `#pmnext` toBeDisabled); ported verbatim in wizard.tsx pmCheck
 - [x] `ตั้งชื่อช่องก่อน` — N/A in the final Reference: unreachable in the final UI: “ถัดไป” is disabled while the topic has no name (asserted: tests/e2e/topics.spec.ts › topic wizard: เพิ่มหัวข้อใหม่… `#pmnext` toBeDisabled); ported verbatim in wizard.tsx pmCheck
 - [x] `และส่งอีเมลให้ตั้งรหัสผ่าน (ตัวอย่าง)` — tests/e2e/accounts.spec.ts › add CG account (code CG6911004, confirm, toast)
-- [x] `อีเมล/รหัสผ่านไม่ถูกต้อง` — tests/e2e/auth.spec.ts › real login: wrong password toast, e-mail and CG code sign-in; tests/extras/cg-account.spec.ts › reset CG password: confirm, new password shown once, old one stops working, new one signs in
+- [x] `อีเมล/รหัสผ่านไม่ถูกต้อง` — tests/e2e/auth.spec.ts › real login: wrong password toast, e-mail and CG code sign-in; tests/extras/cg-account.spec.ts › reset CG password: hosp types a new one (min length, must match, show toggle); old stops working, new signs in
 - [x] `ยืนยันการมอบหมายงานไหม?` — tests/e2e/assign.spec.ts › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm
 - [x] `ยืนยันบันทึกการแก้ไขไหม?` — tests/e2e/patients.spec.ts › edit patient (diff dialog, no-change toast) and edit symptom
 - [x] `ยืนยันบันทึกอาการไหม?` — tests/e2e/patients.spec.ts › edit patient (diff dialog, no-change toast) and edit symptom
