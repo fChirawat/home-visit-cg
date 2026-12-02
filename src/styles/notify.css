@@ -63,6 +63,25 @@
   background: var(--cd);
   border-bottom: 1px solid var(--bd);
   font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bpr {
+  border: 0;
+  background: transparent;
+  color: var(--tl);
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 500;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bpr:hover {
+  background: var(--tn);
 }
 .bpl {
   display: grid;

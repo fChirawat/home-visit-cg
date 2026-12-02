@@ -1,12 +1,14 @@
 // Owner-requested notification bell (not in the Reference, so it runs on its own server with NOTIFY_BELL=true;
 // e2e/parity keep comparing the Reference-identical mode). Memory backend, today = 2026-12-01 (fixed clock).
-// Read state lives on the server (notification_reads), so it must carry over to another browser ("device").
+// Badge = unread count. Opening the panel does not mark anything read; opening an item (or its visit page
+// from anywhere) does, and so does "อ่านทั้งหมด". Read state lives on the server → same on every device.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { FIXED } from '../helpers';
 import { login, start, toast } from '../e2e/driver';
 
 const bell = (p: Page) => p.locator('.top .bell');
 const badge = (p: Page) => p.locator('.top .bell .bdg');
+const count = async (p: Page) => ((await badge(p).count()) ? Number((await badge(p).innerText()).replace('9+', '10')) : 0);
 
 /** A second browser (own cookies + storage) on the same server, WITHOUT re-seeding the data. */
 async function device(browser: Browser, baseURL: string) {
@@ -18,57 +20,87 @@ async function device(browser: Browser, baseURL: string) {
   return { ctx, page };
 }
 
-test('hosp: badge counts CG visits, panel lists them, opening marks read on every device, item opens the visit', async ({ browser, baseURL }) => {
+test('hosp: opening the bell keeps the count; opening an item reads only that one (on every device)', async ({ browser, baseURL }) => {
   const a = await start(browser, baseURL!, 'app'); // re-seeds: nobody has read anything
   await login(a.page, 'hosp');
   await expect(badge(a.page)).toBeVisible();
-  const n = Number((await badge(a.page).innerText()).replace('9+', '10'));
-  expect(n).toBeGreaterThan(0);
+  const n = await count(a.page);
+  expect(n).toBeGreaterThan(1);
+  expect(n).toBeLessThanOrEqual(9); // seed: exact numbers below
 
-  // a second device shows the same unread count before anything is read
   const b = await device(browser, baseURL!);
   await login(b.page, 'hosp');
-  await expect(badge(b.page)).toHaveText(await badge(a.page).innerText());
+  await expect(badge(b.page)).toHaveText(String(n));
 
+  // open: count unchanged, header shows it, unread items highlighted
   await bell(a.page).click();
   const panel = a.page.locator('.bpn');
-  await expect(panel.locator('.bph')).toHaveText('การแจ้งเตือน');
-  const items = panel.locator('.bit');
-  if (n <= 9) await expect(panel.locator('.bit.un')).toHaveCount(n);
-  await expect(items.first()).toContainText('บันทึกผลการเยี่ยม · โดย CG: ');
-  for (const t of await items.allInnerTexts()) expect(t).not.toContain('โดย รพ.สต.'); // own (HOSP) records excluded
-  await expect(badge(a.page)).toHaveCount(0); // opening marks everything read
-
-  // stored on the server: a reload here AND the other device show no badge
+  await expect(panel.locator('.bph span')).toHaveText(`การแจ้งเตือน (ยังไม่อ่าน ${n})`);
+  await expect(panel.locator('.bit.un')).toHaveCount(n);
+  await expect(panel.locator('.bit').first()).toContainText('บันทึกผลการเยี่ยม · โดย CG: ');
+  for (const t of await panel.locator('.bit').allInnerTexts()) expect(t).not.toContain('โดย รพ.สต.'); // own (HOSP) records excluded
   await a.page.keyboard.press('Escape');
-  await a.page.waitForTimeout(500); // let the mark-read action finish
-  await a.page.reload();
-  await expect(bell(a.page)).toBeVisible();
-  await expect(badge(a.page)).toHaveCount(0);
-  await b.page.reload(); // (on Supabase, Realtime reloads the other device by itself)
-  await expect(bell(b.page)).toBeVisible();
-  await expect(badge(b.page)).toHaveCount(0);
-  await b.ctx.close();
+  await expect(panel).toHaveCount(0);
+  await expect(badge(a.page)).toHaveText(String(n)); // still unread after just looking
 
-  // item opens the visit; Escape / outside click close the panel; empty state text is not shown with items
+  // open one item -> visit page, count - 1 here and on device B
   await bell(a.page).click();
-  const first = (await items.first().locator('b').innerText()).trim();
-  await items.first().click();
+  const first = panel.locator('.bit.un').first();
+  const name = (await first.locator('b').innerText()).trim();
+  await first.click();
   await expect(a.page).toHaveURL(/\/hosp\/visits\//);
   await expect(a.page.locator('.top span').first()).toHaveText('รายละเอียดบันทึก');
-  await expect(a.page.locator('.body')).toContainText(first);
-  await expect(panel).toHaveCount(0);
+  await expect(a.page.locator('.body')).toContainText(name);
+  await expect(badge(a.page)).toHaveText(String(n - 1));
+  await a.page.waitForTimeout(500); // let the mark-read action finish
+  await b.page.reload(); // (on Supabase, Realtime reloads the other device by itself)
+  await expect(badge(b.page)).toHaveText(String(n - 1));
+
+  // "อ่านทั้งหมด" clears everything, everywhere
   await bell(a.page).click();
+  await panel.locator('.bpr').click();
+  await expect(badge(a.page)).toHaveCount(0);
+  await expect(panel.locator('.bit.un')).toHaveCount(0);
+  await expect(panel.locator('.bph span')).toHaveText('การแจ้งเตือน');
+  await expect(panel.locator('.bpr')).toHaveCount(0);
+  await a.page.waitForTimeout(500);
+  await b.page.reload();
+  await expect(bell(b.page)).toBeVisible();
+  await expect(badge(b.page)).toHaveCount(0);
   await a.page.locator('.body').click({ position: { x: 5, y: 5 } });
   await expect(panel).toHaveCount(0);
   await a.ctx.close();
+  await b.ctx.close();
 });
 
-// After "mark all read" a NEW visit must raise the badge again (also with visits dated later than now).
-test('hosp: a visit a CG sends after the bell was read raises the badge again', async ({ browser, baseURL }) => {
+test('hosp: viewing a visit via "ดูบันทึก" outside the bell also marks it read', async ({ browser, baseURL }) => {
+  const a = await start(browser, baseURL!, 'app');
+  await login(a.page, 'hosp');
+  const n = await count(a.page);
+  // the hosp home "บันทึกล่าสุด" card links to the newest visits
+  const link = a.page.locator('.body').getByText('ดูบันทึก', { exact: true }).first();
+  await link.click();
+  await expect(a.page).toHaveURL(/\/hosp\/visits\//);
+  const id = new URL(a.page.url()).pathname.split('/').pop()!;
+  await bell(a.page).click();
+  const wasListed = await a.page.locator('.bpn .bit').count();
+  expect(wasListed).toBeGreaterThan(0);
+  // the first 'ดูบันทึก' on the hosp home is a visit recorded by a CG -> a notification -> now read
+  const after = await count(a.page);
+  expect(after).toBe(n - 1);
+  await a.page.keyboard.press('Escape');
+  await a.page.goto('/hosp/visits/' + id);
+  await expect(a.page.locator('.top span').first()).toHaveText('รายละเอียดบันทึก');
+  await expect.poll(() => count(a.page)).toBe(after); // viewing again changes nothing
+  await a.ctx.close();
+});
+
+// After "อ่านทั้งหมด" a NEW visit must raise the badge again (also with visits dated later than now).
+test('hosp: a visit a CG sends after everything was read raises the badge again', async ({ browser, baseURL }) => {
   const h = await start(browser, baseURL!, 'app');
   await login(h.page, 'hosp');
   await bell(h.page).click();
+  await h.page.locator('.bpn .bpr').click();
   await h.page.keyboard.press('Escape');
   await expect(badge(h.page)).toHaveCount(0);
   await h.page.waitForTimeout(500);
