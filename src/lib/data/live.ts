@@ -7,10 +7,15 @@ import { createBrowserClient } from '@supabase/ssr';
 
 const TABLES = ['facilities', 'profiles', 'patients', 'topics', 'topic_days', 'visits'] as const;
 
-export function subscribeChanges(url: string, key: string, onChange: () => void): () => void {
+export type LiveChange = { table: string; type: 'INSERT' | 'UPDATE' | 'DELETE'; row: Record<string, unknown> };
+
+export function subscribeChanges(url: string, key: string, onChange: (c: LiveChange) => void): () => void {
   const sb = createBrowserClient(url, key);
   const ch = sb.channel('hvcg-live');
-  for (const table of TABLES) ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange());
+  for (const table of TABLES)
+    ch.on('postgres_changes', { event: '*', schema: 'public', table }, (p) =>
+      onChange({ table, type: p.eventType as LiveChange['type'], row: (p.new || {}) as Record<string, unknown> }),
+    );
   ch.subscribe();
   return () => {
     void sb.removeChannel(ch);

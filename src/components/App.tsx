@@ -7,6 +7,7 @@ import type { World } from '@/lib/domain/types';
 import { signOutAction } from '@/app/actions';
 import { sharedContext, useG, type G, type Snap } from './store';
 import { useWorld } from './world';
+import { Notices } from './Notices';
 import { Btn } from './ui';
 import { PAGES } from './pages';
 import { PmDialog } from './wizard';
@@ -248,6 +249,7 @@ export function App({ pg, x }: { pg: string; x?: string | null }) {
         </main>
         {G.PM ? <PmDialog /> : null}
       </div>
+      <Notices />
       <Portal id="ov">
         <OvLayer />
       </Portal>

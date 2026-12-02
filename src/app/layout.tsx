@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import '@/styles/globals.css';
 import '@/styles/loading.css';
+import '@/styles/notify.css';
 import { LoadingBar } from '@/components/LoadingBar';
 
 export const metadata: Metadata = {
