@@ -9,9 +9,19 @@ const SHOW_DELAY = 120; // ms: skip the bar for instant responses (no flicker)
 const MIN_VISIBLE = 300; // ms: once shown, keep it long enough to be noticed
 const HIDE_GRACE = 400; // ms: chained requests (save → navigate → refresh) keep one continuous bar
 
+let bgUntil = 0;
+/** The next page-data request (within 1 s) is a silent background reload (LiveSync): no bar for it. */
+export function markBackground() {
+  bgUntil = Date.now() + 1000;
+}
+
 function isAppRequest(input: RequestInfo | URL, init?: RequestInit): boolean {
   const h = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
   if (h.has('next-router-prefetch')) return false; // background prefetch, not a user click
+  if (!h.has('next-action') && Date.now() < bgUntil) {
+    bgUntil = 0;
+    return false;
+  }
   return h.has('rsc') || h.has('next-action');
 }
 

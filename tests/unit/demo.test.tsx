@@ -8,6 +8,7 @@ vi.mock('@/app/actions', () => ({}));
 import { Login } from '@/components/Login';
 import { App } from '@/components/App';
 import { StoreProvider } from '@/components/store';
+import { WorldProvider } from '@/components/world';
 import type { World } from '@/lib/domain/types';
 
 const world = (demo: boolean): World => ({
@@ -38,12 +39,16 @@ describe('demo mode switch', () => {
   it('shell: footer note only in demo mode', () => {
     const on = renderToString(
       <StoreProvider>
-        <App world={world(true)} pg="h" />
+        <WorldProvider world={world(true)}>
+          <App pg="h" />
+        </WorldProvider>
       </StoreProvider>,
     );
     const off = renderToString(
       <StoreProvider>
-        <App world={world(false)} pg="h" />
+        <WorldProvider world={world(false)}>
+          <App pg="h" />
+        </WorldProvider>
       </StoreProvider>,
     );
     expect(on).toContain('ข้อมูลตัวอย่างสำหรับการออกแบบ');

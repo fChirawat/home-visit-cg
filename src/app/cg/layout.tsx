@@ -1,5 +1,7 @@
-import { StoreProvider } from '@/components/store';
+import { RoleShell } from '@/components/RoleShell';
+
+export const dynamic = 'force-dynamic';
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <StoreProvider>{children}</StoreProvider>;
+  return <RoleShell role="cg">{children}</RoleShell>;
 }

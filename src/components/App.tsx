@@ -6,6 +6,7 @@ import { Engine } from '@/lib/domain/engine';
 import type { World } from '@/lib/domain/types';
 import { signOutAction } from '@/app/actions';
 import { sharedContext, useG, type G, type Snap } from './store';
+import { useWorld } from './world';
 import { Btn } from './ui';
 import { PAGES } from './pages';
 import { PmDialog } from './wizard';
@@ -83,7 +84,8 @@ type AppApi = {
 const Ctx = sharedContext<AppApi>('__hvcg_app_ctx');
 export const useApp = () => useContext(Ctx)!;
 
-export function App({ world, pg, x }: { world: World; pg: string; x?: string | null }) {
+export function App({ pg, x }: { pg: string; x?: string | null }) {
+  const world = useWorld();
   const [G, render] = useG();
   const router = useRouter();
   const E = useMemo(() => new Engine(world), [world]);
@@ -169,6 +171,14 @@ export function App({ world, pg, x }: { world: World; pg: string; x?: string | n
     return () => window.removeEventListener('popstate', on);
   }, []);
 
+  // The page's server check found the item but the cached world predates it (created elsewhere a moment
+  // ago): reload the world once instead of rendering a page whose subject is missing.
+  const missing =
+    X !== null && (pg === 'ptd' || pg === 'rec' ? !world.PT.some((p) => p.id === X) : pg === 'rvd' || pg === 'hd' ? !world.V.some((v) => v.id === X) : false);
+  useEffect(() => {
+    if (missing) router.refresh();
+  }, [missing, router]);
+
   // PV closes when the page changes (Reference: render() -> if(PV&&PV.pg!==pg)pvClose())
   if (G.PV && G.PV.pg !== pg) G.PV = null;
 
@@ -232,7 +242,7 @@ export function App({ world, pg, x }: { world: World; pg: string; x?: string | n
             <b>{ROLE[R][1]}</b>
           </div>
           <div className="body">
-            {Page ? <Page /> : null}
+            {Page && !missing ? <Page /> : null}
             {world.demo ? <p className="ex">ข้อมูลตัวอย่างสำหรับการออกแบบ</p> : null}
           </div>
         </main>
