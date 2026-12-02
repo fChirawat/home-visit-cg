@@ -294,7 +294,7 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `มอบหมายงานเรียบร้อยแล้ว` — tests/e2e/assign.spec.ts › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm
 - [x] `ลบหัวข้อแล้ว` — tests/e2e/topics.spec.ts › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
 - [x] `สร้างบัญชีแล้ว` — tests/e2e/accounts.spec.ts › add facility account (admin)
-- [x] `ส่งผลการเยี่ยมเรียบร้อย` — tests/e2e/record.spec.ts › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; tests/e2e/record.spec.ts › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก
+- [x] `ส่งผลการเยี่ยมเรียบร้อย` — tests/bell/bell.spec.ts › hosp: a visit a CG sends after the bell was read raises the badge again; tests/e2e/record.spec.ts › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; tests/e2e/record.spec.ts › HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก
 - [x] `อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง` — tests/e2e/extra.spec.ts › caretaker dialog for a patient without caretaker: เลือกผู้ดูแลก่อน, จะมอบหมาย … ให้ …
 - [x] `เลือกคำนำหน้าก่อน` — tests/e2e/accounts.spec.ts › add CG account (code CG6911004, confirm, toast); tests/e2e/patients.spec.ts › add patient: validation toasts, prefix, confirm text, resulting row
 - [x] `เลือกคำนำหน้าและกรอกชื่อก่อน` — tests/e2e/extra.spec.ts › edit patient without prefix -> เลือกคำนำหน้าและกรอกชื่อก่อน

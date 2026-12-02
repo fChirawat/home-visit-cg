@@ -1,13 +1,17 @@
 'use client';
 // User-requested addition (not in the Reference, see DECISIONS.md): notification bell in the top bar.
 // Lists visits recorded by *someone else* for patients this user can see (hosp: by CGs; cg: by others on
-// their patients), newest first. The unread badge compares each visit time with a per-browser "seen up to"
-// mark (localStorage — a viewer convenience; defaults to the start of today). Opening the panel marks all
-// as read. The list stays live because the world reloads on Supabase Realtime changes (LiveSync).
+// their patients), newest first. Read state is per browser (localStorage — a viewer convenience):
+// `b` = visits before this time count as read (first use: start of today), `ids` = visits opened in the bell.
+// Tracking ids (not a "seen up to" time) keeps it correct with future-dated visits and skewed clocks.
+// Opening the panel marks all as read. The list stays live because the world reloads on Realtime changes.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from './App';
 
 const MAX = 20;
+const KEEP_IDS = 200;
+
+type Seen = { b: number; ids: string[] };
 
 function startOfToday() {
   const d = new Date();
@@ -15,20 +19,28 @@ function startOfToday() {
   return d.getTime();
 }
 
+function loadSeen(key: string): Seen {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const v = JSON.parse(raw) as Seen | number;
+      if (typeof v === 'number') return { b: v, ids: [] };
+      if (v && typeof v.b === 'number' && Array.isArray(v.ids)) return v;
+    }
+  } catch {}
+  return { b: startOfToday(), ids: [] };
+}
+
 export function Bell() {
   const { W, R, go } = useApp();
   const key = `hvcg-bell-seen:${R}:${W.me || W.hospName}`;
-  const [seen, setSeen] = useState<number | null>(null); // null until read from storage (SSR shows no badge)
+  const [seen, setSeen] = useState<Seen | null>(null); // null until read from storage (SSR shows no badge)
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState<Set<string>>(new Set()); // unread at the moment the panel was opened
   const box = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    let v = 0;
-    try {
-      v = Number(localStorage.getItem(key)) || 0;
-    } catch {}
-    setSeen(v || startOfToday());
+    setSeen(loadSeen(key));
   }, [key]);
 
   const items = useMemo(
@@ -38,8 +50,8 @@ export function Bell() {
         .slice(0, MAX),
     [W, R],
   );
-  const isNew = (at: string) => seen !== null && Date.parse(at) > seen;
-  const unread = items.filter((v) => isNew(v.at!)).length;
+  const isNew = (v: { id: string; at?: string }) => seen !== null && Date.parse(v.at!) > seen.b && !seen.ids.includes(v.id);
+  const unread = items.filter(isNew).length;
 
   useEffect(() => {
     if (!open) return;
@@ -59,13 +71,12 @@ export function Bell() {
 
   const toggle = () => {
     if (!open) {
-      setHi(new Set(items.filter((v) => isNew(v.at!)).map((v) => v.id)));
-      // "seen up to" = newest visit time (server clock), so a skewed browser clock cannot hide new items
-      const newest = items.length ? Date.parse(items[0].at!) : 0;
-      const mark = Math.max(seen || 0, newest);
-      setSeen(mark);
+      setHi(new Set(items.filter(isNew).map((v) => v.id)));
+      const cur = seen || loadSeen(key);
+      const next: Seen = { b: cur.b, ids: [...new Set([...items.map((v) => v.id), ...cur.ids])].slice(0, KEEP_IDS) };
+      setSeen(next);
       try {
-        localStorage.setItem(key, String(mark));
+        localStorage.setItem(key, JSON.stringify(next));
       } catch {}
     }
     setOpen(!open);
