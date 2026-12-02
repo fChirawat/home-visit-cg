@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import '@/styles/globals.css';
+import '@/styles/loading.css';
+import { LoadingBar } from '@/components/LoadingBar';
 
 export const metadata: Metadata = {
   title: 'ระบบเยี่ยมบ้าน CG อ.เชียงของ',
@@ -18,7 +20,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <LoadingBar />
+      </body>
     </html>
   );
 }

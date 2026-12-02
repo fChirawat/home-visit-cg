@@ -26,3 +26,5 @@
 - JSX text that is a single text node in the Reference is emitted as a single string (Thai glyph shaping differed across split text nodes → visual diffs).
 - `next lint` prints a deprecation notice in Next 15.5; kept as `pnpm lint` per §1.
 - Font: `next/font/google` cannot be relied on offline; the app links the same Google Fonts stylesheet URL as the Reference in `<head>` (identical font resolution, silent fallback to the CSS stack). Recorded as a deviation from §2's `next/font` wording because it gives byte-identical `font-family` resolution with the Reference.
+
+- **User-requested deviation (2026-12-02):** a loading indicator was added at the owner's request (not in the Reference; CLAUDE.md §0 forbids animations, the owner overrode it). `src/components/LoadingBar.tsx` + `src/styles/loading.css` (separate file; `globals.css` stays verbatim) show a 3px `--tl` bar fixed at the top while Next.js RSC navigations / server actions are in flight (prefetches ignored, 120 ms show delay). Nothing is rendered when idle, so text/DOM/visual parity is unaffected.

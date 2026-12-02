@@ -1,0 +1,39 @@
+/* User-requested loading indicator (not part of the Reference CSS; globals.css stays verbatim). */
+.ldb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 2147483647;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--tn);
+}
+.ldb::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: var(--tl);
+  animation: ldb-slide 1s ease-in-out infinite;
+}
+@keyframes ldb-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+body:has(.ldb) {
+  cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ldb::before {
+    width: 100%;
+    animation: none;
+  }
+}
