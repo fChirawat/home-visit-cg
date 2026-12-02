@@ -43,6 +43,8 @@ export type Visit = {
   ev: number;
   cm: string;
   r?: Answer[];
+  /** app-only: ISO timestamp of the visit (sorting / unread state of the notification bell) */
+  at?: string;
 };
 
 export type Cg = { uid?: string; c: string; n: string; e: string };
@@ -65,4 +67,6 @@ export type World = {
   AC: Facility[];
   nextCgCode: string;
   demo: boolean;
+  /** app-only: show the notification bell (env NOTIFY_BELL, default on) */
+  bell?: boolean;
 };

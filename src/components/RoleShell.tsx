@@ -17,7 +17,7 @@ export async function RoleShell({ role, children }: { role: Role; children: Reac
     <StoreProvider>
       <WorldProvider world={world}>
         {children}
-        {live ? <LiveSync url={env.supabaseUrl()} anonKey={env.supabaseAnon()} meId={me.id} /> : null}
+        {live ? <LiveSync url={env.supabaseUrl()} anonKey={env.supabaseAnon()} /> : null}
       </WorldProvider>
     </StoreProvider>
   );

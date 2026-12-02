@@ -3,16 +3,14 @@
 //  - a Realtime change event on any table the user can read (debounced, so a burst = one reload);
 //  - the tab becomes visible again after being hidden ≥ 60 s (events may have been missed while asleep).
 // Own saves need nothing here: server actions already revalidate the layout.
-// A new visit recorded by someone else is also queued for the notification box (G.NTF, see Notices.tsx).
+// The notification bell (Bell.tsx) reads the reloaded world, so new visits show up there automatically.
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { subscribeChanges } from '@/lib/data/live';
 import { markBackground } from './LoadingBar';
-import { useG } from './store';
 
-export function LiveSync({ url, anonKey, meId }: { url: string; anonKey: string; meId: string }) {
+export function LiveSync({ url, anonKey }: { url: string; anonKey: string }) {
   const router = useRouter();
-  const [G, render] = useG();
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
     let hiddenAt = 0;
@@ -23,13 +21,7 @@ export function LiveSync({ url, anonKey, meId }: { url: string; anonKey: string;
         router.refresh();
       }, 400);
     };
-    const stop = subscribeChanges(url, anonKey, (c) => {
-      if (c.table === 'visits' && c.type === 'INSERT' && typeof c.row.id === 'string' && c.row.recorded_by !== meId) {
-        G.NTF = [...G.NTF.filter((id) => id !== c.row.id), c.row.id as string].slice(-3);
-        render();
-      }
-      reload();
-    });
+    const stop = subscribeChanges(url, anonKey, reload);
     const onVis = () => {
       if (document.hidden) hiddenAt = Date.now();
       else if (hiddenAt && Date.now() - hiddenAt >= 60_000) reload();
@@ -40,6 +32,6 @@ export function LiveSync({ url, anonKey, meId }: { url: string; anonKey: string;
       clearTimeout(t);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [url, anonKey, meId, router, G, render]);
+  }, [url, anonKey, router]);
   return null;
 }

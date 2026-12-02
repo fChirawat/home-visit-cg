@@ -65,8 +65,6 @@ export type G = {
   ov: Ov;
   NH: Snap[];
   restoring: boolean;
-  /** visit ids recorded by someone else, announced in the notification box (user-requested, not in the Reference) */
-  NTF: string[];
 };
 
 export const initialG = (): G => ({
@@ -91,7 +89,6 @@ export const initialG = (): G => ({
   ov: null,
   NH: [],
   restoring: false,
-  NTF: [],
 });
 
 class Store {

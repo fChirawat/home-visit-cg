@@ -6,6 +6,7 @@ const env = {
   ...process.env,
   DATA_BACKEND: 'memory',
   NEXT_PUBLIC_DEMO_MODE: 'true',
+  NOTIFY_BELL: 'false',
   APP_FIXED_TODAY: '2026-12-01',
   APP_TZ: 'Asia/Bangkok',
   CG_CODE_PREFIX: '6911',
@@ -21,6 +22,7 @@ const steps = [
   ['unit', '5 unit: domain equivalence, permissions, SQL (PGlite), CSS', 'pnpm', ['exec', 'vitest', 'run']],
   ['e2e', '4 e2e behaviour flows (Reference + App)', 'pnpm', ['exec', 'playwright', 'test', '--project=e2e']],
   ['parity', '1-3 parity: text, DOM-class, visual', 'pnpm', ['exec', 'playwright', 'test', '--project=parity']],
+  ['bell', 'owner-requested notification bell (NOTIFY_BELL=true server)', 'pnpm', ['exec', 'playwright', 'test', '--project=bell']],
 ];
 
 fs.rmSync('reference/extract/coverage', { recursive: true, force: true });

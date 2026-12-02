@@ -65,6 +65,7 @@ export function visitToRef(v: VisitRow, code: string, cgCode: (id: string | null
     ev: L ? L.ev : (v.answers || []).filter((a) => a.k === 'photo' && a.v !== '-').length,
     cm: v.comment || '',
     ...(v.answers ? { r: v.answers } : {}),
+    at: v.visited_at,
   };
 }
 
@@ -83,6 +84,7 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
     AC: [],
     nextCgCode: '',
     demo: env.demo(),
+    bell: env.bell(),
   };
   if (me.role === 'admin') {
     base.AC = (await R.facilities.list()).map((f) => ({ uid: f.id, n: f.name, c: f.code, e: f.email, s: f.status }));
