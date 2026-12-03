@@ -79,7 +79,15 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
         return must(await db.from('patients').insert(p).select('*').single()) as PatientRow;
       },
       async update(id, patch) {
-        must(await db.from('patients').update(patch).eq('id', id).select('id'));
+        const r = await db.from('patients').update(patch).eq('id', id).select('id');
+        // migration 0008 not applied yet: the column is unknown → save without it (no assignment notification)
+        if (r.error && 'assigned_at' in patch && /assigned_at/.test(r.error.message)) {
+          const { assigned_at: _drop, ...rest } = patch;
+          void _drop;
+          must(await db.from('patients').update(rest).eq('id', id).select('id'));
+          return;
+        }
+        must(r);
       },
     },
     topics: {
@@ -123,9 +131,20 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
     },
     notifications: {
       async readIds(profileId) {
-        // tolerate a missing table (0005/0006 not applied yet): the bell then simply shows nothing as read
-        const r = await db.from('notification_reads').select('visit_id').eq('profile_id', profileId).limit(5000);
-        return r.error ? [] : (r.data as { visit_id: string }[]).map((x) => x.visit_id);
+        // tolerate missing tables (0005/0006 or 0008/0009 not applied yet): the bell then simply shows nothing as read
+        const [r, k] = await Promise.all([
+          db.from('notification_reads').select('visit_id').eq('profile_id', profileId).limit(5000),
+          db.from('notification_keys').select('key').eq('profile_id', profileId).limit(5000),
+        ]);
+        return [
+          ...(r.error ? [] : (r.data as { visit_id: string }[]).map((x) => x.visit_id)),
+          ...(k.error ? [] : (k.data as { key: string }[]).map((x) => x.key)),
+        ];
+      },
+      async markKeys(profileId, keys) {
+        if (!keys.length) return;
+        const rows = keys.map((key) => ({ profile_id: profileId, key }));
+        must(await db.from('notification_keys').upsert(rows, { onConflict: 'profile_id,key', ignoreDuplicates: true }).select('key'));
       },
       async markRead(profileId, visitIds) {
         if (!visitIds.length) return;

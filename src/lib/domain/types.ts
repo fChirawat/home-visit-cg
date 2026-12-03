@@ -24,6 +24,7 @@ export type Patient = {
   d: string; // symptom
   g: string; // 'CG6911001' | 'HOSP' | ''
   tk: Topic[];
+  asAt?: string; // owner-requested CG notification: when the current CG was assigned (ISO), if known
 };
 
 export type Answer = { t: string; l: string; k: FieldKind | string; v: string; path?: string; url?: string };

@@ -40,6 +40,8 @@ beforeAll(async () => {
   await db.exec(rd('supabase/migrations/0005_notification_reads.sql'));
   await db.exec(rd('supabase/migrations/0006_notification_reads_rls.sql'));
   await db.exec(rd('supabase/migrations/0007_profile_phone.sql'));
+  await db.exec(rd('supabase/migrations/0008_cg_notifications.sql'));
+  await db.exec(rd('supabase/migrations/0009_cg_notifications_rls.sql'));
   await db.exec(`grant select, insert, update, delete on all tables in schema public to authenticated; revoke update on visits from authenticated; grant update (comment) on visits to authenticated; grant select, insert on storage.objects to authenticated;`);
 });
 afterAll(async () => db?.close());
@@ -148,5 +150,23 @@ describe('SQL migrations + seed (PGlite)', () => {
     });
     expect((await one(`select phone from profiles where code='CG6911001'`)).phone).toBe('081');
     expect((await one(`select phone from profiles where code='CG6911002'`)).phone).toBe('');
+  });
+  it('CG notifications (owner-requested): patients.assigned_at; notification_keys own rows only, realtime', async () => {
+    expect((await one(`select assigned_at from patients where code='PT001'`)).assigned_at).toBeNull();
+    await as('wiang@example.com', async () => {
+      await db.exec(`update patients set assigned_at=now() where code='PT001'`); // hosp sets it when assigning
+    });
+    expect((await one(`select assigned_at from patients where code='PT001'`)).assigned_at).not.toBeNull();
+    const sai = (await one(`select id from profiles where email='saijai@example.com'`)).id;
+    const aree = (await one(`select id from profiles where email='aree@example.com'`)).id;
+    await as('saijai@example.com', async () => {
+      await db.exec(`insert into notification_keys (profile_id, key) values ('${sai}','td:2026-12-01')`);
+      await expect(db.exec(`insert into notification_keys (profile_id, key) values ('${aree}','td:2026-12-01')`)).rejects.toThrow();
+      await expect(db.exec(`insert into notification_keys (profile_id, key) values ('${sai}','${'x'.repeat(65)}')`)).rejects.toThrow();
+    });
+    await as('aree@example.com', async () => {
+      expect(await count('notification_keys')).toBe(0);
+    });
+    expect(await count('pg_publication_tables', "pubname='supabase_realtime' and tablename='notification_keys'")).toBe(1);
   });
 });

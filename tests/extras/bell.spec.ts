@@ -126,6 +126,57 @@ test('hosp: a visit a CG sends after everything was read raises the badge again'
   await h.ctx.close();
 });
 
+test('cg: "วันนี้มีนัดเยี่ยม" on top (rounds per patient), read on click → home; stays read on another device', async ({ browser, baseURL }) => {
+  const a = await start(browser, baseURL!, 'app', 1100, X);
+  await login(a.page, 'cg'); // saijai: PT001 + PT003 (ช,ย) scheduled today in the seed
+  await expect(badge(a.page)).toHaveText('1');
+  await bell(a.page).click();
+  const first = a.page.locator('.bpn .bit').first();
+  await expect(first).toHaveClass(/un/);
+  await expect(first.locator('b')).toHaveText('วันนี้มีนัดเยี่ยม 2 ราย');
+  await expect(first.locator('span')).toHaveText('นางสมพร ใจดี (เช้า, เย็น) · นางบัวคำ แสงดี (เช้า, เย็น)');
+  await expect(first.locator('small')).toHaveText('วันนี้');
+  await a.page.goto('/cg/tasks');
+  await bell(a.page).click();
+  await a.page.locator('.bpn .bit').first().click();
+  await expect(a.page).toHaveURL(/\/cg$/);
+  await expect(badge(a.page)).toHaveCount(0);
+  await a.page.waitForTimeout(500);
+  const b = await device(browser, baseURL!);
+  await login(b.page, 'cg');
+  await expect(bell(b.page)).toBeVisible();
+  await expect(badge(b.page)).toHaveCount(0);
+  await a.ctx.close();
+  await b.ctx.close();
+});
+
+test('cg: assigned a patient → "ได้รับมอบหมายให้ดูแลผู้ป่วย"; read when its page is opened', async ({ browser, baseURL }) => {
+  const h = await start(browser, baseURL!, 'app', 1100, X);
+  await login(h.page, 'hosp');
+  // PT002 belongs to CG6911002 → give it to CG6911001 (นางสาวสายใจ ใจดี) with the patient-page dialog
+  await h.page.goto('/hosp/patients/PT002');
+  await h.page.getByRole('button', { name: 'เปลี่ยนผู้ดูแล', exact: true }).click();
+  await h.page.locator('.dlg label', { hasText: 'นางสาวสายใจ ใจดี' }).click();
+  await h.page.locator('#cmb').click();
+  await toast(h.page, 'บันทึกผู้ดูแลแล้ว');
+  await h.ctx.close();
+
+  const c = await device(browser, baseURL!);
+  await login(c.page, 'cg');
+  await expect(badge(c.page)).toHaveText('2'); // today's appointments + the assignment (the previous CG's old visits are not news)
+  await bell(c.page).click();
+  const it = c.page.locator('.bpn .bit', { hasText: 'ได้รับมอบหมายให้ดูแลผู้ป่วย' });
+  await expect(it).toHaveCount(1);
+  await expect(it.locator('b')).toHaveText('นายคำปัน สุขใจ');
+  await expect(it.locator('span')).toHaveText('ได้รับมอบหมายให้ดูแลผู้ป่วย · โดย รพ.สต. บ้านเวียง');
+  await expect(it).toHaveClass(/un/);
+  await c.page.keyboard.press('Escape');
+  // opening the patient from the task list (not from the bell) reads it too
+  await c.page.goto('/cg/patients/PT002');
+  await expect(badge(c.page)).toHaveText('1');
+  await c.ctx.close();
+});
+
 test('cg: bell present, own records are not notified; admin has no bell', async ({ browser, baseURL }) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'cg');

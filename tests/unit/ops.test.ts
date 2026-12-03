@@ -136,6 +136,32 @@ describe('notification bell read state (owner-requested)', () => {
     expect((await loadWorld(R, hosp())).readIds).toEqual([own]);
     expect((await loadWorld(R, cg1())).readIds).toEqual([]); // per user
   });
+  it('CG notifications: assignment stamps assigned_at only when the patient goes to a different CG', async () => {
+    const pt = () => memStore().patients.find((x) => x.code === 'PT002')!;
+    expect(pt().assigned_at).toBeUndefined(); // seed: unknown
+    await ops.changeCaretaker(R, hosp(), 'PT002', 'CG6911002'); // same CG -> no stamp
+    expect(pt().assigned_at).toBeUndefined();
+    await ops.changeCaretaker(R, hosp(), 'PT002', 'CG6911001');
+    const t1 = pt().assigned_at!;
+    expect(t1).toBeTruthy();
+    const W = await loadWorld(R, cg1());
+    expect(W.PT.find((p) => p.id === 'PT002')!.asAt).toBe(new Date(t1).toISOString());
+    await ops.changeCaretaker(R, hosp(), 'PT002', 'HOSP'); // to รพ.สต.: the stamp stays but is not shown
+    expect((await loadWorld(R, hosp())).PT.find((p) => p.id === 'PT002')!.asAt).toBeUndefined();
+    await ops.assignCaretaker(R, hosp(), ['PT002'], 'CG6911002');
+    expect(pt().assigned_at).not.toBe(t1);
+  });
+  it('CG notifications: item keys — today summary, own assignments only; hosp cannot use keys', async () => {
+    await ops.changeCaretaker(R, hosp(), 'PT002', 'CG6911001');
+    const p2 = memStore().patients.find((x) => x.code === 'PT002')!;
+    const key = `as:${p2.id}:${Date.parse(p2.assigned_at!)}`;
+    await ops.markNotificationsRead(R, cg1(), ['td:2026-12-01', key]);
+    expect((await R.notifications.readIds(cg1().id)).sort()).toEqual(['td:2026-12-01', key].sort());
+    await expect(ops.markNotificationsRead(R, cg2(), [key])).rejects.toBeInstanceOf(ops.Forbidden); // not hers
+    await expect(ops.markNotificationsRead(R, cg1(), ['td:bad'])).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.markNotificationsRead(R, hosp(), ['td:2026-12-01'])).rejects.toBeInstanceOf(ops.Forbidden);
+    expect((await loadWorld(R, cg1())).readIds).toContain('td:2026-12-01');
+  });
 });
 describe('CG account management (owner-requested)', () => {
   const auth = () => {

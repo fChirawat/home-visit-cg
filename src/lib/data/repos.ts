@@ -47,8 +47,11 @@ export interface VisitRepo {
 
 /** Notification-bell read state (owner-requested; table notification_reads). */
 export interface NotificationRepo {
+  /** read visit ids (notification_reads) + read item keys (notification_keys) */
   readIds(profileId: string): Promise<string[]>;
   markRead(profileId: string, visitIds: string[]): Promise<void>; // idempotent
+  /** CG items that are not visits: 'as:<patientId>:<ms>' (assignment), 'td:YYYY-MM-DD' (today's appointments) */
+  markKeys(profileId: string, keys: string[]): Promise<void>; // idempotent
 }
 
 export interface FileStore {

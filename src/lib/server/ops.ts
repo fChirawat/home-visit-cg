@@ -230,13 +230,19 @@ export async function assignCaretaker(R: Repos, me0: ProfileRow | null, codes: u
   // every selected patient must have >=1 topic with >=1 day (go3)
   const tks = await R.topics.listByPatients(ps.map((p) => p.id));
   if (!ps.every((p) => tks.some((t) => t.patient_id === p.id && t.days.length))) throw new Invalid('ผู้ป่วยทุกคนต้องมีหัวข้อการตรวจและวันตรวจอย่างน้อย 1 หัวข้อ');
-  for (const p of ps) await R.patients.update(p.id, patch);
+  for (const p of ps) await R.patients.update(p.id, withAssignedAt(p, patch));
 }
 
 export async function changeCaretaker(R: Repos, me0: ProfileRow | null, code: unknown, caretaker: unknown) {
   const me = need(me0, 'hosp');
   const p = await ownPatient(R, me, z.string().parse(code));
-  await R.patients.update(p.id, await caretakerPatch(R, me, z.string().min(1).parse(caretaker)));
+  await R.patients.update(p.id, withAssignedAt(p, await caretakerPatch(R, me, z.string().min(1).parse(caretaker))));
+}
+
+/** owner-requested CG notification: stamp the time when the patient goes to a *different* CG. */
+function withAssignedAt(p: PatientRow, patch: { assignee_type: 'cg' | 'hosp'; assigned_cg_id: string | null }) {
+  if (patch.assignee_type !== 'cg' || patch.assigned_cg_id === p.assigned_cg_id) return patch;
+  return { ...patch, assigned_at: new Date().toISOString() };
 }
 
 // ---------- hosp: topics ----------
@@ -369,9 +375,22 @@ export async function uploadVisitFile(R: Repos, me0: ProfileRow | null, code: st
 // ---------- notification bell (owner-requested) ----------
 export const ReadIn = z.array(z.string().min(1).max(64)).max(200);
 /** Marks visits as read in the caller's bell. Only visits the caller may see are accepted (as RLS in 0006). */
+export const KEY_TODAY = /^td:\d{4}-\d{2}-\d{2}$/;
+export const KEY_ASSIGN = /^as:([\w-]{1,40}):\d{1,15}$/;
 export async function markNotificationsRead(R: Repos, me0: ProfileRow | null, raw: unknown) {
   const me = need(me0, 'hosp', 'cg');
-  const ids = [...new Set(ReadIn.parse(raw))];
+  const all = [...new Set(ReadIn.parse(raw))];
+  // CG items that are not visits (owner-requested): today's appointments, assignment of one of MY patients
+  const keys = all.filter((k) => k.startsWith('td:') || k.startsWith('as:'));
+  const ids = all.filter((k) => !keys.includes(k));
+  if (keys.length) {
+    if (me.role !== 'cg') throw new Forbidden('key');
+    for (const k of keys) {
+      const a = KEY_ASSIGN.exec(k);
+      if (!(KEY_TODAY.test(k) || (a && (await R.patients.byId(a[1]))?.assigned_cg_id === me.id))) throw new Forbidden('key');
+    }
+    await R.notifications.markKeys(me.id, keys);
+  }
   if (!ids.length) return;
   const ok = await Promise.all(
     ids.map(async (id) => {

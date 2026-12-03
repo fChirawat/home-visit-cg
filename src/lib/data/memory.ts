@@ -14,6 +14,7 @@ type Store = {
   files: Map<string, { bytes: Uint8Array; type: string }>;
   passwords: Map<string, string>; // profile id -> password
   reads: { profile_id: string; visit_id: string }[]; // notification bell read state
+  keyReads: { profile_id: string; key: string }[]; // read state of non-visit bell items (CG notifications)
   linkTokens: Map<string, string>; // set-password link token -> profile id (memory stand-in for e-mail links)
   outbox: { email: string; type: 'invite' | 'recovery'; link: string }[]; // "sent" e-mails (tests)
 };
@@ -33,6 +34,7 @@ function fresh(): Store {
     files: new Map(),
     passwords: new Map(s.profiles.map((p) => [p.id, s.demoPassword])),
     reads: [],
+    keyReads: [],
     linkTokens: new Map(),
     outbox: [],
   };
@@ -183,9 +185,12 @@ export function memoryRepos(): Repos {
     },
     notifications: {
       async readIds(profileId) {
-        return S()
-          .reads.filter((r) => r.profile_id === profileId)
-          .map((r) => r.visit_id);
+        const s = S();
+        return [...s.reads.filter((r) => r.profile_id === profileId).map((r) => r.visit_id), ...s.keyReads.filter((r) => r.profile_id === profileId).map((r) => r.key)];
+      },
+      async markKeys(profileId, keys) {
+        const s = S();
+        for (const key of keys) if (!s.keyReads.some((r) => r.profile_id === profileId && r.key === key)) s.keyReads.push({ profile_id: profileId, key });
       },
       async markRead(profileId, visitIds) {
         const s = S();

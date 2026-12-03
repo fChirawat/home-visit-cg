@@ -1,20 +1,31 @@
 'use client';
 // User-requested addition (not in the Reference, see DECISIONS.md): notification bell in the top bar.
-// Lists visits recorded by *someone else* for patients this user can see (hosp: by CGs; cg: by others on
-// their patients), newest first. The badge = number of unread items. Opening the panel does NOT mark
-// anything read: an item becomes read when it is opened (from the bell, or its visit page is viewed in any
-// other way), or with "อ่านทั้งหมด". Read state is stored in the database (notification_reads, via the
-// markNotificationsRead server action), so it is the same on every device; Realtime reloads the other
-// devices. Unread = not read AND recorded within the last UNREAD_DAYS days (older visits never count).
+// Items, newest first:
+//  * visits recorded by *someone else* for patients this user can see (hosp: by CGs; cg: by others on theirs)
+//  * cg only: "วันนี้มีนัดเยี่ยม N ราย" (today's appointments; pinned on top, only today)
+//  * cg only: "ได้รับมอบหมายให้ดูแล" when a patient was assigned to this CG (patients.assigned_at)
+// The badge = number of unread items. Opening the panel does NOT mark anything read: an item becomes read when
+// it is opened (from the bell, or its page is viewed in any other way), or with "อ่านทั้งหมด". Read state is
+// stored in the database (notification_reads for visits, notification_keys for the CG items, via the
+// markNotificationsRead server action), so it is the same on every device; Realtime reloads the other devices.
+// Unread = not read AND (for visits / assignments) within the last UNREAD_DAYS days.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { markNotificationsRead } from '@/app/actions';
+import { PRN, ROUNDS, visitDateStr, zonedParts } from '@/lib/format/thai';
 import { useApp } from './App';
 
 const MAX = 20;
 const UNREAD_DAYS = 7;
 
+type Item = { key: string; at: number; pin?: boolean; title: string; line: string; when: string; page: [string, string?] };
+
+const fmt = (iso: string) => {
+  const z = zonedParts(new Date(iso));
+  return visitDateStr(z.y, z.m, z.d, z.hh, z.mm);
+};
+
 export function Bell() {
-  const { W, R, pg, x, go } = useApp();
+  const { W, E, R, pg, x, go } = useApp();
   const [open, setOpen] = useState(false);
   const [local, setLocal] = useState<Set<string>>(new Set()); // marked read here, before the server confirms
   const [now, setNow] = useState<number | null>(null); // client-only (SSR shows no badge → no mismatch)
@@ -23,14 +34,51 @@ export function Bell() {
   useEffect(() => setNow(Date.now()), [W]);
 
   const read = useMemo(() => new Set([...(W.readIds || []), ...local]), [W, local]);
-  const items = useMemo(
-    () =>
-      W.V.filter((v) => v.at && (R === 'cg' ? v.g !== W.me : v.g !== 'HOSP'))
-        .sort((a, b) => Date.parse(b.at!) - Date.parse(a.at!))
-        .slice(0, MAX),
-    [W, R],
-  );
-  const isNew = (v: { id: string; at?: string }) => now !== null && !read.has(v.id) && Date.parse(v.at!) >= now - UNREAD_DAYS * 86_400_000;
+  const who = (g: string) => (g === 'HOSP' ? W.hospName : 'CG: ' + (W.CGS.find((c) => c.c === g)?.n || g));
+
+  const items = useMemo<Item[]>(() => {
+    // cg: a patient handed over from another CG brings its old visits along — only visits recorded after the
+    // assignment are news for this CG
+    const since = new Map(W.PT.filter((p) => p.asAt).map((p) => [p.id, Date.parse(p.asAt!)]));
+    const out: Item[] = W.V.filter((v) => v.at && (R === 'cg' ? v.g !== W.me && !(Date.parse(v.at) <= (since.get(v.p) ?? -Infinity)) : v.g !== 'HOSP')).map((v) => ({
+      key: v.id,
+      at: Date.parse(v.at!),
+      title: W.PT.find((y) => y.id === v.p)?.n || v.p,
+      line: 'บันทึกผลการเยี่ยม · โดย ' + who(v.g),
+      when: v.d,
+      page: [R === 'cg' ? 'hd' : 'rvd', v.id],
+    }));
+    if (R === 'cg') {
+      // assigned to me
+      for (const p of W.PT)
+        if (p.asAt && p.uid)
+          out.push({
+            key: `as:${p.uid}:${Date.parse(p.asAt)}`,
+            at: Date.parse(p.asAt),
+            title: p.n,
+            line: 'ได้รับมอบหมายให้ดูแลผู้ป่วย · โดย ' + W.hospName,
+            when: fmt(p.asAt),
+                  page: ['ptd', p.id],
+          });
+      // today's appointments (one item per day)
+      const T = W.today;
+      const todays = W.PT.map((p) => ({ p, r: E.sch(p, 0)[T.TD] || '' })).filter((a) => a.r);
+      if (todays.length)
+        out.push({
+          key: `td:${T.TY}-${String(T.TM + 1).padStart(2, '0')}-${String(T.TD).padStart(2, '0')}`,
+          at: Number.MAX_SAFE_INTEGER,
+          pin: true,
+          title: `วันนี้มีนัดเยี่ยม ${todays.length} ราย`,
+          line: todays.map((a) => `${a.p.n} (${ROUNDS.filter((c) => a.r.includes(c)).map((c) => PRN[c]).join(', ')})`).join(' · '),
+          when: 'วันนี้',
+              page: ['h'],
+        });
+    }
+    return out.sort((a, b) => b.at - a.at).slice(0, MAX);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [W, R, E]);
+
+  const isNew = (it: Item) => now !== null && !read.has(it.key) && (it.pin || it.at >= now - UNREAD_DAYS * 86_400_000);
   const unread = items.filter(isNew);
 
   const markRead = (ids: string[]) => {
@@ -41,12 +89,13 @@ export function Bell() {
     });
   };
 
-  // viewing a visit page (from anywhere: bell, calendar, lists, "ดูบันทึก") counts as reading it
-  const viewing = (pg === 'rvd' || pg === 'hd') && x ? items.find((v) => v.id === x && isNew(v)) : undefined;
+  // viewing the item's page from anywhere (calendar, lists, "ดูบันทึก"…) counts as reading it
+  // (not today's summary: home is where everyone lands after login)
+  const viewing = x ? items.find((it) => !it.pin && it.page[0] === pg && it.page[1] === x && isNew(it)) : undefined;
   useEffect(() => {
-    if (viewing) markRead([viewing.id]);
+    if (viewing) markRead([viewing.key]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewing?.id]);
+  }, [viewing?.key]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +113,6 @@ export function Bell() {
     };
   }, [open]);
 
-  const who = (g: string) => (g === 'HOSP' ? W.hospName : 'CG: ' + (W.CGS.find((c) => c.c === g)?.n || g));
   const n = unread.length;
   return (
     // data-extra: not in the prototype — the prototype-comparison tests hide it (tests/helpers.ts hideExtras)
@@ -93,31 +141,28 @@ export function Bell() {
           <div className="bph">
             <span>{n ? `การแจ้งเตือน (ยังไม่อ่าน ${n})` : 'การแจ้งเตือน'}</span>
             {n ? (
-              <button className="bpr" onClick={() => markRead(unread.map((v) => v.id))}>
+              <button className="bpr" onClick={() => markRead(unread.map((it) => it.key))}>
                 อ่านทั้งหมด
               </button>
             ) : null}
           </div>
           {items.length ? (
             <div className="bpl">
-              {items.map((v) => {
-                const p = W.PT.find((y) => y.id === v.p);
-                return (
-                  <button
-                    key={v.id}
-                    className={'bit' + (isNew(v) ? ' un' : '')}
-                    onClick={() => {
-                      if (isNew(v)) markRead([v.id]);
-                      setOpen(false);
-                      go(R === 'cg' ? 'hd' : 'rvd', v.id);
-                    }}
-                  >
-                    <b>{p ? p.n : v.p}</b>
-                    <span>{'บันทึกผลการเยี่ยม · โดย ' + who(v.g)}</span>
-                    <small>{v.d}</small>
-                  </button>
-                );
-              })}
+              {items.map((it) => (
+                <button
+                  key={it.key}
+                  className={'bit' + (isNew(it) ? ' un' : '') + (it.pin ? ' pin' : '')}
+                  onClick={() => {
+                    if (isNew(it)) markRead([it.key]);
+                    setOpen(false);
+                    go(it.page[0], it.page[1]);
+                  }}
+                >
+                  <b>{it.title}</b>
+                  <span>{it.line}</span>
+                  <small>{it.when}</small>
+                </button>
+              ))}
             </div>
           ) : (
             <p className="bpe">ยังไม่มีการแจ้งเตือน</p>
