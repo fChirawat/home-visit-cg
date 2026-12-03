@@ -1,6 +1,6 @@
 'use client';
 // React ports of the Reference render helpers (same markup, same class names).
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { CL, PFD, sp } from '@/lib/format/thai';
 import type { Engine } from '@/lib/domain/engine';
 import type { Patient } from '@/lib/domain/types';
@@ -43,6 +43,22 @@ export const RQ = (l: string) => (
     <span className="rq">*</span>
   </>
 );
+
+/** owner-requested password inputs (+ optional confirm) with a "แสดงรหัสผ่าน" toggle. The shown/hidden state
+ *  lives in React: React 19 re-applies `type` on every re-render, so flipping input.type by hand got undone. */
+export function PwFields({ ids, l1, l2 }: { ids: [string, string | null, string]; l1: string; l2?: string }) {
+  const [show, setShow] = useState(false);
+  const t = show ? 'text' : 'password';
+  return (
+    <>
+      <Fl l={l1} id={ids[0]} t={t} />
+      {ids[1] && l2 ? <Fl l={l2} id={ids[1]} t={t} /> : null}
+      <label className="pwshow">
+        <input type="checkbox" id={ids[2]} checked={show} onChange={(e) => setShow(e.target.checked)} /> แสดงรหัสผ่าน
+      </label>
+    </>
+  );
+}
 
 /** fl(l,id,t,ph). `pf` = the Reference's enhance(): prefix <select> injected beside the input. */
 export function Fl({ l, id, t = 'text', ph = '', pf, dv }: { l: ReactNode; id: string; t?: string; ph?: string; pf?: boolean; dv?: string }) {

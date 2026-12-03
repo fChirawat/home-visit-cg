@@ -4,7 +4,7 @@ import { shortDate } from '@/lib/format/thai';
 import type { Visit } from '@/lib/domain/types';
 import { createCg, createFacility, createPatient, sendCgPasswordLink, setCgPassword, updateCg } from '@/app/actions';
 import { useApp } from './App';
-import { $v, Btn, Chip, ChipL, Fl, Head, Li, RQ, St, Ta, Tbl, fn, msg } from './ui';
+import { $v, Btn, Chip, ChipL, Fl, Head, Li, PwFields, RQ, St, Ta, Tbl, fn, msg } from './ui';
 import { PatientDetail } from './patient';
 import { HCalendar } from './calendar';
 import { AssignPage } from './assign';
@@ -296,18 +296,7 @@ function HospCg() {
           <small>CG</small>
           <b>{g.n + ' · ' + g.c}</b>
         </div>
-        <Fl l={`รหัสผ่านใหม่ (อย่างน้อย ${PW_MIN} ตัว)`} id="npw1" t="password" />
-        <Fl l="ยืนยันรหัสผ่านใหม่" id="npw2" t="password" />
-        <label className="pwshow">
-          <input
-            type="checkbox"
-            id="npws"
-            onChange={(e) => {
-              for (const id of ['npw1', 'npw2']) (document.getElementById(id) as HTMLInputElement).type = e.target.checked ? 'text' : 'password';
-            }}
-          />{' '}
-          แสดงรหัสผ่าน
-        </label>
+        <PwFields ids={['npw1', 'npw2', 'npws']} l1={`รหัสผ่านใหม่ (อย่างน้อย ${PW_MIN} ตัว)`} l2="ยืนยันรหัสผ่านใหม่" />
         <p className="ex">{`รหัสผ่านเดิมจะใช้ไม่ได้ทันที แจ้งรหัสใหม่ให้ CG เข้าสู่ระบบด้วยอีเมลหรือรหัส ${g.c}`}</p>
       </>,
       'ตั้งรหัสผ่านใหม่',
@@ -458,7 +447,7 @@ function HospCga() {
         </div>
         {mail ? null : (
           <div data-extra="">
-            <Fl l={`รหัสผ่านเริ่มต้น (อย่างน้อย ${PW_MIN} ตัว)`} id="c4" t="password" />
+            <PwFields ids={['c4', null, 'c4s']} l1={`รหัสผ่านเริ่มต้น (อย่างน้อย ${PW_MIN} ตัว)`} />
           </div>
         )}
         <div className="nt">

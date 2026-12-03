@@ -6,6 +6,16 @@ import { Btn, RQ, msg } from './ui';
 
 export type Vals = Record<string, string | boolean>;
 
+/** Keep only what a number can contain: Thai digits → 0-9, one '.', a leading '-'. */
+export function numOnly(s: string): string {
+  let t = s.replace(/[๐-๙]/g, (d) => String(d.charCodeAt(0) - 0x0e50));
+  const neg = /^\s*-/.test(t);
+  t = t.replace(/[^0-9.]/g, '');
+  const i = t.indexOf('.');
+  if (i >= 0) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '');
+  return (neg ? '-' : '') + t;
+}
+
 function Sign({ id, v, set }: { id: string; v: string; set: (id: string, v: string) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -105,7 +115,8 @@ export function RecFld({
     );
   let b: React.ReactNode;
   if (f.k === 'text') b = <input type="text" id={id} {...dat} value={sv} onChange={(e) => set(id, e.target.value)} />;
-  else if (f.k === 'num') b = <input type="text" inputMode="decimal" placeholder="ตัวเลข" id={id} {...dat} value={sv} onChange={(e) => set(id, e.target.value)} />;
+  // owner request: a number field accepts numbers only (letters are dropped as they are typed/pasted)
+  else if (f.k === 'num') b = <input type="text" inputMode="decimal" placeholder="ตัวเลข" id={id} {...dat} value={sv} onChange={(e) => set(id, numOnly(e.target.value))} />;
   else if (f.k === 'photo')
     b = (
       <>

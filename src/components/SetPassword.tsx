@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { setPasswordFromLink } from '@/app/actions';
-import { $v, Btn, Fl, msg } from './ui';
+import { $v, Btn, PwFields, msg } from './ui';
 
 const PW_MIN = 6; // = ops.PW_MIN
 type St = { k: 'load' } | { k: 'bad' } | { k: 'form'; token: string; invite: boolean } | { k: 'done'; again?: boolean };
@@ -84,18 +84,7 @@ export function SetPassword() {
               <p className="ex">
                 {st.invite ? 'ยินดีต้อนรับ ตั้งรหัสผ่านสำหรับเข้าสู่ระบบ' : 'ตั้งรหัสผ่านใหม่สำหรับเข้าสู่ระบบ'}
               </p>
-              <Fl l={`รหัสผ่านใหม่ (อย่างน้อย ${PW_MIN} ตัว)`} id="sp1" t="password" />
-              <Fl l="ยืนยันรหัสผ่านใหม่" id="sp2" t="password" />
-              <label className="pwshow">
-                <input
-                  type="checkbox"
-                  id="sps"
-                  onChange={(e) => {
-                    for (const id of ['sp1', 'sp2']) (document.getElementById(id) as HTMLInputElement).type = e.target.checked ? 'text' : 'password';
-                  }}
-                />{' '}
-                แสดงรหัสผ่าน
-              </label>
+              <PwFields ids={['sp1', 'sp2', 'sps']} l1={`รหัสผ่านใหม่ (อย่างน้อย ${PW_MIN} ตัว)`} l2="ยืนยันรหัสผ่านใหม่" />
               <div className="ac">
                 <Btn l="บันทึกรหัสผ่าน" on={save} />
               </div>
