@@ -177,6 +177,29 @@ test('cg: assigned a patient → "ได้รับมอบหมายให�
   await c.ctx.close();
 });
 
+test('cg: a topic of my patient deleted by รพ.สต. → "นัดเยี่ยมมีการเปลี่ยนแปลง"; read when its page is opened', async ({ browser, baseURL }) => {
+  const h = await start(browser, baseURL!, 'app', 1100, X);
+  await login(h.page, 'hosp');
+  await h.page.goto('/hosp/patients/PT001'); // saijai's patient, 2 topics
+  await h.page.locator('.body').getByRole('button', { name: 'ลบ', exact: true }).last().click();
+  await h.page.locator('.dlg').getByRole('button', { name: 'ยืนยันลบหัวข้อ', exact: true }).click();
+  await toast(h.page, 'ลบหัวข้อแล้ว');
+  await h.ctx.close();
+
+  const c = await device(browser, baseURL!);
+  await login(c.page, 'cg');
+  await expect(badge(c.page)).toHaveText('2'); // today's appointments + the change
+  await bell(c.page).click();
+  const it = c.page.locator('.bpn .bit', { hasText: 'นัดเยี่ยมมีการเปลี่ยนแปลง' });
+  await expect(it).toHaveCount(1);
+  await expect(it.locator('b')).toHaveText('นางสมพร ใจดี');
+  await expect(it.locator('span')).toHaveText('นัดเยี่ยมมีการเปลี่ยนแปลง (หัวข้อหรือวันตรวจ) · โดย รพ.สต. บ้านเวียง');
+  await it.click();
+  await expect(c.page).toHaveURL(/\/cg\/patients\/PT001$/);
+  await expect(badge(c.page)).toHaveText('1');
+  await c.ctx.close();
+});
+
 test('cg: bell present, own records are not notified; admin has no bell', async ({ browser, baseURL }) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'cg');

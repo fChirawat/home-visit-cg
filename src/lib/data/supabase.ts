@@ -81,10 +81,11 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
       async update(id, patch) {
         const r = await db.from('patients').update(patch).eq('id', id).select('id');
         // migration 0008 not applied yet: the column is unknown → save without it (no assignment notification)
-        if (r.error && 'assigned_at' in patch && /assigned_at/.test(r.error.message)) {
-          const { assigned_at: _drop, ...rest } = patch;
-          void _drop;
-          must(await db.from('patients').update(rest).eq('id', id).select('id'));
+        if (r.error && /assigned_at|schedule_changed_at/.test(r.error.message)) {
+          const { assigned_at: _a, schedule_changed_at: _s, ...rest } = patch;
+          void _a;
+          void _s;
+          if (Object.keys(rest).length) must(await db.from('patients').update(rest).eq('id', id).select('id'));
           return;
         }
         must(r);

@@ -136,20 +136,44 @@ describe('notification bell read state (owner-requested)', () => {
     expect((await loadWorld(R, hosp())).readIds).toEqual([own]);
     expect((await loadWorld(R, cg1())).readIds).toEqual([]); // per user
   });
-  it('CG notifications: assignment stamps assigned_at only when the patient goes to a different CG', async () => {
+  it('CG notifications: every assignment to a CG stamps assigned_at (also the same CG again)', async () => {
     const pt = () => memStore().patients.find((x) => x.code === 'PT002')!;
     expect(pt().assigned_at).toBeUndefined(); // seed: unknown
-    await ops.changeCaretaker(R, hosp(), 'PT002', 'CG6911002'); // same CG -> no stamp
-    expect(pt().assigned_at).toBeUndefined();
+    await ops.changeCaretaker(R, hosp(), 'PT002', 'CG6911002'); // same CG again -> stamped too
+    const t0 = pt().assigned_at!;
+    expect(t0).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 5));
     await ops.changeCaretaker(R, hosp(), 'PT002', 'CG6911001');
     const t1 = pt().assigned_at!;
-    expect(t1).toBeTruthy();
+    expect(t1).not.toBe(t0);
     const W = await loadWorld(R, cg1());
     expect(W.PT.find((p) => p.id === 'PT002')!.asAt).toBe(new Date(t1).toISOString());
     await ops.changeCaretaker(R, hosp(), 'PT002', 'HOSP'); // to รพ.สต.: the stamp stays but is not shown
     expect((await loadWorld(R, hosp())).PT.find((p) => p.id === 'PT002')!.asAt).toBeUndefined();
     await ops.assignCaretaker(R, hosp(), ['PT002'], 'CG6911002');
     expect(pt().assigned_at).not.toBe(t1);
+  });
+  it('CG notifications: adding / editing / deleting a topic of a CG patient stamps schedule_changed_at', async () => {
+    const S = memStore();
+    const pt = (c: string) => S.patients.find((x) => x.code === c)!;
+    expect(pt('PT002').schedule_changed_at).toBeUndefined();
+    await ops.upsertTopic(R, hosp(), 'PT002', { n: 'วัดชีพจร', s: 'ช', f: [], d: { '1': [5] } });
+    const t1 = pt('PT002').schedule_changed_at!;
+    expect(t1).toBeTruthy();
+    const W = await loadWorld(R, cg2());
+    expect(W.PT.find((p) => p.id === 'PT002')!.scAt).toBe(new Date(t1).toISOString());
+    await new Promise((r) => setTimeout(r, 5));
+    const tk = S.topics.find((t) => t.patient_id === pt('PT002').id && t.name === 'วัดชีพจร')!;
+    await ops.deleteTopic(R, hosp(), tk.id);
+    expect(pt('PT002').schedule_changed_at).not.toBe(t1);
+    const key = `sc:${pt('PT002').id}:${Date.parse(pt('PT002').schedule_changed_at!)}`;
+    await ops.markNotificationsRead(R, cg2(), [key]);
+    await expect(ops.markNotificationsRead(R, cg1(), [key])).rejects.toBeInstanceOf(ops.Forbidden); // not hers
+    // a patient cared for by รพ.สต. has no CG to tell
+    await ops.changeCaretaker(R, hosp(), 'PT003', 'HOSP');
+    const h = pt('PT003');
+    await ops.upsertTopic(R, hosp(), h.code, { n: 'วัดชีพจร', s: 'ช', f: [], d: { '1': [5] } });
+    expect(h.schedule_changed_at).toBeUndefined();
   });
   it('CG notifications: item keys — today summary, own assignments only; hosp cannot use keys', async () => {
     await ops.changeCaretaker(R, hosp(), 'PT002', 'CG6911001');

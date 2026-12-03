@@ -32,6 +32,7 @@ export type PatientRow = {
   assignee_type: 'cg' | 'hosp' | null;
   assigned_cg_id: string | null;
   assigned_at?: string | null; // owner-requested CG notification (migration 0008): when the current CG was assigned
+  schedule_changed_at?: string | null; // (0008) when a topic of the CG-assigned patient was added/edited/deleted
   created_at?: string;
 };
 export type TopicRow = { id: string; patient_id: string; position: number; name: string; rounds: string; fields: Field[]; created_at?: string };
@@ -79,5 +80,6 @@ export type PatientPatch = Partial<
     | 'assignee_type'
     | 'assigned_cg_id'
     | 'assigned_at'
+    | 'schedule_changed_at'
   >
 >;

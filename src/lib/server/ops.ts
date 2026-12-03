@@ -239,10 +239,15 @@ export async function changeCaretaker(R: Repos, me0: ProfileRow | null, code: un
   await R.patients.update(p.id, withAssignedAt(p, await caretakerPatch(R, me, z.string().min(1).parse(caretaker))));
 }
 
-/** owner-requested CG notification: stamp the time when the patient goes to a *different* CG. */
-function withAssignedAt(p: PatientRow, patch: { assignee_type: 'cg' | 'hosp'; assigned_cg_id: string | null }) {
-  if (patch.assignee_type !== 'cg' || patch.assigned_cg_id === p.assigned_cg_id) return patch;
+/** owner-requested CG notification: stamp every assignment to a CG (also a repeated one to the same CG). */
+function withAssignedAt(_p: PatientRow, patch: { assignee_type: 'cg' | 'hosp'; assigned_cg_id: string | null }) {
+  if (patch.assignee_type !== 'cg') return patch;
   return { ...patch, assigned_at: new Date().toISOString() };
+}
+
+/** owner-requested CG notification: a topic (appointment) of a CG's patient was added / edited / deleted. */
+async function scheduleChanged(R: Repos, p: PatientRow) {
+  if (p.assignee_type === 'cg') await R.patients.update(p.id, { schedule_changed_at: new Date().toISOString() });
 }
 
 // ---------- hosp: topics ----------
@@ -278,6 +283,7 @@ export async function upsertTopic(R: Repos, me0: ProfileRow | null, code: string
     const n = (await R.topics.listByPatients([p.id])).length;
     await R.topics.create({ patient_id: p.id, position: n ? Math.max(...(await R.topics.listByPatients([p.id])).map((x) => x.position)) + 1 : 0, name: t.n, rounds: s, fields: f }, days);
   }
+  await scheduleChanged(R, p);
 }
 
 export async function deleteTopic(R: Repos, me0: ProfileRow | null, topicId: unknown) {
@@ -287,6 +293,7 @@ export async function deleteTopic(R: Repos, me0: ProfileRow | null, topicId: unk
   const p = await R.patients.byId(t.patient_id);
   if (!p || p.facility_id !== me.facility_id) throw new Forbidden('topic');
   await R.topics.delete(t.id);
+  await scheduleChanged(R, p);
 }
 
 // ---------- visits ----------
@@ -376,12 +383,12 @@ export async function uploadVisitFile(R: Repos, me0: ProfileRow | null, code: st
 export const ReadIn = z.array(z.string().min(1).max(64)).max(200);
 /** Marks visits as read in the caller's bell. Only visits the caller may see are accepted (as RLS in 0006). */
 export const KEY_TODAY = /^td:\d{4}-\d{2}-\d{2}$/;
-export const KEY_ASSIGN = /^as:([\w-]{1,40}):\d{1,15}$/;
+export const KEY_ASSIGN = /^(?:as|sc):([\w-]{1,40}):\d{1,15}$/;
 export async function markNotificationsRead(R: Repos, me0: ProfileRow | null, raw: unknown) {
   const me = need(me0, 'hosp', 'cg');
   const all = [...new Set(ReadIn.parse(raw))];
   // CG items that are not visits (owner-requested): today's appointments, assignment of one of MY patients
-  const keys = all.filter((k) => k.startsWith('td:') || k.startsWith('as:'));
+  const keys = all.filter((k) => /^(td|as|sc):/.test(k));
   const ids = all.filter((k) => !keys.includes(k));
   if (keys.length) {
     if (me.role !== 'cg') throw new Forbidden('key');

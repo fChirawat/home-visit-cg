@@ -3,7 +3,9 @@
 // Items, newest first:
 //  * visits recorded by *someone else* for patients this user can see (hosp: by CGs; cg: by others on theirs)
 //  * cg only: "วันนี้มีนัดเยี่ยม N ราย" (today's appointments; pinned on top, only today)
-//  * cg only: "ได้รับมอบหมายให้ดูแล" when a patient was assigned to this CG (patients.assigned_at)
+//  * cg only: "ได้รับมอบหมายให้ดูแล" when a patient was assigned to this CG, also again (patients.assigned_at)
+//  * cg only: "นัดเยี่ยมมีการเปลี่ยนแปลง" when a topic of the patient was added/edited/deleted after that
+//    (patients.schedule_changed_at)
 // The badge = number of unread items. Opening the panel does NOT mark anything read: an item becomes read when
 // it is opened (from the bell, or its page is viewed in any other way), or with "อ่านทั้งหมด". Read state is
 // stored in the database (notification_reads for visits, notification_keys for the CG items, via the
@@ -58,7 +60,18 @@ export function Bell() {
             title: p.n,
             line: 'ได้รับมอบหมายให้ดูแลผู้ป่วย · โดย ' + W.hospName,
             when: fmt(p.asAt),
-                  page: ['ptd', p.id],
+            page: ['ptd', p.id],
+          });
+      // its topics (appointments) were added / edited / deleted after the assignment
+      for (const p of W.PT)
+        if (p.scAt && p.uid && !(p.asAt && Date.parse(p.asAt) >= Date.parse(p.scAt)))
+          out.push({
+            key: `sc:${p.uid}:${Date.parse(p.scAt)}`,
+            at: Date.parse(p.scAt),
+            title: p.n,
+            line: 'นัดเยี่ยมมีการเปลี่ยนแปลง (หัวข้อหรือวันตรวจ) · โดย ' + W.hospName,
+            when: fmt(p.scAt),
+            page: ['ptd', p.id],
           });
       // today's appointments (one item per day)
       const T = W.today;
@@ -91,11 +104,11 @@ export function Bell() {
 
   // viewing the item's page from anywhere (calendar, lists, "ดูบันทึก"…) counts as reading it
   // (not today's summary: home is where everyone lands after login)
-  const viewing = x ? items.find((it) => !it.pin && it.page[0] === pg && it.page[1] === x && isNew(it)) : undefined;
+  const viewing = x ? items.filter((it) => !it.pin && it.page[0] === pg && it.page[1] === x && isNew(it)).map((it) => it.key) : [];
   useEffect(() => {
-    if (viewing) markRead([viewing.key]);
+    if (viewing.length) markRead(viewing);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewing?.key]);
+  }, [viewing.join(',')]);
 
   useEffect(() => {
     if (!open) return;
