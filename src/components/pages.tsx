@@ -382,34 +382,71 @@ function HospCg() {
  */
 function CgPatients({ code }: { code: string }) {
   const { W, E, go, cx } = useApp();
-  const [edit, setEdit] = useState<{ id: string; k: 'mv' | 'rm' } | null>(null);
+  const [mv, setMv] = useState(''); // patient whose "เปลี่ยนผู้ดูแล" panel is open
   const [to, setTo] = useState('');
-  const [adding, setAdding] = useState(false); // "เพิ่มผู้ป่วย" pressed → patient picker
+  const [adding, setAdding] = useState(false); // "+ เพิ่มผู้ป่วย" pressed → patient picker
   const [q, setQ] = useState('');
-  const [pick, setPick] = useState(''); // picked a patient who has a caretaker → confirm the change
+  // second step: a confirmation popup on top of this dialog (nothing is saved before its button is pressed)
+  type Ask = { title: string; rows: [string, string][]; notes: string[]; label: string; pid: string; target: string; ok: string };
+  const [ask, setAsk] = useState<Ask | null>(null);
   const [busy, setBusy] = useState(false);
   const g = W.CGS.find((c) => c.c === code);
   if (!g) return null;
+  type P = (typeof W.PT)[number];
   const mine = W.PT.filter((p) => p.g === code);
   const others = W.PT.filter((p) => p.g !== code);
   const targets: [string, string][] = [...W.CGS.filter((c) => c.c !== code).map((c): [string, string] => [c.c, 'CG: ' + c.n]), ['HOSP', W.hospName + ' (ดูแลเอง)']];
   const who = (c: string) => (!c ? 'ยังไม่มีผู้ดูแล' : c === 'HOSP' ? W.hospName : 'CG: ' + E.cn(c));
-  const run = async (pid: string, target: string, ok: string) => {
+  const hasDays = (p: P) => p.tk.some((t) => Object.values(t.d).some((ds) => ds.length));
+  const tell = (c: string) => (c && c !== 'HOSP' ? `${who(c)} จะได้รับแจ้งเตือนว่าไม่ต้องดูแลผู้ป่วยนี้แล้ว` : '');
+  const KEEP = 'บันทึกการเยี่ยมเดิมของผู้ป่วยยังอยู่ครบ';
+  const run = async (a: Ask) => {
     setBusy(true);
-    const r = await changeCaretaker(pid, target);
+    const r = await changeCaretaker(a.pid, a.target);
     setBusy(false);
+    setAsk(null);
     if (!r.ok) return msg(r.error);
-    msg(ok);
-    setEdit(null);
+    msg(a.ok);
+    setMv('');
     setTo('');
     setAdding(false);
-    setPick('');
     setQ('');
   };
-  const hasDays = (p: (typeof W.PT)[number]) => p.tk.some((t) => Object.values(t.d).some((ds) => ds.length));
-  const tell = (c: string) => (c && c !== 'HOSP' ? ` ${who(c)} จะได้รับแจ้งเตือนว่าไม่ต้องดูแลผู้ป่วยนี้แล้ว` : '');
-  const addTo = (p: (typeof W.PT)[number]) => run(p.id, code, `เพิ่ม ${p.n} ให้ CG: ${g.n} แล้ว`);
-  const picked = W.PT.find((p) => p.id === pick);
+  const askMove = (p: P, target: string, ok: string) =>
+    setAsk({
+      title: 'ยืนยันเปลี่ยนผู้ดูแลไหม?',
+      rows: [
+        ['ผู้ป่วย', p.n],
+        ['ผู้ดูแลเดิม', who(p.g)],
+        ['ผู้ดูแลใหม่', who(target)],
+      ],
+      notes: [tell(p.g), hasDays(p) ? '' : 'ผู้ป่วยนี้ยังไม่มีหัวข้อการตรวจ ตั้งได้ที่หน้าผู้ป่วย', KEEP].filter(Boolean),
+      label: 'ยืนยันเปลี่ยนผู้ดูแล',
+      pid: p.id,
+      target,
+      ok,
+    });
+  const askRemove = (p: P) =>
+    setAsk({
+      title: 'ยืนยันนำผู้ป่วยออกไหม?',
+      rows: [
+        ['ผู้ป่วย', p.n],
+        ['นำออกจาก', 'CG: ' + g.n],
+        ['หลังนำออก', 'ยังไม่มีผู้ดูแล (CG: ยังไม่มี) จนกว่าจะมอบหมายใหม่'],
+      ],
+      notes: [tell(code), KEEP],
+      label: 'ยืนยันนำออก',
+      pid: p.id,
+      target: 'NONE',
+      ok: `นำ ${p.n} ออกจาก CG แล้ว`,
+    });
+  const addTo = (p: P) => {
+    if (busy) return;
+    const ok = `เพิ่ม ${p.n} ให้ CG: ${g.n} แล้ว`;
+    // already cared for by someone → ask first; nobody yet → add straight away
+    if (p.g) return askMove(p, code, ok);
+    void run({ title: '', rows: [], notes: [], label: '', pid: p.id, target: code, ok });
+  };
   const found = others.filter((p) => !q.trim() || (p.n + p.id + p.ph).includes(q.trim()));
   return (
     <div className="cgpm">
@@ -419,91 +456,61 @@ function CgPatients({ code }: { code: string }) {
       </div>
       <b>{`ดูแลอยู่ ${mine.length} คน`}</b>
       {mine.length ? null : <p className="ex">ยังไม่มีผู้ป่วยในความดูแล</p>}
-      {mine.map((p) => {
-        const e = edit && edit.id === p.id ? edit.k : null;
-        return (
-          <div className="dt cgpr" key={p.id}>
-            <div className="ac" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>
-                <b
-                  className="pl2"
-                  role="link"
-                  tabIndex={0}
-                  onClick={() => {
+      {mine.map((p) => (
+        <div className="dt cgpr" key={p.id}>
+          <div className="ac" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>
+              <b
+                className="pl2"
+                role="link"
+                tabIndex={0}
+                onClick={() => {
+                  cx();
+                  go('ptd', p.id);
+                }}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter') {
                     cx();
                     go('ptd', p.id);
-                  }}
-                  onKeyDown={(ev) => {
-                    if (ev.key === 'Enter') {
-                      cx();
-                      go('ptd', p.id);
-                    }
-                  }}
-                >
-                  {p.n}
-                </b>
-                <br />
-                <small>{p.id + ' · ' + p.tk.length + ' หัวข้อการตรวจ'}</small>
+                  }
+                }}
+              >
+                {p.n}
+              </b>
+              <br />
+              <small>{p.id + ' · ' + p.tk.length + ' หัวข้อการตรวจ'}</small>
+            </span>
+            {mv === p.id ? null : (
+              <span className="ac">
+                <Btn l="เปลี่ยนผู้ดูแล" on={() => (setMv(p.id), setTo(''))} s />
+                <Btn l="นำออก" on={() => askRemove(p)} s />
               </span>
-              {e ? null : (
-                <span className="ac">
-                  <Btn l="เปลี่ยนผู้ดูแล" on={() => (setEdit({ id: p.id, k: 'mv' }), setTo(''))} s />
-                  <Btn l="นำออก" on={() => setEdit({ id: p.id, k: 'rm' })} s />
-                </span>
-              )}
-            </div>
-            {e === 'mv' ? (
-              <div className="cgpe">
-                <label>
-                  ย้ายไปให้
-                  <select value={to} onChange={(ev) => setTo(ev.target.value)} aria-label="ผู้ดูแลใหม่">
-                    <option value="">เลือกผู้ดูแล</option>
-                    {targets.map(([c, n]) => (
-                      <option key={c} value={c}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {to ? <p className="ex">{`จะเปลี่ยนผู้ดูแลของ ${p.n} จาก CG: ${g.n} เป็น ${who(to)}` + tell(code)}</p> : null}
-                <div className="ac">
-                  <Btn l="ยกเลิก" on={() => setEdit(null)} s />
-                  <Btn l="ยืนยันเปลี่ยนผู้ดูแล" on={() => (to ? !busy && run(p.id, to, 'บันทึกผู้ดูแลแล้ว') : msg('เลือกผู้ดูแลก่อน'))} s />
-                </div>
-              </div>
-            ) : e === 'rm' ? (
-              <div className="cgpe">
-                <p className="ex">{`นำ ${p.n} ออกจากความดูแลของ ${g.n} ผู้ป่วยจะยังไม่มีผู้ดูแล (CG: ยังไม่มี) จนกว่าจะมอบหมายใหม่ บันทึกการเยี่ยมเดิมยังอยู่ครบ` + tell(code)}</p>
-                <div className="ac">
-                  <Btn l="ยกเลิก" on={() => setEdit(null)} s />
-                  <Btn l="ยืนยันนำออก" on={() => !busy && run(p.id, 'NONE', `นำ ${p.n} ออกจาก CG แล้ว`)} s />
-                </div>
-              </div>
-            ) : null}
+            )}
           </div>
-        );
-      })}
+          {mv === p.id ? (
+            <div className="cgpe">
+              <label>
+                ย้ายไปให้
+                <select value={to} onChange={(ev) => setTo(ev.target.value)} aria-label="ผู้ดูแลใหม่">
+                  <option value="">เลือกผู้ดูแล</option>
+                  {targets.map(([c, n]) => (
+                    <option key={c} value={c}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="ac">
+                <Btn l="ยกเลิก" on={() => setMv('')} s />
+                <Btn l="เปลี่ยนผู้ดูแล" on={() => (to ? askMove(p, to, 'บันทึกผู้ดูแลแล้ว') : msg('เลือกผู้ดูแลก่อน'))} s />
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ))}
       {!adding ? (
         <div className="cgpe ac">
           <Btn l="+ เพิ่มผู้ป่วย" on={() => setAdding(true)} s />
-        </div>
-      ) : picked ? (
-        // the picked patient already has a caretaker: confirm the change first
-        <div className="cgpe cgpc">
-          <b>{`เปลี่ยนผู้ดูแลของ ${picked.n} ไหม?`}</b>
-          <p>
-            {'จาก '}
-            <b>{who(picked.g)}</b>
-            {' เป็น '}
-            <b>{'CG: ' + g.n}</b>
-            {' ให้ดูแลแทน'}
-          </p>
-          {tell(picked.g) ? <p className="ex">{tell(picked.g).trim()}</p> : null}
-          {hasDays(picked) ? null : <p className="ex">ผู้ป่วยนี้ยังไม่มีหัวข้อการตรวจ ตั้งได้ที่หน้าผู้ป่วย</p>}
-          <div className="ac">
-            <Btn l="ยกเลิก" on={() => setPick('')} s />
-            <Btn l="ยืนยันเปลี่ยนผู้ดูแล" on={() => !busy && addTo(picked)} s />
-          </div>
         </div>
       ) : (
         <div className="cgpe">
@@ -512,7 +519,7 @@ function CgPatients({ code }: { code: string }) {
           {found.length ? (
             <div className="cgpk">
               {found.map((p) => (
-                <button key={p.id} className="li lb" onClick={() => (busy ? undefined : p.g ? setPick(p.id) : addTo(p))}>
+                <button key={p.id} className="li lb" onClick={() => addTo(p)}>
                   <span>
                     <b>{p.n}</b>
                     <small>{(p.g ? 'ดูแลโดย ' + who(p.g) : 'ยังไม่มีผู้ดูแล') + (hasDays(p) ? '' : ' · ยังไม่มีหัวข้อการตรวจ')}</small>
@@ -528,6 +535,28 @@ function CgPatients({ code }: { code: string }) {
           </div>
         </div>
       )}
+      {ask ? (
+        <div className="mod cgcf" role="dialog" aria-modal="true" aria-label={ask.title}>
+          <div className="dlg" style={{ width: '100%', maxWidth: 480 }}>
+            <h3>{ask.title}</h3>
+            {ask.rows.map(([k, v]) => (
+              <div className="dt" key={k}>
+                <small>{k}</small>
+                <b>{v}</b>
+              </div>
+            ))}
+            {ask.notes.map((n) => (
+              <p className="ex" key={n}>
+                {n}
+              </p>
+            ))}
+            <div className="ac" style={{ marginTop: 16 }}>
+              <Btn l={busy ? 'กำลังบันทึก…' : ask.label} on={() => !busy && run(ask)} />
+              <Btn l="ยกเลิก" on={() => !busy && setAsk(null)} s />
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -234,11 +234,6 @@
   width: 100%;
   text-align: left;
 }
-.cgpc {
-  border: 1px solid var(--bd);
-  border-radius: 12px;
-  padding: 12px;
-}
-.cgpc p {
-  margin: 6px 0;
+.cgcf .dlg .dt b {
+  font-weight: 700;
 }
