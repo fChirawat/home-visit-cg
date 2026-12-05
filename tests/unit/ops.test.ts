@@ -153,6 +153,14 @@ describe('notification bell read state (owner-requested)', () => {
     await ops.assignCaretaker(R, hosp(), ['PT002'], 'CG6911002');
     expect(pt().assigned_at).not.toBe(t1);
   });
+  it('changeCaretaker NONE takes the patient off its CG (hosp only); the CG no longer sees it', async () => {
+    await expect(ops.changeCaretaker(R, cg1(), 'PT001', 'NONE')).rejects.toBeInstanceOf(ops.Forbidden);
+    await ops.changeCaretaker(R, hosp(), 'PT001', 'NONE');
+    const p = memStore().patients.find((x) => x.code === 'PT001')!;
+    expect([p.assignee_type, p.assigned_cg_id]).toEqual([null, null]);
+    expect((await loadWorld(R, cg1())).PT.map((x) => x.id)).not.toContain('PT001');
+    expect((await loadWorld(R, hosp())).PT.find((x) => x.id === 'PT001')!.g).toBe('');
+  });
   it('CG notifications: adding / editing / deleting a topic of a CG patient stamps schedule_changed_at', async () => {
     const S = memStore();
     const pt = (c: string) => S.patients.find((x) => x.code === c)!;

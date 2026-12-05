@@ -185,3 +185,27 @@
 .pwm .tg {
   margin: 0 6px 6px 0;
 }
+/* owner-requested: "จัดการผู้ป่วยที่ดูแล" dialog (บัญชี CG) */
+.cgpm .btn {
+  margin-top: 0;
+}
+.cgpm .cgpr .ac {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cgpe {
+  margin-top: 10px;
+}
+.cgpe label {
+  display: block;
+  margin-bottom: 6px;
+}
+.cgpe select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.cgpe .ac {
+  gap: 8px;
+  justify-content: flex-end;
+}

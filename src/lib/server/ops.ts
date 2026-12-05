@@ -233,10 +233,13 @@ export async function assignCaretaker(R: Repos, me0: ProfileRow | null, codes: u
   for (const p of ps) await R.patients.update(p.id, withAssignedAt(p, patch));
 }
 
+/** caretaker = CG code | 'HOSP' | 'NONE' (owner-requested, from the CG accounts page: take the patient off the CG). */
 export async function changeCaretaker(R: Repos, me0: ProfileRow | null, code: unknown, caretaker: unknown) {
   const me = need(me0, 'hosp');
   const p = await ownPatient(R, me, z.string().parse(code));
-  await R.patients.update(p.id, withAssignedAt(p, await caretakerPatch(R, me, z.string().min(1).parse(caretaker))));
+  const c = z.string().min(1).parse(caretaker);
+  if (c === 'NONE') return R.patients.update(p.id, { assignee_type: null, assigned_cg_id: null });
+  await R.patients.update(p.id, withAssignedAt(p, await caretakerPatch(R, me, c)));
 }
 
 /** owner-requested CG notification: stamp every assignment to a CG (also a repeated one to the same CG). */

@@ -2,7 +2,7 @@
 import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import { shortDate } from '@/lib/format/thai';
 import type { Visit } from '@/lib/domain/types';
-import { createCg, createFacility, createPatient, sendCgPasswordLink, setCgPassword, updateCg } from '@/app/actions';
+import { changeCaretaker, createCg, createFacility, createPatient, sendCgPasswordLink, setCgPassword, updateCg } from '@/app/actions';
 import { useApp } from './App';
 import { $v, Btn, Chip, ChipL, Fl, Head, Li, PwFields, RQ, St, Ta, Tbl, fn, msg } from './ui';
 import { PatientDetail } from './patient';
@@ -362,6 +362,7 @@ function HospCg() {
                       <Btn l="แก้ไขข้อมูล" on={() => editCg(g)} s />
                       <Btn l="รีเซ็ตรหัสผ่าน" on={() => resetPw(g)} s />
                       <Btn l="ส่งลิงก์ตั้งรหัสทางอีเมล" on={() => sendLink(g)} s />
+                      <Btn l="จัดการผู้ป่วยที่ดูแล" on={() => cf('ผู้ป่วยที่ CG ดูแล', <CgPatients code={g.c} />, 'ปิด', () => {}, true)} s />
                     </span>
                   </>
                 }
@@ -371,6 +372,132 @@ function HospCg() {
         )}
       </Fb>
     </>
+  );
+}
+
+/**
+ * Owner-requested (CG accounts page): who this CG cares for, and change it right here —
+ * move a patient to another caretaker, take a patient off the CG (no caretaker), or add a patient to the CG.
+ * Rendered inside the confirm overlay; reads the live world, so the list updates after every change.
+ */
+function CgPatients({ code }: { code: string }) {
+  const { W, E, go, cx } = useApp();
+  const [edit, setEdit] = useState<{ id: string; k: 'mv' | 'rm' } | null>(null);
+  const [to, setTo] = useState('');
+  const [add, setAdd] = useState('');
+  const [busy, setBusy] = useState(false);
+  const g = W.CGS.find((c) => c.c === code);
+  if (!g) return null;
+  const mine = W.PT.filter((p) => p.g === code);
+  const others = W.PT.filter((p) => p.g !== code);
+  const targets: [string, string][] = [...W.CGS.filter((c) => c.c !== code).map((c): [string, string] => [c.c, 'CG: ' + c.n]), ['HOSP', W.hospName + ' (ดูแลเอง)']];
+  const who = (c: string) => (!c ? 'ยังไม่มีผู้ดูแล' : c === 'HOSP' ? W.hospName : 'CG: ' + E.cn(c));
+  const run = async (pid: string, target: string, ok: string) => {
+    setBusy(true);
+    const r = await changeCaretaker(pid, target);
+    setBusy(false);
+    if (!r.ok) return msg(r.error);
+    msg(ok);
+    setEdit(null);
+    setTo('');
+    setAdd('');
+  };
+  const addP = W.PT.find((p) => p.id === add);
+  return (
+    <div className="cgpm">
+      <div className="dt">
+        <small>CG</small>
+        <b>{g.n + ' · ' + g.c}</b>
+      </div>
+      <b>{`ดูแลอยู่ ${mine.length} คน`}</b>
+      {mine.length ? null : <p className="ex">ยังไม่มีผู้ป่วยในความดูแล</p>}
+      {mine.map((p) => {
+        const e = edit && edit.id === p.id ? edit.k : null;
+        return (
+          <div className="dt cgpr" key={p.id}>
+            <div className="ac" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>
+                <b
+                  className="pl2"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => {
+                    cx();
+                    go('ptd', p.id);
+                  }}
+                  onKeyDown={(ev) => {
+                    if (ev.key === 'Enter') {
+                      cx();
+                      go('ptd', p.id);
+                    }
+                  }}
+                >
+                  {p.n}
+                </b>
+                <br />
+                <small>{p.id + ' · ' + p.tk.length + ' หัวข้อการตรวจ'}</small>
+              </span>
+              {e ? null : (
+                <span className="ac">
+                  <Btn l="เปลี่ยนผู้ดูแล" on={() => (setEdit({ id: p.id, k: 'mv' }), setTo(''))} s />
+                  <Btn l="นำออก" on={() => setEdit({ id: p.id, k: 'rm' })} s />
+                </span>
+              )}
+            </div>
+            {e === 'mv' ? (
+              <div className="cgpe">
+                <label>
+                  ย้ายไปให้
+                  <select value={to} onChange={(ev) => setTo(ev.target.value)} aria-label="ผู้ดูแลใหม่">
+                    <option value="">เลือกผู้ดูแล</option>
+                    {targets.map(([c, n]) => (
+                      <option key={c} value={c}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {to ? <p className="ex">{`จะเปลี่ยนผู้ดูแลของ ${p.n} จาก CG: ${g.n} เป็น ${who(to)}`}</p> : null}
+                <div className="ac">
+                  <Btn l="ยกเลิก" on={() => setEdit(null)} s />
+                  <Btn l="ยืนยันเปลี่ยนผู้ดูแล" on={() => (to ? !busy && run(p.id, to, 'บันทึกผู้ดูแลแล้ว') : msg('เลือกผู้ดูแลก่อน'))} s />
+                </div>
+              </div>
+            ) : e === 'rm' ? (
+              <div className="cgpe">
+                <p className="ex">{`นำ ${p.n} ออกจากความดูแลของ ${g.n} ผู้ป่วยจะยังไม่มีผู้ดูแล (CG: ยังไม่มี) จนกว่าจะมอบหมายใหม่ บันทึกการเยี่ยมเดิมยังอยู่ครบ`}</p>
+                <div className="ac">
+                  <Btn l="ยกเลิก" on={() => setEdit(null)} s />
+                  <Btn l="ยืนยันนำออก" on={() => !busy && run(p.id, 'NONE', `นำ ${p.n} ออกจาก CG แล้ว`)} s />
+                </div>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+      <div className="cgpe">
+        <label>
+          เพิ่มผู้ป่วยให้ CG นี้
+          <select value={add} onChange={(ev) => setAdd(ev.target.value)} aria-label="เพิ่มผู้ป่วยให้ CG นี้">
+            <option value="">{others.length ? 'เลือกผู้ป่วย' : 'ไม่มีผู้ป่วยคนอื่น'}</option>
+            {others.map((p) => (
+              <option key={p.id} value={p.id}>
+                {`${p.n} (${who(p.g)})`}
+              </option>
+            ))}
+          </select>
+        </label>
+        {addP ? (
+          <p className="ex">
+            {addP.g ? `จะเปลี่ยนผู้ดูแลของ ${addP.n} จาก ${who(addP.g)} เป็น CG: ${g.n}` : `จะมอบหมาย ${addP.n} ให้ CG: ${g.n}`}
+            {addP.tk.some((t) => Object.values(t.d).some((ds) => ds.length)) ? '' : ' · ผู้ป่วยนี้ยังไม่มีหัวข้อการตรวจ ตั้งได้ที่หน้าผู้ป่วย'}
+          </p>
+        ) : null}
+        <div className="ac">
+          <Btn l="เพิ่มผู้ป่วย" on={() => (addP ? !busy && run(addP.id, code, `เพิ่ม ${addP.n} ให้ CG: ${g.n} แล้ว`) : msg('เลือกผู้ป่วยก่อน'))} s />
+        </div>
+      </div>
+    </div>
   );
 }
 
