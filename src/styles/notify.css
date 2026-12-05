@@ -234,8 +234,21 @@
   width: 100%;
   text-align: left;
 }
-.cgad .cgpk .row {
+.cgad .cgpk .row,
+.cgmv .cgpk .row {
   margin: 0 0 8px;
+}
+/* owner-requested caretaker filter on ข้อมูลผู้ป่วย */
+.cgf {
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cgf > span {
+  color: var(--mu);
+}
+.cgf .tg {
+  margin: 0;
 }
 .cgad .cgaw {
   padding: 6px 0;

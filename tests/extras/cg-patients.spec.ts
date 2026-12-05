@@ -21,24 +21,32 @@ test('CG accounts: manage the patients a CG cares for (move / take off / add / o
   const cf = page.locator('.cgcf .dlg'); // the confirmation popup on top of the dialog
   const yes = (l: string) => cf.getByRole('button', { name: l, exact: true });
 
-  // move PT001 to aree: choose -> "เปลี่ยนผู้ดูแล" -> confirmation popup -> confirm
+  // move PT001 to aree: "เปลี่ยนผู้ดูแล" opens a step popup (like เพิ่มหัวข้อการตรวจ): choose -> check -> บันทึก
+  const mw = page.locator('.cgmv .dlg');
   await pr('นางสมพร ใจดี').getByRole('button', { name: 'เปลี่ยนผู้ดูแล', exact: true }).click();
-  await pr('นางสมพร ใจดี').getByRole('button', { name: 'เปลี่ยนผู้ดูแล', exact: true }).click();
-  await toast(page, 'เลือกผู้ดูแลก่อน');
-  await pr('นางสมพร ใจดี').getByLabel('ผู้ดูแลใหม่').selectOption('CG6911002');
-  await pr('นางสมพร ใจดี').getByRole('button', { name: 'เปลี่ยนผู้ดูแล', exact: true }).click();
-  await expect(cf.locator('h3')).toHaveText('ยืนยันเปลี่ยนผู้ดูแลไหม?');
-  await expect(cf).toContainText('ผู้ป่วยนางสมพร ใจดี');
-  await expect(cf).toContainText('ผู้ดูแลเดิมCG: นางสาวสายใจ ใจดี');
-  await expect(cf).toContainText('ผู้ดูแลใหม่CG: นางอารีย์ สุขใจ');
-  await expect(cf).toContainText('CG: นางสาวสายใจ ใจดี จะได้รับแจ้งเตือนว่าไม่ต้องดูแลผู้ป่วยนี้แล้ว');
-  await yes('ยกเลิก').click(); // cancel: nothing changed
-  await expect(cf).toHaveCount(0);
+  await expect(mw.locator('h3')).toHaveText('เปลี่ยนผู้ดูแล');
+  await expect(mw).toContainText('ขั้นที่ 1 จาก 2 · เลือกผู้ดูแลใหม่');
+  await expect(mw).toContainText('เลือกผู้ดูแลใหม่ของ นางสมพร ใจดี (1 คน)');
+  await expect(mw).toContainText('ผู้ดูแลตอนนี้: CG: นางสาวสายใจ ใจดี');
+  await expect(mw.locator('label.row')).toHaveCount(3); // รพ.สต. (ดูแลเอง) + the 2 other CGs, not saijai
+  await expect(mw.getByRole('button', { name: 'ถัดไป', exact: true })).toBeDisabled();
+  await mw.locator('label.row', { hasText: 'นางอารีย์ สุขใจ' }).click();
+  await mw.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+  await expect(mw).toContainText('ขั้นที่ 2 จาก 2 · ตรวจสอบแล้วบันทึก');
+  await expect(mw).toContainText('ผู้ป่วยนางสมพร ใจดี');
+  await expect(mw).toContainText('ผู้ดูแลเดิมCG: นางสาวสายใจ ใจดี');
+  await expect(mw).toContainText('ผู้ดูแลใหม่CG: นางอารีย์ สุขใจ');
+  await expect(mw).toContainText('CG: นางสาวสายใจ ใจดี จะได้รับแจ้งเตือนว่าไม่ต้องดูแลผู้ป่วยนี้แล้ว');
+  await mw.getByRole('button', { name: 'ย้อนกลับ', exact: true }).click();
+  await mw.getByRole('button', { name: 'ยกเลิก', exact: true }).click(); // cancel: nothing changed
+  await expect(mw).toHaveCount(0);
   await expect(d).toContainText('ดูแลอยู่ 2 คน');
   await pr('นางสมพร ใจดี').getByRole('button', { name: 'เปลี่ยนผู้ดูแล', exact: true }).click();
-  await yes('ยืนยันเปลี่ยนผู้ดูแล').click();
+  await mw.locator('label.row', { hasText: 'นางอารีย์ สุขใจ' }).click();
+  await mw.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+  await mw.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await toast(page, 'บันทึกผู้ดูแลแล้ว');
-  await expect(cf).toHaveCount(0);
+  await expect(mw).toHaveCount(0);
   await expect(d).toContainText('ดูแลอยู่ 1 คน');
   await expect(pr('นางสมพร ใจดี')).toHaveCount(0);
 
@@ -116,6 +124,39 @@ test('CG accounts: manage the patients a CG cares for (move / take off / add / o
   await pr('นางสมพร ใจดี').locator('b.pl2').click();
   await expect(page).toHaveURL(/\/hosp\/patients\/PT001$/);
   await expect(page.locator('.dlg')).toHaveCount(0);
+  await ctx.close();
+});
+
+test('ข้อมูลผู้ป่วย: filter by caretaker (มีผู้ดูแลแล้ว / ยังไม่มีผู้ดูแล), combined with search and status', async ({ browser, baseURL }) => {
+  const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
+  await login(page, 'hosp');
+  await page.goto('/hosp/patients');
+  const f = page.locator('.cgf');
+  const rows = page.locator('#lst button.li');
+  const all = await rows.count();
+  await expect(f.getByRole('button', { name: `ทั้งหมด (${all})`, exact: true })).toHaveClass(/on/);
+  // take PT003 off its CG so one patient has no caretaker
+  await page.goto('/hosp/cg');
+  const row = page.locator('details.li', { hasText: 'CG6911001' });
+  await row.locator('summary').click();
+  await row.getByRole('button', { name: 'จัดการผู้ป่วยที่ดูแล', exact: true }).click();
+  await page.locator('.cgpr', { hasText: 'นางบัวคำ แสงดี' }).getByRole('button', { name: 'นำออก', exact: true }).click();
+  await page.locator('.cgcf .dlg').getByRole('button', { name: 'ยืนยันนำออก', exact: true }).click();
+  await toast(page, 'นำ นางบัวคำ แสงดี ออกจาก CG แล้ว');
+  await page.goto('/hosp/patients');
+  await f.getByRole('button', { name: 'ยังไม่มีผู้ดูแล (1)', exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('นางบัวคำ แสงดี');
+  await expect(rows.first()).toContainText('ยังไม่มี CG ดูแล');
+  await f.getByRole('button', { name: `มีผู้ดูแลแล้ว (${all - 1})`, exact: true }).click();
+  await expect(rows).toHaveCount(all - 1);
+  await expect(page.locator('#lst')).not.toContainText('นางบัวคำ แสงดี');
+  await page.getByLabel('ค้นหาชื่อหรือเบอร์โทร').fill('สมพร'); // works together with search
+  await expect(rows).toHaveCount(1);
+  await page.getByLabel('ค้นหาชื่อหรือเบอร์โทร').fill('บัวคำ');
+  await expect(page.locator('#lst')).toContainText('ไม่พบรายการ');
+  await f.getByRole('button', { name: `ทั้งหมด (${all})`, exact: true }).click();
+  await expect(rows).toHaveCount(1);
   await ctx.close();
 });
 

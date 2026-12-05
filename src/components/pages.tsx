@@ -18,7 +18,7 @@ const ST: [string, string][] = [
 const NONE = <p>ไม่พบรายการ</p>;
 
 /** fb(ph, ss) + #lst (the list is re-rendered live like upd()). */
-function Fb({ ph, ss, children }: { ph: string; ss?: [string, string][]; children: ReactNode }) {
+function Fb({ ph, ss, extra, children }: { ph: string; ss?: [string, string][]; extra?: ReactNode; children: ReactNode }) {
   const { G, render } = useApp();
   return (
     <>
@@ -48,6 +48,7 @@ function Fb({ ph, ss, children }: { ph: string; ss?: [string, string][]; childre
             ))}
           </div>
         ) : null}
+        {extra}
       </div>
       <div id="lst" className="lsx">
         {children}
@@ -382,8 +383,7 @@ function HospCg() {
  */
 function CgPatients({ code }: { code: string }) {
   const { W, E, go, cx } = useApp();
-  const [mv, setMv] = useState(''); // patient whose "เปลี่ยนผู้ดูแล" panel is open
-  const [to, setTo] = useState('');
+  const [mv, setMv] = useState(''); // patient whose "เปลี่ยนผู้ดูแล" step-by-step popup is open (CgMoveWizard)
   const [adding, setAdding] = useState(false); // "+ เพิ่มผู้ป่วย" pressed → step-by-step popup (CgAddWizard)
   // second step: a confirmation popup on top of this dialog (nothing is saved before its button is pressed)
   type Ask = { title: string; rows: [string, string][]; notes: string[]; label: string; pid: string; target: string; ok: string };
@@ -393,9 +393,7 @@ function CgPatients({ code }: { code: string }) {
   if (!g) return null;
   type P = (typeof W.PT)[number];
   const mine = W.PT.filter((p) => p.g === code);
-  const targets: [string, string][] = [...W.CGS.filter((c) => c.c !== code).map((c): [string, string] => [c.c, 'CG: ' + c.n]), ['HOSP', W.hospName + ' (ดูแลเอง)']];
   const who = (c: string) => (!c ? 'ยังไม่มีผู้ดูแล' : c === 'HOSP' ? W.hospName : 'CG: ' + E.cn(c));
-  const hasDays = (p: P) => p.tk.some((t) => Object.values(t.d).some((ds) => ds.length));
   const tell = (c: string) => (c && c !== 'HOSP' ? `${who(c)} จะได้รับแจ้งเตือนว่าไม่ต้องดูแลผู้ป่วยนี้แล้ว` : '');
   const KEEP = 'บันทึกการเยี่ยมเดิมของผู้ป่วยยังอยู่ครบ';
   const run = async (a: Ask) => {
@@ -405,23 +403,7 @@ function CgPatients({ code }: { code: string }) {
     setAsk(null);
     if (!r.ok) return msg(r.error);
     msg(a.ok);
-    setMv('');
-    setTo('');
   };
-  const askMove = (p: P, target: string, ok: string) =>
-    setAsk({
-      title: 'ยืนยันเปลี่ยนผู้ดูแลไหม?',
-      rows: [
-        ['ผู้ป่วย', p.n],
-        ['ผู้ดูแลเดิม', who(p.g)],
-        ['ผู้ดูแลใหม่', who(target)],
-      ],
-      notes: [tell(p.g), hasDays(p) ? '' : 'ผู้ป่วยนี้ยังไม่มีหัวข้อการตรวจ ตั้งได้ที่หน้าผู้ป่วย', KEEP].filter(Boolean),
-      label: 'ยืนยันเปลี่ยนผู้ดูแล',
-      pid: p.id,
-      target,
-      ok,
-    });
   const askRemove = (p: P) =>
     setAsk({
       title: 'ยืนยันนำผู้ป่วยออกไหม?',
@@ -468,34 +450,14 @@ function CgPatients({ code }: { code: string }) {
               <br />
               <small>{p.id + ' · ' + p.tk.length + ' หัวข้อการตรวจ'}</small>
             </span>
-            {mv === p.id ? null : (
-              <span className="ac">
-                <Btn l="เปลี่ยนผู้ดูแล" on={() => (setMv(p.id), setTo(''))} s />
-                <Btn l="นำออก" on={() => askRemove(p)} s />
-              </span>
-            )}
+            <span className="ac">
+              <Btn l="เปลี่ยนผู้ดูแล" on={() => setMv(p.id)} s />
+              <Btn l="นำออก" on={() => askRemove(p)} s />
+            </span>
           </div>
-          {mv === p.id ? (
-            <div className="cgpe">
-              <label>
-                ย้ายไปให้
-                <select value={to} onChange={(ev) => setTo(ev.target.value)} aria-label="ผู้ดูแลใหม่">
-                  <option value="">เลือกผู้ดูแล</option>
-                  {targets.map(([c, n]) => (
-                    <option key={c} value={c}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="ac">
-                <Btn l="ยกเลิก" on={() => setMv('')} s />
-                <Btn l="เปลี่ยนผู้ดูแล" on={() => (to ? askMove(p, to, 'บันทึกผู้ดูแลแล้ว') : msg('เลือกผู้ดูแลก่อน'))} s />
-              </div>
-            </div>
-          ) : null}
         </div>
       ))}
+      {mv ? <CgMoveWizard code={code} pid={mv} close={() => setMv('')} /> : null}
       <div className="cgpe ac">
         <Btn l="+ เพิ่มผู้ป่วย" on={() => setAdding(true)} s />
       </div>
@@ -611,9 +573,30 @@ function CgAddWizard({ code, close }: { code: string; close: () => void }) {
       </>
     );
   return (
-    <div className="mod cgad" role="dialog" aria-modal="true" aria-label="เพิ่มผู้ป่วยให้ CG">
+    <StepPop cls="cgad" title="เพิ่มผู้ป่วยให้ CG" T={T} st={st} ok={!!sel.length} busy={busy} close={close} setSt={setSt} save={save}>
+      {b}
+    </StepPop>
+  );
+}
+
+/** The step-by-step popup shell shared by the CG-dialog wizards (same look as "เพิ่มหัวข้อการตรวจ"). */
+function StepPop(o: {
+  cls: string;
+  title: string;
+  T: string[];
+  st: number;
+  ok: boolean; // step 1 done → "ถัดไป" enabled
+  busy: boolean;
+  close: () => void;
+  setSt: (n: number) => void;
+  save: () => void;
+  children: ReactNode;
+}) {
+  const { st, T } = o;
+  return (
+    <div className={'mod ' + o.cls} role="dialog" aria-modal="true" aria-label={o.title}>
       <div className="dlg" style={{ width: '100%', maxWidth: 780, maxHeight: '92vh', overflow: 'auto' }}>
-        <h3>เพิ่มผู้ป่วยให้ CG</h3>
+        <h3>{o.title}</h3>
         <div className="stp">
           {T.map((_, i) => (
             <i key={i} className={i + 1 <= st ? 'on' : ''}></i>
@@ -622,24 +605,93 @@ function CgAddWizard({ code, close }: { code: string; close: () => void }) {
         <p className="ex" style={{ margin: '8px 0 14px' }}>
           <b>{`ขั้นที่ ${st} จาก ${T.length} · ${T[st - 1]}`}</b>
         </p>
-        {b}
+        {o.children}
         <div className="ac" style={{ marginTop: 18, justifyContent: 'space-between' }}>
           {st === 1 ? (
             <>
-              <Btn l="ยกเลิก" on={close} s />
-              <button className="btn " disabled={!sel.length} onClick={() => setSt(2)}>
+              <Btn l="ยกเลิก" on={o.close} s />
+              <button className="btn " disabled={!o.ok} onClick={() => o.setSt(2)}>
                 ถัดไป
               </button>
             </>
           ) : (
             <>
-              <Btn l="ย้อนกลับ" on={() => !busy && setSt(1)} s />
-              <Btn l={busy ? 'กำลังบันทึก…' : 'บันทึก'} on={save} />
+              <Btn l="ย้อนกลับ" on={() => !o.busy && o.setSt(1)} s />
+              <Btn l={o.busy ? 'กำลังบันทึก…' : 'บันทึก'} on={o.save} />
             </>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Owner-requested: "เปลี่ยนผู้ดูแล" in the CG dialog opens the same kind of step popup as "+ เพิ่มผู้ป่วย":
+ * 1 เลือกผู้ดูแลใหม่ (another CG or รพ.สต. ดูแลเอง) → 2 ตรวจสอบแล้วบันทึก. Nothing is saved before "บันทึก".
+ */
+function CgMoveWizard({ code, pid, close }: { code: string; pid: string; close: () => void }) {
+  const { W, E } = useApp();
+  const [st, setSt] = useState(1);
+  const [to, setTo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const p = W.PT.find((x) => x.id === pid);
+  if (!p) return null;
+  const T = ['เลือกผู้ดูแลใหม่', 'ตรวจสอบแล้วบันทึก'];
+  const who = (c: string) => (!c ? 'ยังไม่มีผู้ดูแล' : c === 'HOSP' ? W.hospName : 'CG: ' + E.cn(c));
+  const hasDays = p.tk.some((t) => Object.values(t.d).some((ds) => ds.length));
+  const opts = [{ c: 'HOSP', n: 'รพ.สต. (ดูแลเอง)', s: 'เจ้าหน้าที่ รพ.สต. บันทึกผลเอง' }, ...W.CGS.filter((g) => g.c !== code).map((g) => ({ c: g.c, n: g.n, s: g.c }))];
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    const r = await changeCaretaker(p.id, to);
+    setBusy(false);
+    if (!r.ok) return msg(r.error);
+    msg('บันทึกผู้ดูแลแล้ว');
+    close();
+  };
+  return (
+    <StepPop cls="cgmv" title="เปลี่ยนผู้ดูแล" T={T} st={st} ok={!!to} busy={busy} close={close} setSt={setSt} save={save}>
+      {st === 1 ? (
+        <>
+          <b>{`เลือกผู้ดูแลใหม่ของ ${p.n} (1 คน)`}</b>
+          <div className="cgpk">
+            {opts.map((g) => (
+              <label key={g.c} className={'row ' + (to === g.c ? 'sel' : '')}>
+                <input type="radio" name="cgmv" checked={to === g.c} onChange={() => setTo(g.c)} />
+                <span>
+                  {g.n}
+                  <small>{g.s}</small>
+                </span>
+                <em>{`ดูแลอยู่ ${W.PT.filter((x) => x.g === g.c).length} คน`}</em>
+              </label>
+            ))}
+          </div>
+          <p className="ex">{`ผู้ดูแลตอนนี้: ${who(p.g)}`}</p>
+        </>
+      ) : (
+        <>
+          <div className="card">
+            <div className="dt">
+              <small>ผู้ป่วย</small>
+              <b>{p.n}</b>
+            </div>
+            <div className="dt">
+              <small>ผู้ดูแลเดิม</small>
+              <b>{who(p.g)}</b>
+            </div>
+            <div className="dt">
+              <small>ผู้ดูแลใหม่</small>
+              <b>{who(to)}</b>
+            </div>
+          </div>
+          {p.g && p.g !== 'HOSP' ? <p className="ex">{`${who(p.g)} จะได้รับแจ้งเตือนว่าไม่ต้องดูแลผู้ป่วยนี้แล้ว`}</p> : null}
+          {hasDays ? null : <p className="ex">ผู้ป่วยนี้ยังไม่มีหัวข้อการตรวจ ตั้งได้ที่หน้าผู้ป่วย</p>}
+          <p className="ex">บันทึกการเยี่ยมเดิมของผู้ป่วยยังอยู่ครบ</p>
+          <p className="ex">ตรวจสอบความถูกต้องแล้วกด “บันทึก”</p>
+        </>
+      )}
+    </StepPop>
   );
 }
 
@@ -736,15 +788,42 @@ function HospCga() {
   );
 }
 
+// owner-requested: filter ข้อมูลผู้ป่วย by whether the patient has a caretaker (CG or รพ.สต. ดูแลเอง)
+const CGF: [string, string][] = [
+  ['', 'ทั้งหมด'],
+  ['y', 'มีผู้ดูแลแล้ว'],
+  ['n', 'ยังไม่มีผู้ดูแล'],
+];
+
 function HospPt() {
-  const { W, E, go } = useApp();
+  const { W, E, G, go, render } = useApp();
   const hit = useHit();
+  const cf = G.F.c || '';
+  const cOk = (p: (typeof W.PT)[number]) => !cf || (cf === 'y') === !!p.g;
+  const cnt = (c: string) => W.PT.filter((p) => !c || (c === 'y') === !!p.g).length;
+  const extra = (
+    <div className="ac cgf" data-extra>
+      <span>ผู้ดูแล:</span>
+      {CGF.map(([k, l]) => (
+        <button
+          key={k}
+          className={'tg ' + (cf === k ? 'on' : '')}
+          onClick={() => {
+            G.F.c = k;
+            render();
+          }}
+        >
+          {`${l} (${cnt(k)})`}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <>
       <Head t="ข้อมูลผู้ป่วย" s={`${W.PT.length} คนในความดูแล`} b={<Btn l="เพิ่มผู้ป่วย" on={() => go('pta')} />} />
-      <Fb ph="ค้นหาชื่อหรือเบอร์โทร" ss={ST}>
+      <Fb ph="ค้นหาชื่อหรือเบอร์โทร" ss={ST} extra={extra}>
         {orNone(
-          W.PT.filter((p) => hit(p.n + p.id + p.ph, E.sinfo(p).c)).map((p) => {
+          W.PT.filter((p) => cOk(p) && hit(p.n + p.id + p.ph, E.sinfo(p).c)).map((p) => {
             const si = E.sinfo(p);
             return (
               <button key={p.id} className="li lb" onClick={() => go('ptd', p.id)}>

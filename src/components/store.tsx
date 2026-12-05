@@ -58,7 +58,7 @@ export type G = {
   SD: string;
   selP: string[];
   selC: string | null;
-  F: { q: string; s: string };
+  F: { q: string; s: string; c?: string }; // c: owner-requested caretaker filter on ข้อมูลผู้ป่วย ('' | 'y' | 'n')
   ED: { i?: number; s?: number };
   PM: PMState | null;
   PV: { id: string; pg: string; c: string } | null;
