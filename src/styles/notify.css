@@ -234,6 +234,16 @@
   width: 100%;
   text-align: left;
 }
+.cgad .cgpk .row {
+  margin: 0 0 8px;
+}
+.cgad .cgaw {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--bd);
+}
+.cgad .cgaw:last-child {
+  border-bottom: 0;
+}
 .cgcf .dlg .dt b {
   font-weight: 700;
 }
