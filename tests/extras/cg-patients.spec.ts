@@ -37,15 +37,35 @@ test('CG accounts: manage the patients a CG cares for (move / take off / add / o
   await expect(d).toContainText('ดูแลอยู่ 0 คน');
   await expect(d).toContainText('ยังไม่มีผู้ป่วยในความดูแล');
 
-  // add PT001 back (from aree)
-  await d.getByRole('button', { name: 'เพิ่มผู้ป่วย', exact: true }).click();
-  await toast(page, 'เลือกผู้ป่วยก่อน');
-  const pick = d.getByLabel('เพิ่มผู้ป่วยให้ CG นี้');
-  await expect(pick.locator('option', { hasText: 'นางบัวคำ แสงดี (ยังไม่มีผู้ดูแล)' })).toHaveCount(1);
-  await pick.selectOption('PT001');
-  await expect(d).toContainText('จะเปลี่ยนผู้ดูแลของ นางสมพร ใจดี จาก CG: นางอารีย์ สุขใจ เป็น CG: นางสาวสายใจ ใจดี');
-  await d.getByRole('button', { name: 'เพิ่มผู้ป่วย', exact: true }).click();
+  // add: press "+ เพิ่มผู้ป่วย" first, then pick a patient
+  await expect(d.locator('.cgpk')).toHaveCount(0);
+  await d.getByRole('button', { name: '+ เพิ่มผู้ป่วย', exact: true }).click();
+  const pk = d.locator('.cgpk');
+  await expect(pk.locator('button.li', { hasText: 'นางบัวคำ แสงดี' })).toContainText('ยังไม่มีผู้ดูแล');
+  await d.getByLabel('ค้นหาผู้ป่วย').fill('สมพร');
+  await expect(pk.locator('button.li')).toHaveCount(1);
+  // PT001 has a caretaker (aree) -> asks first
+  await pk.locator('button.li', { hasText: 'นางสมพร ใจดี' }).click();
+  const c = d.locator('.cgpc');
+  await expect(c).toContainText('เปลี่ยนผู้ดูแลของ นางสมพร ใจดี ไหม?');
+  await expect(c).toContainText('จาก CG: นางอารีย์ สุขใจ เป็น CG: นางสาวสายใจ ใจดี ให้ดูแลแทน');
+  await expect(c).toContainText('CG: นางอารีย์ สุขใจ จะได้รับแจ้งเตือนว่าไม่ต้องดูแลผู้ป่วยนี้แล้ว');
+  await c.getByRole('button', { name: 'ยกเลิก', exact: true }).click(); // back to the list, nothing changed
+  await expect(pk.locator('button.li', { hasText: 'นางสมพร ใจดี' })).toBeVisible();
+  await pk.locator('button.li', { hasText: 'นางสมพร ใจดี' }).click();
+  await c.getByRole('button', { name: 'ยืนยันเปลี่ยนผู้ดูแล', exact: true }).click();
   await toast(page, 'เพิ่ม นางสมพร ใจดี ให้ CG: นางสาวสายใจ ใจดี แล้ว');
+  await expect(d).toContainText('ดูแลอยู่ 1 คน');
+  await expect(d.locator('.cgpk')).toHaveCount(0); // picker closed again
+  // a patient without a caretaker is added straight away (no question)
+  await d.getByRole('button', { name: '+ เพิ่มผู้ป่วย', exact: true }).click();
+  await pk.locator('button.li', { hasText: 'นางบัวคำ แสงดี' }).click();
+  await toast(page, 'เพิ่ม นางบัวคำ แสงดี ให้ CG: นางสาวสายใจ ใจดี แล้ว');
+  await expect(d).toContainText('ดูแลอยู่ 2 คน');
+  // take it off again for the checks below
+  await pr('นางบัวคำ แสงดี').getByRole('button', { name: 'นำออก', exact: true }).click();
+  await pr('นางบัวคำ แสงดี').getByRole('button', { name: 'ยืนยันนำออก', exact: true }).click();
+  await toast(page, 'นำ นางบัวคำ แสงดี ออกจาก CG แล้ว');
   await expect(d).toContainText('ดูแลอยู่ 1 คน');
 
   // close -> the list row shows it; PT003 now has no caretaker
@@ -63,5 +83,43 @@ test('CG accounts: manage the patients a CG cares for (move / take off / add / o
   await pr('นางสมพร ใจดี').locator('b.pl2').click();
   await expect(page).toHaveURL(/\/hosp\/patients\/PT001$/);
   await expect(page.locator('.dlg')).toHaveCount(0);
+  await ctx.close();
+});
+
+test('the CG a patient is taken from is notified "ไม่ต้องดูแลผู้ป่วยนี้แล้ว"; wide dialog on a computer', async ({ browser, baseURL }) => {
+  const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
+  await login(page, 'hosp');
+  await page.goto('/hosp/cg');
+  const row = page.locator('details.li', { hasText: 'CG6911002' }); // aree: PT002, PT006
+  await row.locator('summary').click();
+  await row.getByRole('button', { name: 'จัดการผู้ป่วยที่ดูแล', exact: true }).click();
+  const d = page.locator('.dlg');
+  expect((await d.boundingBox())!.width).toBeGreaterThan(700);
+  // aree takes PT001 from saijai
+  await d.getByRole('button', { name: '+ เพิ่มผู้ป่วย', exact: true }).click();
+  await d.locator('.cgpk button.li', { hasText: 'นางสมพร ใจดี' }).click();
+  await d.locator('.cgpc').getByRole('button', { name: 'ยืนยันเปลี่ยนผู้ดูแล', exact: true }).click();
+  await toast(page, 'เพิ่ม นางสมพร ใจดี ให้ CG: นางอารีย์ สุขใจ แล้ว');
+  // PT006 taken off aree
+  const r6 = d.locator('.cgpr', { hasText: 'นายแก้ว สุขใจ' });
+  await r6.getByRole('button', { name: 'นำออก', exact: true }).click();
+  await r6.getByRole('button', { name: 'ยืนยันนำออก', exact: true }).click();
+  await toast(page, 'นำ นายแก้ว สุขใจ ออกจาก CG แล้ว');
+  await d.getByRole('button', { name: 'ปิด', exact: true }).click();
+  await page.locator('a.out').click();
+  await page.locator('.lg').waitFor();
+
+  await login(page, 'cg'); // saijai
+  const it = page.locator('.bpn .bit', { hasText: 'ไม่ต้องดูแลผู้ป่วยนี้แล้ว' });
+  await page.locator('.top .bell').click();
+  await expect(it).toHaveCount(1);
+  await expect(it.locator('b')).toHaveText('นางสมพร ใจดี');
+  await expect(it.locator('span')).toHaveText('ไม่ต้องดูแลผู้ป่วยนี้แล้ว · เปลี่ยนผู้ดูแลเป็น CG: นางอารีย์ สุขใจ · โดย รพ.สต. บ้านเวียง');
+  await expect(it).toHaveClass(/un/);
+  const before = await page.locator('.top .bell .bdg').innerText();
+  await it.click(); // nothing to open: just read
+  await expect(page).toHaveURL(/\/cg$/);
+  await expect(it).not.toHaveClass(/un/);
+  await expect(page.locator('.top .bell .bdg')).toHaveText(String(Number(before) - 1));
   await ctx.close();
 });

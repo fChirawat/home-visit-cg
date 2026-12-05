@@ -42,6 +42,8 @@ beforeAll(async () => {
   await db.exec(rd('supabase/migrations/0007_profile_phone.sql'));
   await db.exec(rd('supabase/migrations/0008_cg_notifications.sql'));
   await db.exec(rd('supabase/migrations/0009_cg_notifications_rls.sql'));
+  await db.exec(rd('supabase/migrations/0010_cg_releases.sql'));
+  await db.exec(rd('supabase/migrations/0011_cg_releases_rls.sql'));
   await db.exec(`grant select, insert, update, delete on all tables in schema public to authenticated; revoke update on visits from authenticated; grant update (comment) on visits to authenticated; grant select, insert on storage.objects to authenticated;`);
 });
 afterAll(async () => db?.close());
@@ -168,5 +170,27 @@ describe('SQL migrations + seed (PGlite)', () => {
       expect(await count('notification_keys')).toBe(0);
     });
     expect(await count('pg_publication_tables', "pubname='supabase_realtime' and tablename='notification_keys'")).toBe(1);
+  });
+  it('cg_releases (owner-requested): hosp writes for its own CGs only; each CG reads only its own; realtime', async () => {
+    const id = async (e: string) => (await one(`select id from profiles where email='${e}'`)).id as string;
+    const sai = await id('saijai@example.com'),
+      aree = await id('aree@example.com'),
+      wiang = await id('wiang@example.com');
+    const fac = (await one(`select facility_id from profiles where email='wiang@example.com'`)).facility_id as string;
+    const other = (await one(`select id from facilities where id <> '${fac}' limit 1`)).id as string;
+    const ins = (cg: string, f: string) => `insert into cg_releases (cg_id, facility_id, patient_code, patient_name, to_name) values ('${cg}','${f}','PT001','นางสมพร ใจดี','')`;
+    await as('wiang@example.com', async () => {
+      await db.exec(ins(sai, fac));
+      await expect(db.exec(ins(sai, other))).rejects.toThrow(); // not its facility
+      await expect(db.exec(ins(wiang, fac))).rejects.toThrow(); // not a CG
+    });
+    await as('saijai@example.com', async () => {
+      expect(await count('cg_releases')).toBe(1);
+      await expect(db.exec(ins(aree, fac))).rejects.toThrow(); // a CG cannot write
+    });
+    await as('aree@example.com', async () => {
+      expect(await count('cg_releases')).toBe(0);
+    });
+    expect(await count('pg_publication_tables', "pubname='supabase_realtime' and tablename='cg_releases'")).toBe(1);
   });
 });

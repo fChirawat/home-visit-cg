@@ -1,5 +1,5 @@
 // Repository interfaces — the only way components / server actions touch persistence.
-import type { FacilityRow, PatientPatch, PatientRow, ProfileRow, TopicRow, VisitRow } from './rows';
+import type { FacilityRow, PatientPatch, PatientRow, ProfileRow, ReleaseRow, TopicRow, VisitRow } from './rows';
 
 export interface FacilityRepo {
   list(): Promise<FacilityRow[]>;
@@ -52,6 +52,10 @@ export interface NotificationRepo {
   markRead(profileId: string, visitIds: string[]): Promise<void>; // idempotent
   /** CG items that are not visits: 'as:<patientId>:<ms>' (assignment), 'td:YYYY-MM-DD' (today's appointments) */
   markKeys(profileId: string, keys: string[]): Promise<void>; // idempotent
+  /** 'rl:<id>' items: a patient was taken away from a CG (table cg_releases, migration 0010) */
+  release(r: Omit<ReleaseRow, 'id' | 'created_at'>): Promise<void>;
+  releases(cgId: string): Promise<ReleaseRow[]>;
+  releaseById(id: string): Promise<ReleaseRow | null>;
 }
 
 export interface FileStore {

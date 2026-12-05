@@ -1,7 +1,7 @@
 // In-process repository adapter seeded from SEED. Used by tests/parity and DATA_BACKEND=memory.
 import { randomUUID } from 'node:crypto';
 import type { FileStore, Repos, TopicWithDays } from './repos';
-import type { FacilityRow, PatientRow, ProfileRow, TopicDayRow, TopicRow, VisitRow } from './rows';
+import type { FacilityRow, PatientRow, ProfileRow, ReleaseRow, TopicDayRow, TopicRow, VisitRow } from './rows';
 import { SEED } from './seed';
 
 type Store = {
@@ -15,6 +15,7 @@ type Store = {
   passwords: Map<string, string>; // profile id -> password
   reads: { profile_id: string; visit_id: string }[]; // notification bell read state
   keyReads: { profile_id: string; key: string }[]; // read state of non-visit bell items (CG notifications)
+  releases: ReleaseRow[]; // patients taken away from a CG (CG notification)
   linkTokens: Map<string, string>; // set-password link token -> profile id (memory stand-in for e-mail links)
   outbox: { email: string; type: 'invite' | 'recovery'; link: string }[]; // "sent" e-mails (tests)
 };
@@ -35,6 +36,7 @@ function fresh(): Store {
     passwords: new Map(s.profiles.map((p) => [p.id, s.demoPassword])),
     reads: [],
     keyReads: [],
+    releases: [],
     linkTokens: new Map(),
     outbox: [],
   };
@@ -191,6 +193,16 @@ export function memoryRepos(): Repos {
       async markKeys(profileId, keys) {
         const s = S();
         for (const key of keys) if (!s.keyReads.some((r) => r.profile_id === profileId && r.key === key)) s.keyReads.push({ profile_id: profileId, key });
+      },
+      async release(r) {
+        S().releases.push({ ...r, id: randomUUID(), created_at: new Date().toISOString() });
+      },
+      async releases(cgId) {
+        return clone(S().releases.filter((r) => r.cg_id === cgId));
+      },
+      async releaseById(id) {
+        const r = S().releases.find((x) => x.id === id);
+        return r ? clone(r) : null;
       },
       async markRead(profileId, visitIds) {
         const s = S();

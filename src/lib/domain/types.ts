@@ -71,4 +71,6 @@ export type World = {
   demo: boolean;
   /** app-only: visit ids this user already read in the bell (stored server-side, same on every device) */
   readIds?: string[];
+  /** cg only (owner-requested): patients recently taken away from this CG — id, patient name, new caretaker, ISO time */
+  RL?: { id: string; n: string; to: string; at: string }[];
 };

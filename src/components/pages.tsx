@@ -384,7 +384,9 @@ function CgPatients({ code }: { code: string }) {
   const { W, E, go, cx } = useApp();
   const [edit, setEdit] = useState<{ id: string; k: 'mv' | 'rm' } | null>(null);
   const [to, setTo] = useState('');
-  const [add, setAdd] = useState('');
+  const [adding, setAdding] = useState(false); // "เพิ่มผู้ป่วย" pressed → patient picker
+  const [q, setQ] = useState('');
+  const [pick, setPick] = useState(''); // picked a patient who has a caretaker → confirm the change
   const [busy, setBusy] = useState(false);
   const g = W.CGS.find((c) => c.c === code);
   if (!g) return null;
@@ -400,9 +402,15 @@ function CgPatients({ code }: { code: string }) {
     msg(ok);
     setEdit(null);
     setTo('');
-    setAdd('');
+    setAdding(false);
+    setPick('');
+    setQ('');
   };
-  const addP = W.PT.find((p) => p.id === add);
+  const hasDays = (p: (typeof W.PT)[number]) => p.tk.some((t) => Object.values(t.d).some((ds) => ds.length));
+  const tell = (c: string) => (c && c !== 'HOSP' ? ` ${who(c)} จะได้รับแจ้งเตือนว่าไม่ต้องดูแลผู้ป่วยนี้แล้ว` : '');
+  const addTo = (p: (typeof W.PT)[number]) => run(p.id, code, `เพิ่ม ${p.n} ให้ CG: ${g.n} แล้ว`);
+  const picked = W.PT.find((p) => p.id === pick);
+  const found = others.filter((p) => !q.trim() || (p.n + p.id + p.ph).includes(q.trim()));
   return (
     <div className="cgpm">
       <div className="dt">
@@ -457,7 +465,7 @@ function CgPatients({ code }: { code: string }) {
                     ))}
                   </select>
                 </label>
-                {to ? <p className="ex">{`จะเปลี่ยนผู้ดูแลของ ${p.n} จาก CG: ${g.n} เป็น ${who(to)}`}</p> : null}
+                {to ? <p className="ex">{`จะเปลี่ยนผู้ดูแลของ ${p.n} จาก CG: ${g.n} เป็น ${who(to)}` + tell(code)}</p> : null}
                 <div className="ac">
                   <Btn l="ยกเลิก" on={() => setEdit(null)} s />
                   <Btn l="ยืนยันเปลี่ยนผู้ดูแล" on={() => (to ? !busy && run(p.id, to, 'บันทึกผู้ดูแลแล้ว') : msg('เลือกผู้ดูแลก่อน'))} s />
@@ -465,7 +473,7 @@ function CgPatients({ code }: { code: string }) {
               </div>
             ) : e === 'rm' ? (
               <div className="cgpe">
-                <p className="ex">{`นำ ${p.n} ออกจากความดูแลของ ${g.n} ผู้ป่วยจะยังไม่มีผู้ดูแล (CG: ยังไม่มี) จนกว่าจะมอบหมายใหม่ บันทึกการเยี่ยมเดิมยังอยู่ครบ`}</p>
+                <p className="ex">{`นำ ${p.n} ออกจากความดูแลของ ${g.n} ผู้ป่วยจะยังไม่มีผู้ดูแล (CG: ยังไม่มี) จนกว่าจะมอบหมายใหม่ บันทึกการเยี่ยมเดิมยังอยู่ครบ` + tell(code)}</p>
                 <div className="ac">
                   <Btn l="ยกเลิก" on={() => setEdit(null)} s />
                   <Btn l="ยืนยันนำออก" on={() => !busy && run(p.id, 'NONE', `นำ ${p.n} ออกจาก CG แล้ว`)} s />
@@ -475,28 +483,51 @@ function CgPatients({ code }: { code: string }) {
           </div>
         );
       })}
-      <div className="cgpe">
-        <label>
-          เพิ่มผู้ป่วยให้ CG นี้
-          <select value={add} onChange={(ev) => setAdd(ev.target.value)} aria-label="เพิ่มผู้ป่วยให้ CG นี้">
-            <option value="">{others.length ? 'เลือกผู้ป่วย' : 'ไม่มีผู้ป่วยคนอื่น'}</option>
-            {others.map((p) => (
-              <option key={p.id} value={p.id}>
-                {`${p.n} (${who(p.g)})`}
-              </option>
-            ))}
-          </select>
-        </label>
-        {addP ? (
-          <p className="ex">
-            {addP.g ? `จะเปลี่ยนผู้ดูแลของ ${addP.n} จาก ${who(addP.g)} เป็น CG: ${g.n}` : `จะมอบหมาย ${addP.n} ให้ CG: ${g.n}`}
-            {addP.tk.some((t) => Object.values(t.d).some((ds) => ds.length)) ? '' : ' · ผู้ป่วยนี้ยังไม่มีหัวข้อการตรวจ ตั้งได้ที่หน้าผู้ป่วย'}
-          </p>
-        ) : null}
-        <div className="ac">
-          <Btn l="เพิ่มผู้ป่วย" on={() => (addP ? !busy && run(addP.id, code, `เพิ่ม ${addP.n} ให้ CG: ${g.n} แล้ว`) : msg('เลือกผู้ป่วยก่อน'))} s />
+      {!adding ? (
+        <div className="cgpe ac">
+          <Btn l="+ เพิ่มผู้ป่วย" on={() => setAdding(true)} s />
         </div>
-      </div>
+      ) : picked ? (
+        // the picked patient already has a caretaker: confirm the change first
+        <div className="cgpe cgpc">
+          <b>{`เปลี่ยนผู้ดูแลของ ${picked.n} ไหม?`}</b>
+          <p>
+            {'จาก '}
+            <b>{who(picked.g)}</b>
+            {' เป็น '}
+            <b>{'CG: ' + g.n}</b>
+            {' ให้ดูแลแทน'}
+          </p>
+          {tell(picked.g) ? <p className="ex">{tell(picked.g).trim()}</p> : null}
+          {hasDays(picked) ? null : <p className="ex">ผู้ป่วยนี้ยังไม่มีหัวข้อการตรวจ ตั้งได้ที่หน้าผู้ป่วย</p>}
+          <div className="ac">
+            <Btn l="ยกเลิก" on={() => setPick('')} s />
+            <Btn l="ยืนยันเปลี่ยนผู้ดูแล" on={() => !busy && addTo(picked)} s />
+          </div>
+        </div>
+      ) : (
+        <div className="cgpe">
+          <b>เลือกผู้ป่วยที่จะให้ CG นี้ดูแล</b>
+          <input className="cgpq" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาชื่อหรือเบอร์โทร" aria-label="ค้นหาผู้ป่วย" />
+          {found.length ? (
+            <div className="cgpk">
+              {found.map((p) => (
+                <button key={p.id} className="li lb" onClick={() => (busy ? undefined : p.g ? setPick(p.id) : addTo(p))}>
+                  <span>
+                    <b>{p.n}</b>
+                    <small>{(p.g ? 'ดูแลโดย ' + who(p.g) : 'ยังไม่มีผู้ดูแล') + (hasDays(p) ? '' : ' · ยังไม่มีหัวข้อการตรวจ')}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="ex">{others.length ? 'ไม่พบรายการ' : 'ไม่มีผู้ป่วยคนอื่น'}</p>
+          )}
+          <div className="ac">
+            <Btn l="ยกเลิก" on={() => (setAdding(false), setQ(''))} s />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -161,6 +161,24 @@ describe('notification bell read state (owner-requested)', () => {
     expect((await loadWorld(R, cg1())).PT.map((x) => x.id)).not.toContain('PT001');
     expect((await loadWorld(R, hosp())).PT.find((x) => x.id === 'PT001')!.g).toBe('');
   });
+  it('CG notifications: the CG a patient is taken from gets a release notice (move / to รพ.สต. / NONE)', async () => {
+    const S = memStore();
+    await ops.changeCaretaker(R, hosp(), 'PT001', 'CG6911002'); // saijai -> aree
+    await ops.changeCaretaker(R, hosp(), 'PT001', 'CG6911002'); // same CG again: no notice
+    await ops.changeCaretaker(R, hosp(), 'PT003', 'HOSP'); // saijai -> รพ.สต.
+    await ops.changeCaretaker(R, hosp(), 'PT002', 'NONE'); // aree -> nobody
+    const W1 = await loadWorld(R, cg1());
+    expect(W1.RL!.map((r) => [r.n, r.to]).sort()).toEqual([
+      ['นางบัวคำ แสงดี', 'รพ.สต. บ้านเวียง'],
+      ['นางสมพร ใจดี', 'CG: นางอารีย์ สุขใจ'],
+    ]);
+    expect((await loadWorld(R, cg2())).RL!.map((r) => [r.n, r.to])).toEqual([['นายคำปัน สุขใจ', '']]);
+    expect((await loadWorld(R, hosp())).RL).toBeUndefined();
+    const key = 'rl:' + W1.RL![0].id;
+    await ops.markNotificationsRead(R, cg1(), [key]);
+    await expect(ops.markNotificationsRead(R, cg2(), [key])).rejects.toBeInstanceOf(ops.Forbidden); // not hers
+    expect(S.releases.length).toBe(3);
+  });
   it('CG notifications: adding / editing / deleting a topic of a CG patient stamps schedule_changed_at', async () => {
     const S = memStore();
     const pt = (c: string) => S.patients.find((x) => x.code === c)!;

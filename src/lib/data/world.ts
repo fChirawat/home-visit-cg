@@ -105,12 +105,14 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
   const cgCode = (id: string | null) => (id ? codeById.get(id) || '' : '');
   pts.sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   const ids = pts.map((p) => p.id);
-  const [topics, visits, readIds] = await Promise.all([
+  const [topics, visits, readIds, rel] = await Promise.all([
     R.topics.listByPatients(ids),
     R.visits.listByPatients(ids),
     R.notifications.readIds(me.id),
+    me.role === 'cg' ? R.notifications.releases(me.id) : Promise.resolve([]),
   ]);
   base.readIds = readIds;
+  if (me.role === 'cg') base.RL = rel.map((r) => ({ id: r.id, n: r.patient_name, to: r.to_name, at: new Date(r.created_at).toISOString() }));
   base.PT = pts.map((p) =>
     patientToRef(
       p,

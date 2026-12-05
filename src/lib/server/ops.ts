@@ -230,7 +230,17 @@ export async function assignCaretaker(R: Repos, me0: ProfileRow | null, codes: u
   // every selected patient must have >=1 topic with >=1 day (go3)
   const tks = await R.topics.listByPatients(ps.map((p) => p.id));
   if (!ps.every((p) => tks.some((t) => t.patient_id === p.id && t.days.length))) throw new Invalid('ผู้ป่วยทุกคนต้องมีหัวข้อการตรวจและวันตรวจอย่างน้อย 1 หัวข้อ');
-  for (const p of ps) await R.patients.update(p.id, withAssignedAt(p, patch));
+  for (const p of ps) {
+    await R.patients.update(p.id, withAssignedAt(p, patch));
+    await releaseOld(R, me, p, patch.assigned_cg_id, patch.assignee_type === 'hosp');
+  }
+}
+
+/** owner-requested CG notification: the patient's previous CG is told it no longer cares for the patient. */
+async function releaseOld(R: Repos, me: ProfileRow, p: PatientRow, newCgId: string | null, toHosp = false) {
+  if (p.assignee_type !== 'cg' || !p.assigned_cg_id || p.assigned_cg_id === newCgId) return;
+  const to = newCgId ? 'CG: ' + ((await R.profiles.byId(newCgId))?.display_name || '') : toHosp ? (await R.facilities.byId(me.facility_id!))?.name || '' : '';
+  await R.notifications.release({ cg_id: p.assigned_cg_id, facility_id: me.facility_id!, patient_code: p.code, patient_name: p.name, to_name: to });
 }
 
 /** caretaker = CG code | 'HOSP' | 'NONE' (owner-requested, from the CG accounts page: take the patient off the CG). */
@@ -238,8 +248,13 @@ export async function changeCaretaker(R: Repos, me0: ProfileRow | null, code: un
   const me = need(me0, 'hosp');
   const p = await ownPatient(R, me, z.string().parse(code));
   const c = z.string().min(1).parse(caretaker);
-  if (c === 'NONE') return R.patients.update(p.id, { assignee_type: null, assigned_cg_id: null });
-  await R.patients.update(p.id, withAssignedAt(p, await caretakerPatch(R, me, c)));
+  if (c === 'NONE') {
+    await R.patients.update(p.id, { assignee_type: null, assigned_cg_id: null });
+    return releaseOld(R, me, p, null);
+  }
+  const patch = await caretakerPatch(R, me, c);
+  await R.patients.update(p.id, withAssignedAt(p, patch));
+  await releaseOld(R, me, p, patch.assigned_cg_id, patch.assignee_type === 'hosp');
 }
 
 /** owner-requested CG notification: stamp every assignment to a CG (also a repeated one to the same CG). */
@@ -387,17 +402,23 @@ export const ReadIn = z.array(z.string().min(1).max(64)).max(200);
 /** Marks visits as read in the caller's bell. Only visits the caller may see are accepted (as RLS in 0006). */
 export const KEY_TODAY = /^td:\d{4}-\d{2}-\d{2}$/;
 export const KEY_ASSIGN = /^(?:as|sc):([\w-]{1,40}):\d{1,15}$/;
+export const KEY_RELEASE = /^rl:([\w-]{1,40})$/;
 export async function markNotificationsRead(R: Repos, me0: ProfileRow | null, raw: unknown) {
   const me = need(me0, 'hosp', 'cg');
   const all = [...new Set(ReadIn.parse(raw))];
   // CG items that are not visits (owner-requested): today's appointments, assignment of one of MY patients
-  const keys = all.filter((k) => /^(td|as|sc):/.test(k));
+  const keys = all.filter((k) => /^(td|as|sc|rl):/.test(k));
   const ids = all.filter((k) => !keys.includes(k));
   if (keys.length) {
     if (me.role !== 'cg') throw new Forbidden('key');
     for (const k of keys) {
       const a = KEY_ASSIGN.exec(k);
-      if (!(KEY_TODAY.test(k) || (a && (await R.patients.byId(a[1]))?.assigned_cg_id === me.id))) throw new Forbidden('key');
+      const rl = KEY_RELEASE.exec(k);
+      const ok =
+        KEY_TODAY.test(k) ||
+        (a && (await R.patients.byId(a[1]))?.assigned_cg_id === me.id) ||
+        (rl && (await R.notifications.releaseById(rl[1]))?.cg_id === me.id);
+      if (!ok) throw new Forbidden('key');
     }
     await R.notifications.markKeys(me.id, keys);
   }

@@ -2,7 +2,7 @@
 // global counters (codes) use the service-role client because codes must be unique across facilities.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Repos, TopicWithDays } from './repos';
-import type { FacilityRow, PatientRow, ProfileRow, TopicRow, VisitRow } from './rows';
+import type { FacilityRow, PatientRow, ProfileRow, ReleaseRow, TopicRow, VisitRow } from './rows';
 
 const BUCKET = 'visit-files';
 
@@ -146,6 +146,20 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
         if (!keys.length) return;
         const rows = keys.map((key) => ({ profile_id: profileId, key }));
         must(await db.from('notification_keys').upsert(rows, { onConflict: 'profile_id,key', ignoreDuplicates: true }).select('key'));
+      },
+      async release(r) {
+        const x = await db.from('cg_releases').insert(r);
+        // migration 0010 not applied yet: the move itself already succeeded, only the notice is skipped
+        if (x.error) console.error('[cg_releases] insert failed:', x.error.message);
+      },
+      async releases(cgId) {
+        const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+        const r = await db.from('cg_releases').select('*').eq('cg_id', cgId).gte('created_at', since).order('created_at', { ascending: false }).limit(50);
+        return r.error ? [] : (r.data as ReleaseRow[]);
+      },
+      async releaseById(id) {
+        const r = await db.from('cg_releases').select('*').eq('id', id).maybeSingle();
+        return r.error ? null : (r.data as ReleaseRow | null);
       },
       async markRead(profileId, visitIds) {
         if (!visitIds.length) return;

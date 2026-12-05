@@ -185,7 +185,15 @@
 .pwm .tg {
   margin: 0 6px 6px 0;
 }
-/* owner-requested: "จัดการผู้ป่วยที่ดูแล" dialog (บัญชี CG) */
+/* owner-requested: "จัดการผู้ป่วยที่ดูแล" dialog (บัญชี CG) — wider than the 480px confirm dialog on a computer */
+.dlg:has(.cgpm) {
+  max-width: 820px !important; /* the confirm overlay sets max-width:480px inline */
+}
+@media (min-width: 801px) {
+  .cgpk {
+    max-height: 420px !important;
+  }
+}
 .cgpm .btn {
   margin-top: 0;
 }
@@ -208,4 +216,29 @@
 .cgpe .ac {
   gap: 8px;
   justify-content: flex-end;
+}
+.cgpe.ac {
+  justify-content: flex-start;
+}
+.cgpq {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+}
+.cgpk {
+  max-height: 300px;
+  overflow: auto;
+  margin-bottom: 8px;
+}
+.cgpk .li {
+  width: 100%;
+  text-align: left;
+}
+.cgpc {
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  padding: 12px;
+}
+.cgpc p {
+  margin: 6px 0;
 }

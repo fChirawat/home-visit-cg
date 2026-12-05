@@ -1,4 +1,4 @@
-# ระบบเยี่ยมบ้าน CG อ.เชียงของ — Home-Visit Management System
+﻿# ระบบเยี่ยมบ้าน CG อ.เชียงของ — Home-Visit Management System
 
 Production rebuild of the single-file prototype `home-visit-cg.html` (the **Reference**) with **Next.js 15 (App Router) +
 React 19 + TypeScript (strict) + Supabase**. The UI is a 1:1 port of the Reference: same CSS (verbatim), same DOM/class
@@ -29,7 +29,7 @@ A CG may also sign in with the CG code (e.g. `CG6911001`) instead of the e-mail.
 3. Apply migrations in order: `supabase/migrations/0001_init.sql` (plain PostgreSQL schema), `0002_rls.sql`
    (Supabase-only: auth FK + RLS), `0003_storage.sql` (private bucket `visit-files` + policies),
    `0004_realtime.sql` (Supabase-only: publishes table changes so open browsers reload data only when it changes),
-   `0005_notification_reads.sql` (plain SQL: notification-bell read state) and `0006_notification_reads_rls.sql` (Supabase-only: its RLS + Realtime), `0007_profile_phone.sql` (plain SQL: CG phone), `0008_cg_notifications.sql` (plain SQL: `patients.assigned_at` + `notification_keys`) and `0009_cg_notifications_rls.sql` (Supabase-only: its RLS + Realtime).
+   `0005_notification_reads.sql` (plain SQL: notification-bell read state) and `0006_notification_reads_rls.sql` (Supabase-only: its RLS + Realtime), `0007_profile_phone.sql` (plain SQL: CG phone), `0008_cg_notifications.sql` (plain SQL: `patients.assigned_at`, `patients.schedule_changed_at` + `notification_keys`), `0009_cg_notifications_rls.sql` (Supabase-only: its RLS + Realtime), `0010_cg_releases.sql` (plain SQL: "no longer your patient" notices) and `0011_cg_releases_rls.sql` (Supabase-only: its RLS + Realtime).
    Locally: `npx supabase db reset` (also loads the seed). Hosted: `npx supabase db push` or run the files in the SQL editor.
 4. Seed demo data: `pnpm db:seed` (local: `supabase db reset`; hosted: set `SUPABASE_DB_URL` to the direct
    connection string → `psql -f supabase/seed.sql`). The seed also creates the demo auth users.

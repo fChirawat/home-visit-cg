@@ -6,6 +6,7 @@
 //  * cg only: "ได้รับมอบหมายให้ดูแล" when a patient was assigned to this CG, also again (patients.assigned_at)
 //  * cg only: "นัดเยี่ยมมีการเปลี่ยนแปลง" when a topic of the patient was added/edited/deleted after that
 //    (patients.schedule_changed_at)
+//  * cg only: "ไม่ต้องดูแลผู้ป่วยนี้แล้ว" when a patient was taken away from this CG (table cg_releases)
 // The badge = number of unread items. Opening the panel does NOT mark anything read: an item becomes read when
 // it is opened (from the bell, or its page is viewed in any other way), or with "อ่านทั้งหมด". Read state is
 // stored in the database (notification_reads for visits, notification_keys for the CG items, via the
@@ -19,7 +20,7 @@ import { useApp } from './App';
 const MAX = 20;
 const UNREAD_DAYS = 7;
 
-type Item = { key: string; at: number; pin?: boolean; title: string; line: string; when: string; page: [string, string?] };
+type Item = { key: string; at: number; pin?: boolean; title: string; line: string; when: string; page?: [string, string?] };
 
 const fmt = (iso: string) => {
   const z = zonedParts(new Date(iso));
@@ -73,6 +74,15 @@ export function Bell() {
             when: fmt(p.scAt),
             page: ['ptd', p.id],
           });
+      // taken away from me (the patient is no longer visible to me → the item opens nothing)
+      for (const r of W.RL || [])
+        out.push({
+          key: 'rl:' + r.id,
+          at: Date.parse(r.at),
+          title: r.n,
+          line: 'ไม่ต้องดูแลผู้ป่วยนี้แล้ว · ' + (r.to ? 'เปลี่ยนผู้ดูแลเป็น ' + r.to : 'นำออกจากความดูแล') + ' · โดย ' + W.hospName,
+          when: fmt(r.at),
+        });
       // today's appointments (one item per day)
       const T = W.today;
       const todays = W.PT.map((p) => ({ p, r: E.sch(p, 0)[T.TD] || '' })).filter((a) => a.r);
@@ -104,7 +114,7 @@ export function Bell() {
 
   // viewing the item's page from anywhere (calendar, lists, "ดูบันทึก"…) counts as reading it
   // (not today's summary: home is where everyone lands after login)
-  const viewing = x ? items.filter((it) => !it.pin && it.page[0] === pg && it.page[1] === x && isNew(it)).map((it) => it.key) : [];
+  const viewing = x ? items.filter((it) => !it.pin && it.page && it.page[0] === pg && it.page[1] === x && isNew(it)).map((it) => it.key) : [];
   useEffect(() => {
     if (viewing.length) markRead(viewing);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -167,6 +177,7 @@ export function Bell() {
                   className={'bit' + (isNew(it) ? ' un' : '') + (it.pin ? ' pin' : '')}
                   onClick={() => {
                     if (isNew(it)) markRead([it.key]);
+                    if (!it.page) return; // nothing to open (e.g. a patient no longer mine): reading it is all
                     setOpen(false);
                     go(it.page[0], it.page[1]);
                   }}

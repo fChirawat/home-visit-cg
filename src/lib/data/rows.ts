@@ -36,7 +36,9 @@ export type PatientRow = {
   created_at?: string;
 };
 export type TopicRow = { id: string; patient_id: string; position: number; name: string; rounds: string; fields: Field[]; created_at?: string };
-export type TopicDayRow = { topic_id: string; day: string };
+/** owner-requested (migration 0010): a patient was taken away from a CG */
+export type ReleaseRow = { id: string; cg_id: string; facility_id: string; patient_code: string; patient_name: string; to_name: string; created_at: string };
+export type TopicDayRow ={ topic_id: string; day: string };
 export type Legacy = { bp: string; hr: string; tp: string; sy: string; ac: string; nt: string; ev: number };
 export type VisitRow = {
   id: string;
