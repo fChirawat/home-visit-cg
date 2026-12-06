@@ -238,6 +238,11 @@ export class Engine {
     return { c, T: p.tk.map((t, ti) => ({ t, ti })).filter((o) => tdays(o.t, 0).includes(this.TD) && (!c || o.t.s.includes(c))) };
   }
 
+  /** owner-requested: the topics a patient is checked on today in round c ('' = every topic of today). */
+  todayTopics(p: Patient, c: string) {
+    return p.tk.filter((t) => tdays(t, 0).includes(this.TD) && (!c || t.s.includes(c)));
+  }
+
   /** cs(o,d) for month MI */
   cs(p: Patient, d: number, MI: number) {
     const M = this.mon(MI),

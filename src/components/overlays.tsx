@@ -52,6 +52,10 @@ function CmDialog({ id, sel }: { id: string; sel: string | null }) {
   if (!sel) {
     t = 'เลือกผู้ดูแลก่อน';
     b = 'ยืนยัน';
+  } else if (sel === 'NONE') {
+    // owner-requested: take the caretaker off (patient gets no caretaker); a second confirm follows
+    t = `จะนำ ${p.n} ออกจากความดูแลของ ${E.cl(p.g)} (ยังไม่มีผู้ดูแล)`;
+    b = 'นำผู้ดูแลออก';
   } else {
     const n = E.cn(sel);
     if (sel === p.g) {
@@ -64,6 +68,38 @@ function CmDialog({ id, sel }: { id: string; sel: string | null }) {
   }
   const cmSave = async () => {
     if (!sel) return msg('เลือกผู้ดูแลก่อน');
+    if (sel === 'NONE') {
+      const old = E.cl(p.g);
+      G.ov = {
+        k: 'cf',
+        title: 'ยืนยันนำผู้ดูแลออกไหม?',
+        body: (
+          <>
+            <div className="dt">
+              <small>ผู้ป่วย</small>
+              <b>{p.n}</b>
+            </div>
+            <div className="dt">
+              <small>ผู้ดูแลเดิม</small>
+              <b>{old}</b>
+            </div>
+            <div className="dt">
+              <small>หลังนำออก</small>
+              <b>ยังไม่มีผู้ดูแล (CG: ยังไม่มี) จนกว่าจะมอบหมายใหม่</b>
+            </div>
+            {p.g !== 'HOSP' ? <p className="ex">{`${old} จะได้รับแจ้งเตือนว่าไม่ต้องดูแลผู้ป่วยนี้แล้ว`}</p> : null}
+            <p className="ex">บันทึกการเยี่ยมเดิมของผู้ป่วยยังอยู่ครบ</p>
+          </>
+        ),
+        label: 'ยืนยันนำออก',
+        run: async () => {
+          const r = await changeCaretaker(p.id, 'NONE');
+          if (!r.ok) return msg(r.error);
+          msg(`นำผู้ดูแลของ ${p.n} ออกแล้ว`);
+        },
+      };
+      return render();
+    }
     if (sel !== p.g) {
       const r = await changeCaretaker(p.id, sel);
       if (!r.ok) return msg(r.error);
@@ -97,6 +133,25 @@ function CmDialog({ id, sel }: { id: string; sel: string | null }) {
             <em>{`ดูแลอยู่ ${W.PT.filter((x) => x.g === g.c).length} คน`}</em>
           </label>
         ))}
+        {p.g ? (
+          <label className="row cmno" data-extra>
+            <input
+              type="radio"
+              name="cgsel"
+              value="NONE"
+              checked={sel === 'NONE'}
+              onChange={() => {
+                G.ov = { k: 'cm', id, sel: 'NONE' };
+                render();
+              }}
+            />
+            <span>
+              ไม่มีผู้ดูแล (นำผู้ดูแลออก)
+              <small>ผู้ป่วยจะยังไม่มีผู้ดูแลจนกว่าจะมอบหมายใหม่</small>
+            </span>
+            <em></em>
+          </label>
+        ) : null}
         <p id="cmt" className="sm">
           {t}
         </p>

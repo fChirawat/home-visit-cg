@@ -238,6 +238,55 @@
 .cgmv .cgpk .row {
   margin: 0 0 8px;
 }
+/* owner-requested: today's topics under each round + "ดูสิ่งที่ต้องตรวจ" popup (หน้าหลัก รพ.สต.) */
+.tdw {
+  display: block;
+  max-width: 200px;
+  min-width: 140px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tdt {
+  display: block;
+  color: var(--mu);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+.tdb {
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  min-height: 32px;
+  color: var(--tl);
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tdb:hover {
+  text-decoration: underline;
+}
+.tdc .dt small {
+  display: block;
+}
+.tdc fieldset {
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  padding: 12px 16px 16px;
+  min-width: 0;
+}
+.tdc .tdl {
+  font-weight: 700;
+  padding: 0 6px;
+}
+.tdc .ac {
+  gap: 8px;
+  margin: 10px 0;
+}
+.cmno em {
+  display: none;
+}
 /* owner-requested caretaker filter on ข้อมูลผู้ป่วย */
 .cgf {
   align-items: center;

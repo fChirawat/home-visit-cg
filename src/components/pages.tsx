@@ -9,6 +9,7 @@ import { PatientDetail } from './patient';
 import { HCalendar } from './calendar';
 import { AssignPage } from './assign';
 import { RecordPage } from './record';
+import { TodayCheck, roundCode } from './todaycheck';
 
 const ST: [string, string][] = [
   ['', 'ทั้งหมด'],
@@ -141,11 +142,14 @@ function AdminAdd() {
 // ---------------- shared: todayH + latest records ----------------
 function TodayH() {
   const { E, R, go } = useApp();
+  const [tc, setTc] = useState<{ pid: string; c: string } | null>(null); // owner-requested "สิ่งที่ต้องตรวจ" popup (hosp)
   const groups = E.todayH();
   if (!groups.length) return <p className="ex">วันนี้ไม่มีนัดเยี่ยม</p>;
   const five = R === 'cg' || R === 'hosp';
+  const hp = R === 'hosp';
   return (
     <>
+      {tc ? <TodayCheck pid={tc.pid} c0={tc.c} close={() => setTc(null)} /> : null}
       {groups.map(({ k, rows }) => (
         <div className="hpg" key={k}>
           <div className="hpc">{k ? E.cl(k) : 'CG: ยังไม่มี'}</div>
@@ -167,7 +171,21 @@ function TodayH() {
                     </b>
                   ) : null}
                 </td>
-                <td>{a.lab}</td>
+                <td>
+                  {a.lab}
+                  {hp && roundCode(a.lab) ? (
+                    <span className="tdw" data-extra>
+                      <small className="tdt">
+                        {E.todayTopics(a.p, roundCode(a.lab))
+                          .map((t) => t.n)
+                          .join(', ') || 'ไม่มีหัวข้อ'}
+                      </small>
+                      <button className="tdb" onClick={() => setTc({ pid: a.p.id, c: roundCode(a.lab) })}>
+                        ดูสิ่งที่ต้องตรวจ ›
+                      </button>
+                    </span>
+                  ) : null}
+                </td>
                 <td>{a.v ? (a.v.d.split(' · ')[1] || '-') + ' น.' : '-'}</td>
                 <td>
                   <Chip s={a.v ? 'ตรวจแล้ว' : 'รอตรวจ'} />
