@@ -27,6 +27,16 @@ export function Btn({ l, on, s, id, disabled }: { l: ReactNode; on?: () => void;
   );
 }
 
+/** Owner-requested: type a name (or code) to narrow a list of people. data-extra = not in the prototype. */
+export function NameQ({ v, ph, on }: { v: string; ph: string; on: (v: string) => void }) {
+  return <input className="nmq" data-extra type="search" placeholder={ph} aria-label={ph} value={v} onChange={(e) => on(e.target.value)} />;
+}
+/** true when any of the texts contains the typed query (case-insensitive; empty query = everything) */
+export const nameHit = (q: string, ...s: string[]) => {
+  const k = q.trim().toLowerCase();
+  return !k || s.some((x) => x.toLowerCase().includes(k));
+};
+
 export const Chip = ({ s }: { s: string }) => <span className={'chip ' + (CL[s] || '')}>{s}</span>;
 
 export const St = ({ l, n }: { l: string; n: ReactNode }) => (
@@ -61,7 +71,21 @@ export function PwFields({ ids, l1, l2 }: { ids: [string, string | null, string]
 }
 
 /** fl(l,id,t,ph). `pf` = the Reference's enhance(): prefix <select> injected beside the input. */
-export function Fl({ l, id, t = 'text', ph = '', pf, dv }: { l: ReactNode; id: string; t?: string; ph?: string; pf?: boolean; dv?: string }) {
+export function Fl({
+  l,
+  id,
+  t = 'text',
+  ph = '',
+  pf,
+  dv,
+}: {
+  l: ReactNode;
+  id: string;
+  t?: string;
+  ph?: string;
+  pf?: boolean;
+  dv?: string;
+}) {
   if (pf) {
     const [p, r] = sp(dv || '');
     return (

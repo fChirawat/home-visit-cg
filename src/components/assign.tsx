@@ -6,7 +6,7 @@ import { nd, tdays } from '@/lib/domain/engine';
 import type { Patient, Topic } from '@/lib/domain/types';
 import { assignCaretaker } from '@/app/actions';
 import { useApp } from './App';
-import { Btn, Head, msg } from './ui';
+import { Btn, Head, msg, NameQ, nameHit } from './ui';
 import { DnHead, Mtabs, Spans } from './patient';
 import { pmOpen } from './wizard';
 
@@ -82,8 +82,13 @@ export function AssignPage() {
   const go1 = () => {
     if (!G.selP.length) return msg('เลือกผู้ป่วยอย่างน้อย 1 คน');
     G.STEP = 2;
+    G.AQ = '';
     render();
   };
+  // owner: the caretaker list narrows by the typed name / code; the chosen one always stays visible
+  const cgOpts = [{ c: 'HOSP', n: 'รพ.สต. (ดูแลเอง)' }, ...W.CGS].filter(
+    (g) => g.c === G.selC || nameHit(G.AQ, g.n, g.c === 'HOSP' ? '' : g.c),
+  );
   const go2 = () => {
     if (!G.selC) return msg('เลือกผู้ดูแล 1 คน');
     G.MI = 0;
@@ -176,7 +181,20 @@ export function AssignPage() {
       <>
         <div className="card">
           <h2>เลือกผู้ดูแล (1 คน)</h2>
-          {[{ c: 'HOSP', n: 'รพ.สต. (ดูแลเอง)' }, ...W.CGS].map((g) => (
+          <NameQ
+            v={G.AQ}
+            ph="พิมพ์ชื่อหรือรหัส CG"
+            on={(v) => {
+              G.AQ = v;
+              render();
+            }}
+          />
+          {cgOpts.length ? null : (
+            <p className="ex" data-extra>
+              ไม่พบรายชื่อ
+            </p>
+          )}
+          {cgOpts.map((g) => (
             <label key={g.c} className={'row ' + (G.selC === g.c ? 'sel' : '')}>
               <input
                 type="radio"

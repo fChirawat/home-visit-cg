@@ -23,7 +23,7 @@ export type PMState = {
 export type Ov =
   | null
   | { k: 'cf'; title: string; body: React.ReactNode; label: string; run: () => void | Promise<void>; one?: boolean /* no ยกเลิก (info dialog) */ }
-  | { k: 'cm'; id: string; sel: string | null }
+  | { k: 'cm'; id: string; sel: string | null; q?: string }
   | { k: 'hpop' }
   | { k: 'ppop' };
 
@@ -56,7 +56,8 @@ export type G = {
   HFCs: string[]; // owner-requested multi-select calendar filters (CG / patients)
   HFPs: string[];
   HFM: '' | 'c' | 'p'; // owner: the filter panel first asks "CG or ผู้ป่วย", then lists only that kind
-  HFQ: string; // owner: name typed in the calendar filter list
+  HFQ: string;
+  AQ: string; // owner: name typed on มอบหมายงาน step 2 (เลือกผู้ดูแล) // owner: name typed in the calendar filter list
   HFO: boolean;
   PK: string;
   TS: number;
@@ -85,6 +86,7 @@ export const initialG = (): G => ({
   HFPs: [],
   HFM: '',
   HFQ: '',
+  AQ: '',
   HFO: false,
   PK: '',
   TS: 0,

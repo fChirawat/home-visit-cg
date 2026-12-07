@@ -1,7 +1,7 @@
 'use client';
 import { changeCaretaker } from '@/app/actions';
 import { useApp } from './App';
-import { Btn, msg } from './ui';
+import { Btn, msg, NameQ, nameHit } from './ui';
 import { HpopDialog } from './calendar';
 import { PpopDialog } from './patient';
 
@@ -29,23 +29,23 @@ export function OvLayer() {
               }}
             />
             {o.one ? null : (
-            <Btn
-              l="ยกเลิก"
-              on={() => {
-                G.ov = null;
-                render();
-              }}
-              s
-            />
+              <Btn
+                l="ยกเลิก"
+                on={() => {
+                  G.ov = null;
+                  render();
+                }}
+                s
+              />
             )}
           </div>
         </div>
       </div>
     );
-  return <CmDialog id={o.id} sel={o.sel} />;
+  return <CmDialog id={o.id} sel={o.sel} q={o.q || ''} />;
 }
 
-function CmDialog({ id, sel }: { id: string; sel: string | null }) {
+function CmDialog({ id, sel, q }: { id: string; sel: string | null; q: string }) {
   const { E, W, G, render } = useApp();
   const p = W.PT.find((z) => z.id === id)!;
   let t: string, b: string;
@@ -108,12 +108,23 @@ function CmDialog({ id, sel }: { id: string; sel: string | null }) {
     G.ov = null;
     render();
   };
-  const list = [{ c: 'HOSP', n: 'รพ.สต. (ดูแลเอง)' }, ...W.CGS];
+  // owner: type a name / CG code to narrow the list; the chosen and the current caretaker always stay visible
+  const list = [{ c: 'HOSP', n: 'รพ.สต. (ดูแลเอง)' }, ...W.CGS].filter(
+    (g) => g.c === sel || g.c === p.g || nameHit(q, g.n, g.c === 'HOSP' ? '' : g.c),
+  );
   return (
     <div className="mod" role="dialog" aria-modal="true">
       <div className="dlg" style={{ width: '100%', maxWidth: 480 }}>
         <h3>เลือกผู้ดูแล</h3>
         <p className="ex">{`ผู้ป่วย: ${p.n} · ปัจจุบัน: ${p.g ? E.cn(p.g) : 'ยังไม่มี CG'}`}</p>
+        <NameQ
+          v={q}
+          ph="พิมพ์ชื่อหรือรหัส CG"
+          on={(v) => {
+            G.ov = { k: 'cm', id, sel, q: v };
+            render();
+          }}
+        />
         {list.map((g) => (
           <label className="row" key={g.c}>
             <input
@@ -122,7 +133,7 @@ function CmDialog({ id, sel }: { id: string; sel: string | null }) {
               value={g.c}
               checked={sel === g.c}
               onChange={() => {
-                G.ov = { k: 'cm', id, sel: g.c };
+                G.ov = { k: 'cm', id, sel: g.c, q };
                 render();
               }}
             />
@@ -141,7 +152,7 @@ function CmDialog({ id, sel }: { id: string; sel: string | null }) {
               value="NONE"
               checked={sel === 'NONE'}
               onChange={() => {
-                G.ov = { k: 'cm', id, sel: 'NONE' };
+                G.ov = { k: 'cm', id, sel: 'NONE', q };
                 render();
               }}
             />

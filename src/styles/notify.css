@@ -314,6 +314,12 @@
   font-weight: 700;
   font-size: 0.9em;
 }
+/* owner-requested name search on เลือกผู้ดูแล (มอบหมายงาน step 2 + patient page dialog) */
+.nmq {
+  display: block;
+  width: 100%;
+  margin: 4px 0 10px;
+}
 .hflt .hfs {
   display: flex;
   flex-wrap: wrap;
