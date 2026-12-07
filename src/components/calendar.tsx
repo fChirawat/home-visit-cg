@@ -85,6 +85,18 @@ export function HCalendar() {
     G.HFPs = G.HFPs.includes(id) ? G.HFPs.filter((x) => x !== id) : [...G.HFPs, id];
     render();
   };
+  // owner: the ticked names sit on top as chips with × (always visible, even while searching) so they are easy to take off
+  const chips = (L: { k: string; n: string }[], off: (k: string) => void) =>
+    L.length ? (
+      <div className="hfs">
+        {L.map((o) => (
+          <button type="button" className="hfc" key={o.k} aria-label={`เอา ${o.n} ออก`} onClick={() => off(o.k)}>
+            {o.n}
+            <span aria-hidden="true">×</span>
+          </button>
+        ))}
+      </div>
+    ) : null;
   const hMI = (n: number) => {
     G.MI = n;
     G.HSD = 0;
@@ -163,6 +175,10 @@ export function HCalendar() {
               {mode !== 'c' ? null : (
                 <fieldset className="hfm" data-extra>
                   <legend>{`CG${G.HFCs.length ? ` (เลือก ${G.HFCs.length})` : ' · ทั้งหมด'}`}</legend>
+                  {chips(
+                    G.HFCs.map((g) => ({ k: g, n: E.cn(g) })),
+                    tgC,
+                  )}
                   {qBox('พิมพ์ชื่อ CG')}
                   <div className="hfl">
                     {cgs.filter((g) => hit(E.cn(g))).length ? (
@@ -183,6 +199,10 @@ export function HCalendar() {
               {mode !== 'p' ? null : (
                 <fieldset className="hfm" data-extra>
                   <legend>{`ผู้ป่วย${G.HFPs.length ? ` (เลือก ${G.HFPs.length})` : ' · ทั้งหมด'}`}</legend>
+                  {chips(
+                    G.HFPs.map((id) => ({ k: id, n: W.PT.find((p) => p.id === id)?.n || id })),
+                    tgP,
+                  )}
                   {pts.length ? qBox('พิมพ์ชื่อผู้ป่วย') : null}
                   <div className="hfl">
                     {!pts.length ? (

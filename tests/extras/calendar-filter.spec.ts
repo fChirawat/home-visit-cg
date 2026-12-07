@@ -54,7 +54,14 @@ for (const width of [1100, 390]) {
     await expect(pt.locator('label')).toHaveCount(1);
     await pt.getByText('นายคำปัน สุขใจ', { exact: true }).click();
     await expect(pt.locator('legend')).toHaveText('ผู้ป่วย (เลือก 2)');
+    // ticked names show on top as chips (even the one hidden by the search); × takes one off
+    await expect(pt.locator('.hfc')).toHaveText(['นางสมพร ใจดี×', 'นายคำปัน สุขใจ×']);
+    await pt.getByRole('button', { name: 'เอา นางสมพร ใจดี ออก' }).click();
+    await expect(pt.locator('legend')).toHaveText('ผู้ป่วย (เลือก 1)');
+    await expect(pt.locator('.hfc')).toHaveText(['นายคำปัน สุขใจ×']);
     await pt.locator('input.hfq').fill('');
+    await pt.getByText('นางสมพร ใจดี', { exact: true }).click();
+    await expect(pt.locator('legend')).toHaveText('ผู้ป่วย (เลือก 2)');
     await expect(page.locator('.hcal .hdy.today em')).toHaveText('2/4 งาน');
     await expect(page.getByRole('button', { name: /^ตัวกรอง \(กำลังใช้\)/ })).toBeVisible();
     // the day popup follows the filter (close the panel first: on a phone it covers the grid)
