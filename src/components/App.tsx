@@ -114,7 +114,7 @@ export function App({ pg, x }: { pg: string; x?: string | null }) {
     },
     go: (p, c) => {
       const { pg: pg0, x: x0 } = cur.current;
-      if (R && pg0) G.NH.push({ R, pg: pg0, x: x0, MI: G.MI, HM: G.HM, HD: G.HD, SDD: G.SDD, HSD: G.HSD, HFC: G.HFC, HFP: G.HFP, TS: G.TS, PK: G.PK, url: location.pathname });
+      if (R && pg0) G.NH.push({ R, pg: pg0, x: x0, MI: G.MI, HM: G.HM, HD: G.HD, SDD: G.SDD, HSD: G.HSD, HFC: G.HFC, HFP: G.HFP, HFCs: G.HFCs, HFPs: G.HFPs, TS: G.TS, PK: G.PK, url: location.pathname });
       if (G.NH.length > 30) G.NH.shift();
       G.HSD = 0;
       G.F = { q: '', s: '' };
@@ -272,6 +272,8 @@ function restore(G: G, s: Snap) {
   G.HSD = s.HSD;
   G.HFC = s.HFC;
   G.HFP = s.HFP;
+  G.HFCs = s.HFCs || [];
+  G.HFPs = s.HFPs || [];
   G.TS = s.TS;
   G.PK = s.PK;
   G.ED = {};

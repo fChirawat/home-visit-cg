@@ -287,6 +287,53 @@
 .cmno em {
   display: none;
 }
+/* owner-requested: calendar filter ticks several CGs / patients (the prototype's single selects are data-ref) */
+.hflt label[data-ref] {
+  display: none;
+}
+.hflt .hfm {
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  margin: 0;
+  padding: 6px 10px 8px;
+  min-width: 0;
+}
+.hflt .hfm legend {
+  padding: 0 4px;
+  font-weight: 700;
+  font-size: 0.9em;
+}
+.hflt .hfl {
+  display: grid;
+  align-content: start;
+  grid-auto-rows: min-content;
+  max-height: 220px;
+  overflow: auto;
+}
+.hflt .hfl label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 6px 2px;
+  cursor: pointer;
+  white-space: normal;
+}
+.hflt .hfl input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--tl);
+}
+.hflt .hfl small {
+  color: var(--mu);
+}
+.hflt .ac:has(.hfm) {
+  width: 300px;
+}
 /* owner-requested caretaker filter on ข้อมูลผู้ป่วย */
 .cgf {
   align-items: center;

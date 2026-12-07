@@ -38,6 +38,8 @@ export type Snap = {
   HSD: number;
   HFC: string;
   HFP: string;
+  HFCs?: string[];
+  HFPs?: string[];
   TS: number;
   PK: string;
   url: string;
@@ -51,6 +53,8 @@ export type G = {
   HSD: number;
   HFC: string;
   HFP: string;
+  HFCs: string[]; // owner-requested multi-select calendar filters (CG / patients)
+  HFPs: string[];
   HFO: boolean;
   PK: string;
   TS: number;
@@ -75,6 +79,8 @@ export const initialG = (): G => ({
   HSD: 0,
   HFC: '',
   HFP: '',
+  HFCs: [],
+  HFPs: [],
   HFO: false,
   PK: '',
   TS: 0,

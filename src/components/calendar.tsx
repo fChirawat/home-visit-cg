@@ -30,17 +30,36 @@ function HRow({ a, L }: { a: Appt; L: Appt[] }) {
   );
 }
 
+/** hAppts + the owner-requested multi-select filters (several CGs / patients at once; empty list = all). */
+function appts(E: ReturnType<typeof useApp>['E'], G: ReturnType<typeof useApp>['G'], MI: number) {
+  return E.hAppts(MI, G.HFC, G.HFP).filter(
+    (a) => (!G.HFCs.length || G.HFCs.includes(a.p.g)) && (!G.HFPs.length || G.HFPs.includes(a.p.id)),
+  );
+}
+
 /** hosp.sc (also hosp.rv) and cg.sc (also cg.hs): the CG variant has no 'มอบหมายงาน' button and no CG filter. */
 export function HCalendar() {
   const { E, G, R, W, render, go } = useApp();
   const MI = G.MI,
     M = E.mon(MI),
-    L = E.hAppts(MI, G.HFC, G.HFP),
+    L = appts(E, G, MI),
     by: Record<number, Appt[]> = {};
   L.forEach((a) => (by[a.d] = by[a.d] || []).push(a));
   const first = E.first(MI),
     cgs = [...new Set(W.PT.map((p) => p.g).filter(Boolean))],
-    on = !!(G.HFC || G.HFP);
+    on = !!(G.HFC || G.HFP || G.HFCs.length || G.HFPs.length);
+  // patients offered by the multi-select: own patients for a CG; for hosp narrowed by the ticked CGs
+  const pts = W.PT.filter((p) => (R !== 'cg' || p.g === W.me) && (!G.HFCs.length || G.HFCs.includes(p.g)));
+  const tgC = (g: string) => {
+    G.HFCs = G.HFCs.includes(g) ? G.HFCs.filter((x) => x !== g) : [...G.HFCs, g];
+    // drop ticked patients that no longer belong to a ticked CG
+    if (G.HFCs.length) G.HFPs = G.HFPs.filter((id) => W.PT.some((p) => p.id === id && G.HFCs.includes(p.g)));
+    render();
+  };
+  const tgP = (id: string) => {
+    G.HFPs = G.HFPs.includes(id) ? G.HFPs.filter((x) => x !== id) : [...G.HFPs, id];
+    render();
+  };
   const hMI = (n: number) => {
     G.MI = n;
     G.HSD = 0;
@@ -64,6 +83,8 @@ export function HCalendar() {
     else {
       G.HFC = '';
       G.HFP = '';
+      G.HFCs = [];
+      G.HFPs = [];
     }
     render();
   };
@@ -90,8 +111,37 @@ export function HCalendar() {
               s
             />
             <div className="ac" hidden={!G.HFO}>
+              {/* owner-requested: tick several CGs / patients (the prototype's single selects below stay for the prototype comparison only) */}
               {isCg ? null : (
-                <label>
+                <fieldset className="hfm" data-extra>
+                  <legend>{`CG${G.HFCs.length ? ` (เลือก ${G.HFCs.length})` : ' · ทั้งหมด'}`}</legend>
+                  <div className="hfl">
+                    {cgs.map((g) => (
+                      <label key={g}>
+                        <input type="checkbox" checked={G.HFCs.includes(g)} onChange={() => tgC(g)} />
+                        <span>{E.cn(g)}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <fieldset className="hfm" data-extra>
+                <legend>{`ผู้ป่วย${G.HFPs.length ? ` (เลือก ${G.HFPs.length})` : ' · ทั้งหมด'}`}</legend>
+                <div className="hfl">
+                  {pts.length ? (
+                    pts.map((p) => (
+                      <label key={p.id}>
+                        <input type="checkbox" checked={G.HFPs.includes(p.id)} onChange={() => tgP(p.id)} />
+                        <span>{p.n}</span>
+                      </label>
+                    ))
+                  ) : (
+                    <small>ไม่มีผู้ป่วย</small>
+                  )}
+                </div>
+              </fieldset>
+              {isCg ? null : (
+                <label data-ref>
                   {'CG '}
                   <select value={G.HFC} onChange={(e) => hF('c', e.target.value)}>
                     <option value="">ทั้งหมด</option>
@@ -103,7 +153,7 @@ export function HCalendar() {
                   </select>
                 </label>
               )}
-              <label>
+              <label data-ref>
                 {'ผู้ป่วย '}
                 <select value={G.HFP} onChange={(e) => hF('p', e.target.value)}>
                   <option value="">ทั้งหมด</option>
@@ -164,7 +214,7 @@ export function HpopDialog() {
   if (!G.HSD) return null;
   const MI = G.MI,
     M = E.mon(MI),
-    A = E.hAppts(MI, G.HFC, G.HFP).filter((a) => a.d === G.HSD);
+    A = appts(E, G, MI).filter((a) => a.d === G.HSD);
   const g: Record<string, Record<string, { p: Appt['p']; r: Appt[] }>> = {};
   A.forEach((a) => {
     const k = a.p.g || '';
