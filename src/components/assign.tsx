@@ -162,7 +162,26 @@ export function AssignPage() {
       <>
         <div className="card">
           <h2>เลือกผู้ป่วย (เลือกได้หลายคน)</h2>
-          {W.PT.map((p) => (
+          {/* owner: type a name / patient code to narrow the list; ticks hidden by the search stay ticked (the bar above lists them) */}
+          <NameQ
+            v={G.APQ}
+            ph="พิมพ์ชื่อหรือรหัสผู้ป่วย"
+            on={(v) => {
+              G.APQ = v;
+              render();
+            }}
+          />
+          {G.selP.length ? (
+            <p className="ex aps" data-extra>
+              {`เลือกแล้ว ${G.selP.length} คน: ${G.selP.map((id) => W.PT.find((p) => p.id === id)?.n || id).join(', ')}`}
+            </p>
+          ) : null}
+          {W.PT.some((p) => nameHit(G.APQ, p.n, p.id)) ? null : (
+            <p className="ex" data-extra>
+              ไม่พบรายชื่อ
+            </p>
+          )}
+          {W.PT.filter((p) => nameHit(G.APQ, p.n, p.id)).map((p) => (
             <label key={p.id} className={'row ' + (G.selP.includes(p.id) ? 'sel' : '')}>
               <input type="checkbox" checked={G.selP.includes(p.id)} onChange={() => tp(p.id)} />
               <span>

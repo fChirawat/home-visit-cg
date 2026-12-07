@@ -37,6 +37,35 @@ for (const width of [1100, 390]) {
   });
 }
 
+for (const width of [1100, 390]) {
+  test(`มอบหมายงาน step 1: type to find patients (${width}px)`, async ({ browser, baseURL }) => {
+    const { ctx, page } = await start(browser, baseURL!, 'app', width, X);
+    await login(page, 'hosp');
+    await page.goto('/hosp/assign');
+    const rows = page.locator('.card label.row');
+    const all = await rows.count();
+    const q = page.getByRole('searchbox', { name: 'พิมพ์ชื่อหรือรหัสผู้ป่วย' });
+    await q.pressSequentially('สมพร'); // key by key: the box keeps focus
+    await expect(rows).toHaveCount(1);
+    await rows.first().click();
+    // by patient code; the earlier tick (now hidden) stays ticked and is listed
+    await q.fill('PT002');
+    await expect(rows).toHaveCount(1);
+    await rows.first().click();
+    await expect(page.locator('.aps')).toHaveText(/^เลือกแล้ว 2 คน: นางสมพร ใจดี, /);
+    await q.fill('zzz');
+    await expect(rows).toHaveCount(0);
+    await expect(page.locator('.card')).toContainText('ไม่พบรายชื่อ');
+    await q.fill('');
+    await expect(rows).toHaveCount(all);
+    await expect(page.locator('.card label.row.sel')).toHaveCount(2);
+    await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+    await expect(page.locator('.sm').first()).toContainText('นางสมพร ใจดี');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await ctx.close();
+  });
+}
+
 test('มอบหมายงาน step 2: nothing matches → ไม่พบรายชื่อ', async ({ browser, baseURL }) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');

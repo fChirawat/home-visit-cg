@@ -57,7 +57,8 @@ export type G = {
   HFPs: string[];
   HFM: '' | 'c' | 'p'; // owner: the filter panel first asks "CG or ผู้ป่วย", then lists only that kind
   HFQ: string;
-  AQ: string; // owner: name typed on มอบหมายงาน step 2 (เลือกผู้ดูแล) // owner: name typed in the calendar filter list
+  AQ: string;
+  APQ: string; // owner: name typed on มอบหมายงาน step 1 (เลือกผู้ป่วย) // owner: name typed on มอบหมายงาน step 2 (เลือกผู้ดูแล) // owner: name typed in the calendar filter list
   HFO: boolean;
   PK: string;
   TS: number;
@@ -87,6 +88,7 @@ export const initialG = (): G => ({
   HFM: '',
   HFQ: '',
   AQ: '',
+  APQ: '',
   HFO: false,
   PK: '',
   TS: 0,
