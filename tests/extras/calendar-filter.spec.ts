@@ -24,6 +24,15 @@ for (const width of [1100, 390]) {
     await kind.getByRole('button', { name: 'CG', exact: true }).click();
     await expect(list).toHaveCount(1);
     await expect(list.locator('legend')).toHaveText('CG · ทั้งหมด');
+    // typing a name narrows the list (typed key by key: the box keeps focus)
+    const q = list.locator('input.hfq');
+    await q.pressSequentially('อารีย์');
+    await expect(list.locator('label')).toHaveCount(1);
+    await expect(list.locator('label')).toHaveText('นางอารีย์ สุขใจ');
+    await q.pressSequentially('xyz');
+    await expect(list).toContainText('ไม่พบรายชื่อ');
+    await q.fill('');
+    expect(await list.locator('label').count()).toBeGreaterThan(1);
     await list.getByText('นางสาวสายใจ ใจดี', { exact: true }).click();
     const one = await todayCount(page);
     await list.getByText('นางอารีย์ สุขใจ', { exact: true }).click();
@@ -40,8 +49,12 @@ for (const width of [1100, 390]) {
     const names = await pt.locator('label span').allInnerTexts();
     expect(names).toEqual(expect.arrayContaining(['นางบัวคำ แสงดี', 'นางสมพร ใจดี', 'นายคำปัน สุขใจ', 'นายแก้ว สุขใจ']));
     await pt.getByText('นางสมพร ใจดี', { exact: true }).click();
+    // search keeps earlier ticks that are out of view
+    await pt.locator('input.hfq').pressSequentially('คำปัน');
+    await expect(pt.locator('label')).toHaveCount(1);
     await pt.getByText('นายคำปัน สุขใจ', { exact: true }).click();
     await expect(pt.locator('legend')).toHaveText('ผู้ป่วย (เลือก 2)');
+    await pt.locator('input.hfq').fill('');
     await expect(page.locator('.hcal .hdy.today em')).toHaveText('2/4 งาน');
     await expect(page.getByRole('button', { name: /^ตัวกรอง \(กำลังใช้\)/ })).toBeVisible();
     // the day popup follows the filter (close the panel first: on a phone it covers the grid)

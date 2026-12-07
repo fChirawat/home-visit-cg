@@ -56,6 +56,7 @@ export type G = {
   HFCs: string[]; // owner-requested multi-select calendar filters (CG / patients)
   HFPs: string[];
   HFM: '' | 'c' | 'p'; // owner: the filter panel first asks "CG or ผู้ป่วย", then lists only that kind
+  HFQ: string; // owner: name typed in the calendar filter list
   HFO: boolean;
   PK: string;
   TS: number;
@@ -83,6 +84,7 @@ export const initialG = (): G => ({
   HFCs: [],
   HFPs: [],
   HFM: '',
+  HFQ: '',
   HFO: false,
   PK: '',
   TS: 0,

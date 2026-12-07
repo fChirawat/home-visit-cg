@@ -58,8 +58,25 @@ export function HCalendar() {
     // one kind at a time: switching drops the other kind's ticks
     if (m === 'c') G.HFPs = [];
     else G.HFCs = [];
+    G.HFQ = '';
     render();
   };
+  // owner: type a name to narrow the checklist (ticks that are filtered out of view stay ticked)
+  const q = G.HFQ.trim().toLowerCase();
+  const hit = (s: string) => !q || s.toLowerCase().includes(q);
+  const qBox = (ph: string) => (
+    <input
+      className="hfq"
+      type="search"
+      placeholder={ph}
+      aria-label={ph}
+      value={G.HFQ}
+      onChange={(e) => {
+        G.HFQ = e.target.value;
+        render();
+      }}
+    />
+  );
   const tgC = (g: string) => {
     G.HFCs = G.HFCs.includes(g) ? G.HFCs.filter((x) => x !== g) : [...G.HFCs, g];
     render();
@@ -94,6 +111,7 @@ export function HCalendar() {
       G.HFCs = [];
       G.HFPs = [];
       G.HFM = '';
+      G.HFQ = '';
     }
     render();
   };
@@ -145,29 +163,41 @@ export function HCalendar() {
               {mode !== 'c' ? null : (
                 <fieldset className="hfm" data-extra>
                   <legend>{`CG${G.HFCs.length ? ` (เลือก ${G.HFCs.length})` : ' · ทั้งหมด'}`}</legend>
+                  {qBox('พิมพ์ชื่อ CG')}
                   <div className="hfl">
-                    {cgs.map((g) => (
-                      <label key={g}>
-                        <input type="checkbox" checked={G.HFCs.includes(g)} onChange={() => tgC(g)} />
-                        <span>{E.cn(g)}</span>
-                      </label>
-                    ))}
+                    {cgs.filter((g) => hit(E.cn(g))).length ? (
+                      cgs
+                        .filter((g) => hit(E.cn(g)))
+                        .map((g) => (
+                          <label key={g}>
+                            <input type="checkbox" checked={G.HFCs.includes(g)} onChange={() => tgC(g)} />
+                            <span>{E.cn(g)}</span>
+                          </label>
+                        ))
+                    ) : (
+                      <small>ไม่พบรายชื่อ</small>
+                    )}
                   </div>
                 </fieldset>
               )}
               {mode !== 'p' ? null : (
                 <fieldset className="hfm" data-extra>
                   <legend>{`ผู้ป่วย${G.HFPs.length ? ` (เลือก ${G.HFPs.length})` : ' · ทั้งหมด'}`}</legend>
+                  {pts.length ? qBox('พิมพ์ชื่อผู้ป่วย') : null}
                   <div className="hfl">
-                    {pts.length ? (
-                      pts.map((p) => (
-                        <label key={p.id}>
-                          <input type="checkbox" checked={G.HFPs.includes(p.id)} onChange={() => tgP(p.id)} />
-                          <span>{p.n}</span>
-                        </label>
-                      ))
-                    ) : (
+                    {!pts.length ? (
                       <small>ไม่มีผู้ป่วย</small>
+                    ) : pts.some((p) => hit(p.n)) ? (
+                      pts
+                        .filter((p) => hit(p.n))
+                        .map((p) => (
+                          <label key={p.id}>
+                            <input type="checkbox" checked={G.HFPs.includes(p.id)} onChange={() => tgP(p.id)} />
+                            <span>{p.n}</span>
+                          </label>
+                        ))
+                    ) : (
+                      <small>ไม่พบรายชื่อ</small>
                     )}
                   </div>
                 </fieldset>

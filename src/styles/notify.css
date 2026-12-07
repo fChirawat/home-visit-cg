@@ -314,6 +314,12 @@
   font-weight: 700;
   font-size: 0.9em;
 }
+.hflt .hfq {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 2px 0 6px;
+}
 .hflt .hfl {
   display: grid;
   align-content: start;
