@@ -53,7 +53,8 @@ export function HCalendar() {
   const tgC = (g: string) => {
     G.HFCs = G.HFCs.includes(g) ? G.HFCs.filter((x) => x !== g) : [...G.HFCs, g];
     // drop ticked patients that no longer belong to a ticked CG
-    if (G.HFCs.length) G.HFPs = G.HFPs.filter((id) => W.PT.some((p) => p.id === id && G.HFCs.includes(p.g)));
+    // (no CG ticked → the patient list is hidden, so no patient tick may stay active)
+    G.HFPs = G.HFPs.filter((id) => W.PT.some((p) => p.id === id && G.HFCs.includes(p.g)));
     render();
   };
   const tgP = (id: string) => {
@@ -128,7 +129,10 @@ export function HCalendar() {
               <fieldset className="hfm" data-extra>
                 <legend>{`ผู้ป่วย${G.HFPs.length ? ` (เลือก ${G.HFPs.length})` : ' · ทั้งหมด'}`}</legend>
                 <div className="hfl">
-                  {pts.length ? (
+                  {/* owner: hosp sees patient names only after ticking a CG (not every patient at once) */}
+                  {!isCg && !G.HFCs.length ? (
+                    <small className="hfh">เลือก CG ก่อน จึงจะแสดงรายชื่อผู้ป่วย</small>
+                  ) : pts.length ? (
                     pts.map((p) => (
                       <label key={p.id}>
                         <input type="checkbox" checked={G.HFPs.includes(p.id)} onChange={() => tgP(p.id)} />

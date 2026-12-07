@@ -18,6 +18,9 @@ for (const width of [1100, 390]) {
     // the prototype's single selects are not shown in the app
     await expect(page.locator('.hflt select').first()).toBeHidden();
     await expect(cg.locator('legend')).toHaveText('CG · ทั้งหมด');
+    // no patient names until a CG is ticked
+    await expect(pt.locator('label')).toHaveCount(0);
+    await expect(pt).toContainText('เลือก CG ก่อน จึงจะแสดงรายชื่อผู้ป่วย');
     await cg.getByText('นางสาวสายใจ ใจดี', { exact: true }).click();
     const one = await todayCount(page);
     await cg.getByText('นางอารีย์ สุขใจ', { exact: true }).click();
@@ -43,6 +46,12 @@ for (const width of [1100, 390]) {
     await page.getByRole('button', { name: /^ตัวกรอง/ }).click();
     await cg.getByText('นางอารีย์ สุขใจ', { exact: true }).click();
     await expect(pt.locator('legend')).toHaveText('ผู้ป่วย (เลือก 1)');
+    // un-ticking the last CG hides the names again (and drops their ticks)
+    await cg.getByText('นางสาวสายใจ ใจดี', { exact: true }).click();
+    await expect(pt.locator('label')).toHaveCount(0);
+    await expect(pt.locator('legend')).toHaveText('ผู้ป่วย · ทั้งหมด');
+    expect(await todayCount(page)).toBe(all);
+    await cg.getByText('นางอารีย์ สุขใจ', { exact: true }).click();
     await page.getByRole('button', { name: 'ล้างตัวกรอง', exact: true }).click();
     expect(await todayCount(page)).toBe(all);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
