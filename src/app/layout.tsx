@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import '@/styles/globals.css';
 import '@/styles/loading.css';
 import '@/styles/notify.css';
+import '@/styles/mobile.css';
 import { LoadingBar } from '@/components/LoadingBar';
 import { LinkForward } from '@/components/SetPassword';
 

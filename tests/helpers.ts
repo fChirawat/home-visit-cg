@@ -25,6 +25,8 @@ export const stripDates = (s: string) => s.replace(/(· )20 พ\.ย\. 2569(?! �
 export async function hideExtras(ctx: BrowserContext) {
   await ctx.addInitScript(() => {
     const add = () => {
+      // owner-requested phone layout (src/styles/mobile.css) is off for the prototype comparison
+      document.documentElement?.setAttribute('data-noextra', '');
       if (document.getElementById('__hide_extras')) return;
       const s = document.createElement('style');
       s.id = '__hide_extras';
