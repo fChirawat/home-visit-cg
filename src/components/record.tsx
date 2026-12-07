@@ -69,6 +69,37 @@ export function RecordPage() {
     );
     setInv(iv);
     if (bad) return msg('กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
+    // owner: the confirm dialog lists what was filled in, grouped by topic (same wording as the saved visit)
+    const shown = (k: string, raw: string | boolean, u?: string) => {
+      let v = k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
+      if (k === 'num' && v && u) v += ' ' + u;
+      return v || '-';
+    };
+    const filled = sp.T.filter((o) => (o.t.f || []).length).map((o) => (
+      <div className="dt cfa" data-extra key={'a' + o.ti}>
+        <small>{o.t.n}</small>
+        {(o.t.f || []).map((f, fi) => {
+          const v = shown(f.k, cur('f_' + o.ti + '_' + fi, f.k), f.u);
+          return (
+            <div key={fi}>
+              <b>{f.l}</b>
+              {f.k === 'sign' && v !== '-' ? (
+                <>
+                  {': '}
+                  <img
+                    alt="ลายเซ็น"
+                    src={v}
+                    style={{ display: 'block', maxWidth: 200, background: '#fff', border: '1px solid var(--bd)', borderRadius: 8 }}
+                  />
+                </>
+              ) : (
+                ': ' + v
+              )}
+            </div>
+          );
+        })}
+      </div>
+    ));
     cf(
       'ยืนยันส่งผลการเยี่ยมไหม?',
       <>
@@ -80,6 +111,12 @@ export function RecordPage() {
           <small>หัวข้อที่บันทึก</small>
           {`${sp.T.length} หัวข้อ`}
         </div>
+        {filled.length ? (
+          <p className="ex" data-extra style={{ margin: '8px 0 0' }}>
+            ข้อมูลที่กรอก
+          </p>
+        ) : null}
+        {filled}
         <div className="dt">
           <small>สถานะจะเปลี่ยนเป็น</small>
           <b>ตรวจแล้ว</b>
