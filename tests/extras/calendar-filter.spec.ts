@@ -13,24 +13,32 @@ for (const width of [1100, 390]) {
     await page.goto('/hosp/calendar');
     const all = await todayCount(page); // '4/8 งาน'
     await page.getByRole('button', { name: /^ตัวกรอง/ }).click();
-    const cg = page.locator('.hfm').nth(0);
-    const pt = page.locator('.hfm').nth(1);
+    const kind = page.locator('.hfk');
+    const list = page.locator('.hfm');
     // the prototype's single selects are not shown in the app
     await expect(page.locator('.hflt select').first()).toBeHidden();
-    await expect(cg.locator('legend')).toHaveText('CG · ทั้งหมด');
-    // no patient names until a CG is ticked
-    await expect(pt.locator('label')).toHaveCount(0);
-    await expect(pt).toContainText('เลือก CG ก่อน จึงจะแสดงรายชื่อผู้ป่วย');
-    await cg.getByText('นางสาวสายใจ ใจดี', { exact: true }).click();
+    // first choose what to filter by: no names yet
+    await expect(kind).toContainText('กรองตาม');
+    await expect(list).toHaveCount(0);
+    // CG → only the CG list
+    await kind.getByRole('button', { name: 'CG', exact: true }).click();
+    await expect(list).toHaveCount(1);
+    await expect(list.locator('legend')).toHaveText('CG · ทั้งหมด');
+    await list.getByText('นางสาวสายใจ ใจดี', { exact: true }).click();
     const one = await todayCount(page);
-    await cg.getByText('นางอารีย์ สุขใจ', { exact: true }).click();
-    await expect(cg.locator('legend')).toHaveText('CG (เลือก 2)');
+    await list.getByText('นางอารีย์ สุขใจ', { exact: true }).click();
+    await expect(list.locator('legend')).toHaveText('CG (เลือก 2)');
     const two = await todayCount(page);
     expect(one).not.toBe(all);
     expect(two).not.toBe(one);
-    // patients offered = patients of the ticked CGs only
+    // ผู้ป่วย → only the patient list (every patient); the CG ticks are dropped
+    await kind.getByRole('button', { name: 'ผู้ป่วย', exact: true }).click();
+    await expect(list).toHaveCount(1);
+    await expect(list.locator('legend')).toHaveText('ผู้ป่วย · ทั้งหมด');
+    expect(await todayCount(page)).toBe(all);
+    const pt = list;
     const names = await pt.locator('label span').allInnerTexts();
-    expect(names.sort()).toEqual(['นางบัวคำ แสงดี', 'นางสมพร ใจดี', 'นายคำปัน สุขใจ', 'นายแก้ว สุขใจ'].sort());
+    expect(names).toEqual(expect.arrayContaining(['นางบัวคำ แสงดี', 'นางสมพร ใจดี', 'นายคำปัน สุขใจ', 'นายแก้ว สุขใจ']));
     await pt.getByText('นางสมพร ใจดี', { exact: true }).click();
     await pt.getByText('นายคำปัน สุขใจ', { exact: true }).click();
     await expect(pt.locator('legend')).toHaveText('ผู้ป่วย (เลือก 2)');
@@ -42,18 +50,12 @@ for (const width of [1100, 390]) {
     await page.locator('.hcal .hdy.today').click();
     await expect(page.locator('.dlg .hpp')).toHaveCount(2);
     await page.locator('.dlg').getByRole('button', { name: 'ปิด', exact: true }).click();
-    // un-ticking a CG drops its ticked patients
+    // reopening shows the kind in use; ล้างตัวกรอง resets to the CG / ผู้ป่วย choice
     await page.getByRole('button', { name: /^ตัวกรอง/ }).click();
-    await cg.getByText('นางอารีย์ สุขใจ', { exact: true }).click();
-    await expect(pt.locator('legend')).toHaveText('ผู้ป่วย (เลือก 1)');
-    // un-ticking the last CG hides the names again (and drops their ticks)
-    await cg.getByText('นางสาวสายใจ ใจดี', { exact: true }).click();
-    await expect(pt.locator('label')).toHaveCount(0);
-    await expect(pt.locator('legend')).toHaveText('ผู้ป่วย · ทั้งหมด');
-    expect(await todayCount(page)).toBe(all);
-    await cg.getByText('นางอารีย์ สุขใจ', { exact: true }).click();
+    await expect(pt.locator('legend')).toHaveText('ผู้ป่วย (เลือก 2)');
     await page.getByRole('button', { name: 'ล้างตัวกรอง', exact: true }).click();
     expect(await todayCount(page)).toBe(all);
+    await expect(list).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     await ctx.close();
   });
@@ -75,6 +77,7 @@ test('CG calendar: tick several own patients (no CG list)', async ({ browser, ba
   await login(page, 'cg');
   await page.goto('/cg/calendar');
   await page.getByRole('button', { name: /^ตัวกรอง/ }).click();
+  await expect(page.locator('.hfk')).toHaveCount(0);
   await expect(page.locator('.hfm')).toHaveCount(1);
   const names = await page.locator('.hfm label span').allInnerTexts();
   expect(names.sort()).toEqual(['นางบัวคำ แสงดี', 'นางสมพร ใจดี'].sort());

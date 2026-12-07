@@ -274,6 +274,7 @@ function restore(G: G, s: Snap) {
   G.HFP = s.HFP;
   G.HFCs = s.HFCs || [];
   G.HFPs = s.HFPs || [];
+  G.HFM = ''; // re-derived from the ticks
   G.TS = s.TS;
   G.PK = s.PK;
   G.ED = {};

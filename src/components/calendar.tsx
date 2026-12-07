@@ -48,13 +48,20 @@ export function HCalendar() {
   const first = E.first(MI),
     cgs = [...new Set(W.PT.map((p) => p.g).filter(Boolean))],
     on = !!(G.HFC || G.HFP || G.HFCs.length || G.HFPs.length);
-  // patients offered by the multi-select: own patients for a CG; for hosp narrowed by the ticked CGs
-  const pts = W.PT.filter((p) => (R !== 'cg' || p.g === W.me) && (!G.HFCs.length || G.HFCs.includes(p.g)));
+  // patients offered by the multi-select: own patients for a CG, every patient for hosp
+  const pts = W.PT.filter((p) => R !== 'cg' || p.g === W.me);
+  // hosp: the panel first asks "กรองตาม CG / ผู้ป่วย" and lists only that kind (a CG has only patients)
+  const mode: '' | 'c' | 'p' = R === 'cg' ? 'p' : G.HFM || (G.HFCs.length ? 'c' : G.HFPs.length ? 'p' : '');
+  const setMode = (m: 'c' | 'p') => {
+    if (m === mode) return;
+    G.HFM = m;
+    // one kind at a time: switching drops the other kind's ticks
+    if (m === 'c') G.HFPs = [];
+    else G.HFCs = [];
+    render();
+  };
   const tgC = (g: string) => {
     G.HFCs = G.HFCs.includes(g) ? G.HFCs.filter((x) => x !== g) : [...G.HFCs, g];
-    // drop ticked patients that no longer belong to a ticked CG
-    // (no CG ticked → the patient list is hidden, so no patient tick may stay active)
-    G.HFPs = G.HFPs.filter((id) => W.PT.some((p) => p.id === id && G.HFCs.includes(p.g)));
     render();
   };
   const tgP = (id: string) => {
@@ -86,6 +93,7 @@ export function HCalendar() {
       G.HFP = '';
       G.HFCs = [];
       G.HFPs = [];
+      G.HFM = '';
     }
     render();
   };
@@ -114,6 +122,27 @@ export function HCalendar() {
             <div className="ac" hidden={!G.HFO}>
               {/* owner-requested: tick several CGs / patients (the prototype's single selects below stay for the prototype comparison only) */}
               {isCg ? null : (
+                <div className="hfk" data-extra>
+                  <span>กรองตาม</span>
+                  <button
+                    type="button"
+                    className={'tg' + (mode === 'c' ? ' on' : '')}
+                    aria-pressed={mode === 'c'}
+                    onClick={() => setMode('c')}
+                  >
+                    CG
+                  </button>
+                  <button
+                    type="button"
+                    className={'tg' + (mode === 'p' ? ' on' : '')}
+                    aria-pressed={mode === 'p'}
+                    onClick={() => setMode('p')}
+                  >
+                    ผู้ป่วย
+                  </button>
+                </div>
+              )}
+              {mode !== 'c' ? null : (
                 <fieldset className="hfm" data-extra>
                   <legend>{`CG${G.HFCs.length ? ` (เลือก ${G.HFCs.length})` : ' · ทั้งหมด'}`}</legend>
                   <div className="hfl">
@@ -126,24 +155,23 @@ export function HCalendar() {
                   </div>
                 </fieldset>
               )}
-              <fieldset className="hfm" data-extra>
-                <legend>{`ผู้ป่วย${G.HFPs.length ? ` (เลือก ${G.HFPs.length})` : ' · ทั้งหมด'}`}</legend>
-                <div className="hfl">
-                  {/* owner: hosp sees patient names only after ticking a CG (not every patient at once) */}
-                  {!isCg && !G.HFCs.length ? (
-                    <small className="hfh">เลือก CG ก่อน จึงจะแสดงรายชื่อผู้ป่วย</small>
-                  ) : pts.length ? (
-                    pts.map((p) => (
-                      <label key={p.id}>
-                        <input type="checkbox" checked={G.HFPs.includes(p.id)} onChange={() => tgP(p.id)} />
-                        <span>{p.n}</span>
-                      </label>
-                    ))
-                  ) : (
-                    <small>ไม่มีผู้ป่วย</small>
-                  )}
-                </div>
-              </fieldset>
+              {mode !== 'p' ? null : (
+                <fieldset className="hfm" data-extra>
+                  <legend>{`ผู้ป่วย${G.HFPs.length ? ` (เลือก ${G.HFPs.length})` : ' · ทั้งหมด'}`}</legend>
+                  <div className="hfl">
+                    {pts.length ? (
+                      pts.map((p) => (
+                        <label key={p.id}>
+                          <input type="checkbox" checked={G.HFPs.includes(p.id)} onChange={() => tgP(p.id)} />
+                          <span>{p.n}</span>
+                        </label>
+                      ))
+                    ) : (
+                      <small>ไม่มีผู้ป่วย</small>
+                    )}
+                  </div>
+                </fieldset>
+              )}
               {isCg ? null : (
                 <label data-ref>
                   {'CG '}
@@ -181,7 +209,12 @@ export function HCalendar() {
               n = A.length,
               all = n && A.every((a) => a.done),
               some = n && A.some((a) => a.done);
-            const c = 'hdy' + (n ? ' has' : '') + (all ? ' ok' : some ? ' pt' : '') + (G.HSD === d ? ' sel' : '') + (MI === 0 && d === E.TD ? ' today' : '');
+            const c =
+              'hdy' +
+              (n ? ' has' : '') +
+              (all ? ' ok' : some ? ' pt' : '') +
+              (G.HSD === d ? ' sel' : '') +
+              (MI === 0 && d === E.TD ? ' today' : '');
             return (
               <button key={d} className={c} disabled={!n} onClick={() => hSel(d)}>
                 <i>{d}</i>

@@ -291,6 +291,17 @@
 .hflt label[data-ref] {
   display: none;
 }
+.hflt .hfk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hflt .hfk > span {
+  color: var(--mu);
+}
+.hflt .hfk .tg {
+  margin: 0;
+}
 .hflt .hfm {
   border: 1px solid var(--bd);
   border-radius: 10px;
@@ -331,6 +342,7 @@
 .hflt .hfl small {
   color: var(--mu);
 }
+.hflt .ac:has(.hfk),
 .hflt .ac:has(.hfm) {
   width: 300px;
 }
