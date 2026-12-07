@@ -221,6 +221,32 @@
     white-space: nowrap;
   }
 
+  /* ปฏิทิน: month grid like on a computer (the Reference swaps it for a day list at ≤640px) */
+  :root:not([data-noextra]) .hcal {
+    display: grid;
+    gap: 3px;
+  }
+  :root:not([data-noextra]) .hag {
+    display: none;
+  }
+  :root:not([data-noextra]) .hcal > b {
+    font-size: 13px;
+  }
+  :root:not([data-noextra]) .hdy {
+    min-width: 0;
+    min-height: 56px;
+    padding: 4px 1px;
+    gap: 2px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  :root:not([data-noextra]) .hdy em {
+    font-size: 10.5px;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
   /* dialogs: bottom sheet over the whole width */
   :root:not([data-noextra]) .mod {
     z-index: 60;

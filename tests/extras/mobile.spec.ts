@@ -55,6 +55,22 @@ test('phone: นัดเยี่ยมวันนี้ rows are cards (no he
   await ctx.close();
 });
 
+test('phone: ปฏิทิน shows the month grid like a computer; tapping a day opens its list', async ({ browser, baseURL }) => {
+  const { ctx, page } = await start(browser, baseURL!, 'app', 390, X);
+  await login(page, 'hosp');
+  await page.goto('/hosp/calendar');
+  await expect(page.locator('.hcal')).toBeVisible();
+  await expect(page.locator('.hag')).toBeHidden();
+  await expect(page.locator('.hcal .hdy')).toHaveCount(31);
+  // 7 columns inside the screen
+  const xs = await page.locator('.hcal .hdy').evaluateAll((bs) => bs.slice(0, 14).map((b) => b.getBoundingClientRect().right));
+  for (const x of xs) expect(x).toBeLessThanOrEqual(390);
+  await noSideways(page);
+  await page.locator('.hcal .hdy.today').click();
+  await expect(page.locator('.dlg h3')).toHaveText('วันที่ 1 ธันวาคม 2569');
+  await ctx.close();
+});
+
 test('computer (1100px): sidebar menu stays as before', async ({ browser, baseURL }) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');
