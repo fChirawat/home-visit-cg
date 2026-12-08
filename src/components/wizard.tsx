@@ -14,34 +14,18 @@ type A = ReturnType<typeof useApp>;
 const cpd = (d: Record<number, number[]>) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, [...v]])) as Record<number, number[]>;
 const dget = (PM: PMState, i: number) => (PM.d[i] = PM.d[i] || []);
 
-function pmApply(A: A, PM: PMState) {
-  [0, 1].forEach((mi) => {
-    PM.d[mi] = PM.dm === 'all' ? A.E.pmAll(mi) : ([] as number[]).concat(...PM.wd.map((w) => A.E.pmWd(mi, w))).sort((a, b) => a - b);
-  });
-}
-
+// owner request: step 2 picks days only on the calendar (no ทุกวัน / เลือกวันประจำ buttons); a new topic starts with no days.
 export function pmOpen(A: A, id: string, ti: number) {
-  const { E, G, W } = A;
+  const { G, W } = A;
   const t = W.PT.find((p) => p.id === id)!.tk[ti],
     k = t && PRESET.includes(t.n);
   G.MI = 0;
   if (!t) {
-    G.PM = { id, ti: -1, name: PRESET[0], other: '', s: '', d: {}, f: defF(PRESET[0]), fx: 0, step: 1, dm: 'all', wd: [], adv: 0 };
-    pmApply(A, G.PM);
+    G.PM = { id, ti: -1, name: PRESET[0], other: '', s: '', d: {}, f: defF(PRESET[0]), fx: 0, step: 1, dm: 'cus', wd: [], adv: 0 };
   } else {
     const d = cpd(t.d),
-      same = (a: number[], b: number[]) => a.length === b.length && a.every((v) => b.includes(v)),
-      cur = [0, 1].map((mi) => d[mi] || []);
-    let dm: PMState['dm'] = 'cus',
+      dm: PMState['dm'] = 'cus',
       wd: number[] = [];
-    if ([0, 1].every((mi) => same(cur[mi], E.pmAll(mi)))) dm = 'all';
-    else {
-      wd = [0, 1, 2, 3, 4, 5, 6].filter(
-        (w) => [0, 1].every((mi) => E.pmWd(mi, w).every((v) => cur[mi].includes(v))) && [0, 1].some((mi) => E.pmWd(mi, w).length),
-      );
-      if (wd.length && [0, 1].every((mi) => same(cur[mi], ([] as number[]).concat(...wd.map((w) => E.pmWd(mi, w)))))) dm = 'wk';
-      else wd = [];
-    }
     G.PM = {
       id,
       ti,
@@ -171,16 +155,6 @@ export function PmDialog() {
     PM.s = [...'ชกย'].filter((c) => (c === k ? !PM.s.includes(c) : PM.s.includes(c))).join('');
     R_();
   };
-  const pmDm = (m: PMState['dm']) => {
-    PM.dm = m;
-    if (m !== 'cus') pmApply(A, PM);
-    R_();
-  };
-  const pmWdT = (w: number) => {
-    PM.wd = PM.wd.includes(w) ? PM.wd.filter((i) => i !== w) : [...PM.wd, w].sort();
-    pmApply(A, PM);
-    R_();
-  };
   const pmDay = (d: number) => {
     if (!E.ok(MI, d)) return;
     const x = dget(PM, MI);
@@ -239,7 +213,8 @@ export function PmDialog() {
           <div style={{ marginTop: 16 }}>
             <b>ข้อมูลที่ CG ต้องกรอก</b>
             <p className="ex" style={{ margin: '4px 0 8px' }}>
-              {'CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม' + (PM.name === 'อื่นๆ' && !(PM.ti >= 0 && PM.other.trim()) ? ' · ชื่อช่องแรกจะใช้เป็นชื่อหัวข้อ' : '')}
+              {'CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม' +
+                (PM.name === 'อื่นๆ' && !(PM.ti >= 0 && PM.other.trim()) ? ' · ชื่อช่องแรกจะใช้เป็นชื่อหัวข้อ' : '')}
             </p>
             <PmFields c />
           </div>
@@ -251,7 +226,9 @@ export function PmDialog() {
               PM.adv = (e.target as HTMLDetailsElement).open ? 1 : 0;
             }}
           >
-            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{`ตั้งค่าขั้นสูง · ช่องที่ต้องกรอก (${PM.f.length} ช่อง ระบบตั้งให้แล้ว)`}</summary>
+            <summary
+              style={{ cursor: 'pointer', fontWeight: 600 }}
+            >{`ตั้งค่าขั้นสูง · ช่องที่ต้องกรอก (${PM.f.length} ช่อง ระบบตั้งให้แล้ว)`}</summary>
             <PmFields />
           </details>
         )}
@@ -271,66 +248,35 @@ export function PmDialog() {
           ))}
         </div>
         <p className="ex" style={{ margin: '16px 0 8px' }}>
-          ตรวจวันไหนบ้าง (นับตั้งแต่พรุ่งนี้ ถึงสิ้นเดือนถัดไป)
+          ตรวจวันไหนบ้าง (นับตั้งแต่พรุ่งนี้ ถึงสิ้นเดือนถัดไป) · แตะวันที่ในปฏิทิน หรือแตะหัวคอลัมน์เพื่อเลือกทั้งวัน
         </p>
-        <div className="ac">
-          <button className={'tg ' + (PM.dm === 'all' ? 'on' : '')} onClick={() => pmDm('all')}>
-            ทุกวัน
-          </button>
-          <button className={'tg ' + (PM.dm === 'wk' ? 'on' : '')} onClick={() => pmDm('wk')}>
-            เลือกวันประจำ
-          </button>
-        </div>
-        {PM.dm === 'wk' ? (
-          <div className="ac" style={{ marginTop: 12 }}>
-            {DAYF.map((n, w) => (
-              <button key={w} className={'tg ' + (PM.wd.includes(w) ? 'on' : '')} onClick={() => pmWdT(w)}>
+        <Mtabs />
+        <div className="cal">
+          {['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map((n, w) => {
+            const cd = E.colDays(MI, w);
+            return (
+              <b
+                key={n}
+                className={'wk ' + (cd.length && cd.every((d) => a.includes(d)) ? 'on' : '')}
+                role="button"
+                tabIndex={0}
+                title={'เลือกทุกวัน' + DAYF[w]}
+                onClick={() => pmCol(w)}
+              >
                 {n}
+              </b>
+            );
+          })}
+          <Spans n={first} />
+          {Array.from({ length: M.n }, (_, i) => {
+            const d = i + 1;
+            return (
+              <button key={d} disabled={!E.ok(MI, d)} className={a.includes(d) ? 'on' : ''} onClick={() => pmDay(d)}>
+                {d}
               </button>
-            ))}
-          </div>
-        ) : null}
-        {PM.dm === 'cus' ? (
-          <>
-            <p className="ex" style={{ margin: '14px 0 6px' }}>
-              เลือกวันที่เองในปฏิทิน (แตะวันที่ หรือแตะหัวคอลัมน์เพื่อเลือกทั้งวัน)
-            </p>
-            <Mtabs />
-            <div className="cal">
-              {['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map((n, w) => {
-                const cd = E.colDays(MI, w);
-                return (
-                  <b
-                    key={n}
-                    className={'wk ' + (cd.length && cd.every((d) => a.includes(d)) ? 'on' : '')}
-                    role="button"
-                    tabIndex={0}
-                    title={'เลือกทุกวัน' + DAYF[w]}
-                    onClick={() => pmCol(w)}
-                  >
-                    {n}
-                  </b>
-                );
-              })}
-              <Spans n={first} />
-              {Array.from({ length: M.n }, (_, i) => {
-                const d = i + 1;
-                return (
-                  <button key={d} disabled={!E.ok(MI, d)} className={a.includes(d) ? 'on' : ''} onClick={() => pmDay(d)}>
-                    {d}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        ) : (
-          <details style={{ marginTop: 14 }}>
-            <summary style={{ cursor: 'pointer' }}>ตัวเลือกเพิ่มเติม</summary>
-            <div className="ac" style={{ marginTop: 8 }}>
-              <Btn l="เลือกวันที่เองในปฏิทิน" on={() => pmDm('cus')} s />
-            </div>
-          </details>
-        )}
+            );
+          })}
+        </div>
         <p className="ex">
           <b>{nd(PM) ? `รวม ${nd(PM)} วัน` : 'ยังไม่ได้เลือกวัน'}</b>
         </p>

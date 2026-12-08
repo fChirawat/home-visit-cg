@@ -1,5 +1,5 @@
-﻿import { expect, type Page } from '@playwright/test';
-import { body, both, click, dlg, login, nav, toast, top, txt } from './driver';
+import { expect, test, type Page } from '@playwright/test';
+import { both, click, dlg, login, nav, start, toast, top, txt } from './driver';
 
 async function openPatient(page: Page, name: string) {
   await nav(page, 'ข้อมูลผู้ป่วย');
@@ -9,88 +9,92 @@ async function openPatient(page: Page, name: string) {
 const topicsCard = (page: Page) => page.locator('.card', { has: page.locator('h2', { hasText: '3. หัวข้อในการตรวจ' }) });
 const step = (page: Page) => dlg(page).locator('p.ex b').first();
 
-both('topic wizard: measurement preset, ทุกวัน, summary', async (page, _t, log) => {
+// Owner request (DECISIONS.md): step 2 of the topic wizard picks days ONLY on the calendar —
+// no ทุกวัน / เลือกวันประจำ buttons, no ตัวเลือกเพิ่มเติม; a new topic starts with no days.
+// The Reference still has those buttons, so these flows run on the app only.
+function app(name: string, flow: (page: Page) => Promise<void>) {
+  test(name, async ({ browser, baseURL }) => {
+    const { ctx, page } = await start(browser, baseURL!, 'app');
+    try {
+      await flow(page);
+    } finally {
+      await ctx.close();
+    }
+  });
+}
+const col = (page: Page, n: string) =>
+  dlg(page)
+    .locator('.cal b.wk', { hasText: new RegExp('^' + n + '$') })
+    .click();
+const day = (page: Page, d: number) =>
+  dlg(page)
+    .locator('.cal button', { hasText: new RegExp('^' + d + '$') })
+    .click();
+
+app('topic wizard: measurement preset, calendar-only days, summary, edit keeps days', async (page) => {
   await login(page, 'hosp');
   await openPatient(page, 'นางจันทร์ดี มีสุข');
   await click(topicsCard(page), 'เพิ่มหัวข้อ');
   await expect(dlg(page).locator('h3')).toHaveText('เพิ่มหัวข้อการตรวจ');
   await expect(step(page)).toHaveText('ขั้นที่ 1 จาก 3 · เลือกหัวข้อ');
   await expect(dlg(page).locator('summary')).toHaveText('ตั้งค่าขั้นสูง · ช่องที่ต้องกรอก (2 ช่อง ระบบตั้งให้แล้ว)');
-  log(await txt(dlg(page)));
   await click(dlg(page), 'วัดชีพจร');
   await expect(dlg(page).locator('summary')).toHaveText('ตั้งค่าขั้นสูง · ช่องที่ต้องกรอก (1 ช่อง ระบบตั้งให้แล้ว)');
   await click(dlg(page), 'วัดความดันโลหิต');
   await click(dlg(page), 'ถัดไป');
   await expect(step(page)).toHaveText('ขั้นที่ 2 จาก 3 · ตั้งวันและเวลา');
+  // only the calendar: no ทุกวัน / เลือกวันประจำ / ตัวเลือกเพิ่มเติม, nothing ticked yet
+  for (const b of ['ทุกวัน', 'เลือกวันประจำ', 'เลือกวันที่เองในปฏิทิน'])
+    await expect(dlg(page).getByRole('button', { name: b, exact: true })).toHaveCount(0);
+  await expect(dlg(page).locator('summary')).toHaveCount(0);
+  await expect(dlg(page).locator('.cal')).toBeVisible();
+  await expect(dlg(page)).toContainText('ยังไม่ได้เลือกวัน');
   await click(dlg(page), 'ถัดไป');
   await toast(page, 'เลือกช่วงเวลาที่ตรวจอย่างน้อย 1 ช่วง');
   await click(dlg(page), 'เช้า');
   await click(dlg(page), 'เย็น');
-  await expect(dlg(page)).toContainText('รวม 61 วัน');
-  log(await txt(dlg(page)));
   await click(dlg(page), 'ถัดไป');
-  await expect(dlg(page)).toContainText('วัดความดันโลหิต — ทุกวัน — เช้าและเย็น');
-  log(await txt(dlg(page)));
+  await toast(page, 'เลือกวันที่ต้องตรวจอย่างน้อย 1 วัน');
+  // Mon + Wed columns: Dec 2026 after the 1st = 9 days, Jan 2027 = 8 days -> 17
+  await col(page, 'จ');
+  await col(page, 'พ');
+  await expect(dlg(page)).toContainText('รวม 9 วัน');
+  await click(dlg(page), 'ถัดไป ›');
+  await col(page, 'จ');
+  await col(page, 'พ');
+  await expect(dlg(page)).toContainText('รวม 17 วัน');
+  await click(dlg(page), 'เดือนนี้');
+  await day(page, 10);
+  await expect(dlg(page)).toContainText('รวม 18 วัน');
+  await click(dlg(page), 'ถัดไป');
+  await expect(dlg(page)).toContainText('วัดความดันโลหิต — เลือกเอง 18 วัน — เช้าและเย็น');
   await click(dlg(page), 'บันทึก');
   await toast(page, 'บันทึกหัวข้อแล้ว');
   await expect(page.locator('.mod')).toHaveCount(0);
   await expect(topicsCard(page)).toContainText('วัดความดันโลหิต');
-  log(await txt(topicsCard(page)));
-});
-
-both('topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel', async (page, _t, log) => {
-  await login(page, 'hosp');
-  await openPatient(page, 'นางจันทร์ดี มีสุข');
-  await click(topicsCard(page), 'เพิ่มหัวข้อ');
-  await click(dlg(page), 'ดูแลการรับประทานยา');
-  await expect(dlg(page)).toContainText('ข้อมูลที่ CG ต้องกรอก');
-  await expect(dlg(page).locator('.fb input').first()).toHaveValue('ดูแลการรับประทานยา');
-  log(await txt(dlg(page)));
-  await click(dlg(page), 'ถัดไป');
-  await click(dlg(page), 'กลางวัน');
-  await click(dlg(page), 'เลือกวันประจำ');
-  await expect(dlg(page)).toContainText('ยังไม่ได้เลือกวัน');
-  await click(dlg(page), 'ถัดไป');
-  await toast(page, 'เลือกวันประจำอย่างน้อย 1 วัน');
-  // calendar mode reached from an empty 'เลือกวันประจำ' -> no days at all
-  await dlg(page).locator('summary', { hasText: 'ตัวเลือกเพิ่มเติม' }).click();
-  await click(dlg(page), 'เลือกวันที่เองในปฏิทิน');
-  await expect(dlg(page)).toContainText('ยังไม่ได้เลือกวัน');
-  await click(dlg(page), 'ถัดไป');
-  await toast(page, 'เลือกวันที่ต้องตรวจอย่างน้อย 1 วัน');
-  await click(dlg(page), 'เลือกวันประจำ');
-  await click(dlg(page), 'จันทร์');
-  await click(dlg(page), 'พุธ');
-  await expect(dlg(page)).toContainText('รวม 17 วัน');
-  await click(dlg(page), 'ถัดไป');
-  await expect(dlg(page)).toContainText('ดูแลการรับประทานยา — ทุกวันจันทร์ พุธ — กลางวัน');
-  log(await txt(dlg(page)));
-  await click(dlg(page), 'บันทึก');
-  await toast(page, 'บันทึกหัวข้อแล้ว');
-  await expect(topicsCard(page).locator('.dt')).toHaveCount(3);
-  // edit the topic just created: mode detected as 'เลือกวันประจำ' with จันทร์ + พุธ
+  // edit: the saved days come back on the calendar
   await btn3(page, 2, 'แก้ไข');
   await expect(dlg(page).locator('h3')).toHaveText('แก้ไขหัวข้อการตรวจ');
   await click(dlg(page), 'ถัดไป');
-  await expect(dlg(page).locator('button.tg.on')).toHaveText(['กลางวัน', 'เลือกวันประจำ', 'จันทร์', 'พุธ']);
-  log(await txt(dlg(page)));
+  await expect(dlg(page).locator('button.tg.on')).toHaveText(['เช้า', 'เย็น']);
+  await expect(dlg(page)).toContainText('รวม 18 วัน');
+  await expect(dlg(page).locator('.cal button', { hasText: /^10$/ })).toHaveClass(/\bon\b/);
   await click(dlg(page), 'ย้อนกลับ');
   await click(dlg(page), 'ยกเลิก');
   await expect(page.locator('.mod')).toHaveCount(0);
-  // edit a seed topic (custom name, Mon/Wed/Fri) -> 'เลือกวันประจำ' จันทร์ พุธ ศุกร์
+  // edit a seed topic: rounds + its days on the calendar
   await btn3(page, 0, 'แก้ไข');
   await expect(dlg(page).locator('button.tg.on')).toHaveText(['เพิ่มหัวข้อใหม่']);
-  log(await txt(dlg(page)));
   await click(dlg(page), 'ถัดไป');
-  await expect(dlg(page).locator('button.tg.on')).toHaveText(['เช้า', 'เย็น', 'เลือกวันประจำ', 'จันทร์', 'พุธ', 'ศุกร์']);
-  log(await txt(dlg(page)));
+  await expect(dlg(page).locator('button.tg.on')).toHaveText(['เช้า', 'เย็น']);
+  await expect(dlg(page)).toContainText(/รวม \d+ วัน/);
 });
 
 async function btn3(page: Page, row: number, name: string) {
   await topicsCard(page).locator('.dt').nth(row).getByRole('button', { name, exact: true }).click();
 }
 
-both('topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete', async (page, _t, log) => {
+app('topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete', async (page) => {
   await login(page, 'hosp');
   await openPatient(page, 'นางจันทร์ดี มีสุข');
   await click(topicsCard(page), 'เพิ่มหัวข้อ');
@@ -101,37 +105,35 @@ both('topic wizard: เพิ่มหัวข้อใหม่ (first field =
   await expect(dlg(page).locator('#pmnext')).toBeEnabled();
   await dlg(page).locator('.fb select').first().selectOption('num');
   await dlg(page).locator('input[placeholder="เช่น mmHg"]').fill('mg/dL');
-  log(await txt(dlg(page)));
   await click(dlg(page), 'ถัดไป');
   await click(dlg(page), 'เย็น');
-  await dlg(page).locator('summary', { hasText: 'ตัวเลือกเพิ่มเติม' }).click();
-  await click(dlg(page), 'เลือกวันที่เองในปฏิทิน');
-  await expect(dlg(page)).toContainText('รวม 61 วัน');
-  await dlg(page).locator('.cal b.wk', { hasText: /^อา$/ }).click();
-  await expect(dlg(page)).toContainText('รวม 57 วัน');
-  await dlg(page).locator('.cal button', { hasText: /^10$/ }).click();
-  await expect(dlg(page)).toContainText('รวม 56 วัน');
+  await col(page, 'อา');
+  await expect(dlg(page)).toContainText('รวม 4 วัน');
+  await day(page, 10);
+  await expect(dlg(page)).toContainText('รวม 5 วัน');
+  await col(page, 'อา');
+  await expect(dlg(page)).toContainText('รวม 1 วัน');
   await click(dlg(page), 'ถัดไป ›');
   await expect(dlg(page).locator('.ac b').first()).toHaveText('มกราคม 2570');
-  log(await txt(dlg(page)));
+  await day(page, 5);
+  await expect(dlg(page)).toContainText('รวม 2 วัน');
   await click(dlg(page), 'เดือนนี้');
   await click(dlg(page), 'ถัดไป');
-  await expect(dlg(page)).toContainText('วัดน้ำตาลในเลือด — เลือกเอง 56 วัน — เย็น');
-  log(await txt(dlg(page)));
+  await expect(dlg(page)).toContainText('วัดน้ำตาลในเลือด — เลือกเอง 2 วัน — เย็น');
   await click(dlg(page), 'บันทึก');
   await toast(page, 'บันทึกหัวข้อแล้ว');
   await expect(topicsCard(page)).toContainText('วัดน้ำตาลในเลือด');
   await btn3(page, 2, 'ลบ');
   await expect(dlg(page).locator('h3')).toHaveText('ยืนยันลบหัวข้อไหม?');
-  expect(await txt(dlg(page))).toBe('ยืนยันลบหัวข้อไหม? หัวข้อที่จะลบ วัดน้ำตาลในเลือด · 1 ครั้งต่อวัน (เย็น) · 56 วัน ยืนยันลบหัวข้อ ยกเลิก');
-  log(await txt(dlg(page)));
+  expect(await txt(dlg(page))).toBe(
+    'ยืนยันลบหัวข้อไหม? หัวข้อที่จะลบ วัดน้ำตาลในเลือด · 1 ครั้งต่อวัน (เย็น) · 2 วัน ยืนยันลบหัวข้อ ยกเลิก',
+  );
   await click(dlg(page), 'ยืนยันลบหัวข้อ');
   await toast(page, 'ลบหัวข้อแล้ว');
   await expect(topicsCard(page)).not.toContainText('วัดน้ำตาลในเลือด');
-  log(await txt(topicsCard(page)));
 });
 
-both('topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)', async (page, _t, log) => {
+app('topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)', async (page) => {
   await login(page, 'hosp');
   await openPatient(page, 'นางจันทร์ดี มีสุข');
   await click(topicsCard(page), 'เพิ่มหัวข้อ');
@@ -147,7 +149,6 @@ both('topic wizard: ฝึกการทรงตัวและกายภา
   await toast(page, 'ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก (ในตั้งค่าขั้นสูง)');
   await dlg(page).locator('.fb textarea').fill('ดี\nพอใช้\nต้องช่วย');
   await dlg(page).locator('.fb').nth(1).locator('input[type=checkbox]').check();
-  log(await txt(dlg(page)));
   await dlg(page).locator('.fb').nth(0).getByRole('button', { name: 'ลบช่อง' }).click();
   await dlg(page).locator('.fb').nth(0).getByRole('button', { name: 'ลบช่อง' }).click();
   await expect(dlg(page).locator('#pmnext')).toBeDisabled();
@@ -158,12 +159,11 @@ both('topic wizard: ฝึกการทรงตัวและกายภา
   await click(dlg(page), 'เช้า');
   await click(dlg(page), 'กลางวัน');
   await click(dlg(page), 'เย็น');
+  await col(page, 'จ');
   await click(dlg(page), 'ถัดไป');
-  await expect(dlg(page)).toContainText('ฝึกการทรงตัวและกายภาพ — ทุกวัน — เช้า กลางวัน และเย็น');
-  log(await txt(dlg(page)));
+  await expect(dlg(page)).toContainText('ฝึกการทรงตัวและกายภาพ — เลือกเอง 4 วัน — เช้า กลางวัน และเย็น');
   await click(dlg(page), 'บันทึก');
   await toast(page, 'บันทึกหัวข้อแล้ว');
-  log(await txt(body(page)));
 });
 
 both('ตัวอย่างแบบฟอร์ม: round switching, interactive, never saved', async (page, _t, log) => {

@@ -183,12 +183,12 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `pg` (string) — scripts/extract-reference.mjs → reference/extract/*.json; tests/unit/domain.test.ts; tests/unit/sql.test.ts
 - [x] `pickMany()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule
 - [x] `pmAll()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง (+4 more)
-- [x] `pmApply()` — e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง; e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel (+3 more)
+- [x] `pmApply()` — e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง; e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel (+3 more) — REMOVED by owner request (calendar-only days, see DECISIONS.md)
 - [x] `pmCheck()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง (+4 more)
 - [x] `pmCol()` — e2e › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
 - [x] `pmDay()` — e2e › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
 - [x] `pmDayTxt()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง (+4 more)
-- [x] `pmDm()` — e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel; e2e › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete
+- [x] `pmDm()` — e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel; e2e › topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete — REMOVED by owner request (calendar-only days, see DECISIONS.md)
 - [x] `pmFa()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)
 - [x] `pmFd()` — e2e › topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)
 - [x] `pmFields()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง (+4 more)
@@ -206,7 +206,7 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `pmTm()` — e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง; e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel (+3 more)
 - [x] `pmTmTxt()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…; e2e › gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง (+4 more)
 - [x] `pmWd()` — e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule; e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel
-- [x] `pmWdT()` — e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel
+- [x] `pmWdT()` — e2e › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel — REMOVED by owner request (calendar-only days, see DECISIONS.md)
 - [x] `pn()` — e2e › add CG account (code CG6911004, confirm, toast); e2e › add patient: validation toasts, prefix, confirm text, resulting row; e2e › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm (+42 more)
 - [x] `ppop()` — e2e › back navigation restores the patient-calendar popup and month; e2e › CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule
 - [x] `prH()` — N/A: dead code in the final Reference (never executed by any test; only called from cellH())
@@ -304,7 +304,7 @@ steps on the App. Data/constants: ticked when their values are covered by extrac
 - [x] `เลือกผู้ป่วยอย่างน้อย 1 คน` — tests/e2e/assign.spec.ts › assignment wizard: patients -> รพ.สต. (ดูแลเอง) -> summary -> confirm
 - [x] `เลือกวันที่ต้องตรวจอย่างน้อย 1 วัน` — tests/e2e/topics.spec.ts › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel
 - [x] `ไม่มีการเปลี่ยนแปลง` — tests/e2e/assign.spec.ts › change-caretaker dialog: live hint, confirm label, toast; tests/e2e/patients.spec.ts › edit patient (diff dialog, no-change toast) and edit symptom; tests/extras/cg-account.spec.ts › edit CG: validation keeps what was typed, no-change toast, save name / e-mail / phone, new e-mail logs in
-- [x] `เลือกวันประจำอย่างน้อย 1 วัน` — tests/e2e/topics.spec.ts › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel
+- [x] `เลือกวันประจำอย่างน้อย 1 วัน` — tests/e2e/topics.spec.ts › topic wizard: ดูแลการรับประทานยา + เลือกวันประจำ จันทร์+พุธ = 17 วัน, edit (mode detection), cancel — unreachable after owner request (calendar-only days, see DECISIONS.md)
 - [x] `ตั้งชื่อช่องให้ครบทุกช่อง (ในตั้งค่าขั้นสูง)` — tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)
 - [x] `ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก (ในตั้งค่าขั้นสูง)` — tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)
 - [x] `เพิ่มช่องข้อมูลอย่างน้อย 1 ช่อง` — N/A in the final Reference: unreachable in the final UI: `pmNb()/pmNx()` disable “ถัดไป” whenever a section topic has no field (asserted: tests/e2e/topics.spec.ts › topic wizard: ฝึกการทรงตัวและกายภาพ… `#pmnext` toBeDisabled); ported verbatim in wizard.tsx pmCheck

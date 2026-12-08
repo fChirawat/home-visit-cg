@@ -44,7 +44,7 @@ both('caretaker dialog for a patient without caretaker: เลือกผู้
   await expect(page.locator('.mod')).toHaveCount(0);
 });
 
-async function addGpsTopic(page: Page) {
+async function addGpsTopic(page: Page, t: string) {
   await login(page, 'hosp');
   await nav(page, 'ข้อมูลผู้ป่วย');
   await page.locator('button.li', { hasText: 'นางจันทร์ดี มีสุข' }).click();
@@ -54,6 +54,8 @@ async function addGpsTopic(page: Page) {
   await dlg(page).locator('.fbh select').first().selectOption('gps');
   await click(dlg(page), 'ถัดไป');
   await click(dlg(page), 'เช้า');
+  // app: days are picked on the calendar only (owner request); the Reference defaults to ทุกวัน
+  if (t === 'app') await dlg(page).locator('.cal b.wk', { hasText: /^จ$/ }).click();
   await click(dlg(page), 'ถัดไป');
   await click(dlg(page), 'บันทึก');
   await toast(page, 'บันทึกหัวข้อแล้ว');
@@ -66,8 +68,8 @@ async function addGpsTopic(page: Page) {
 
 both(
   'gps field: permission denied -> ขอตำแหน่งไม่สำเร็จ…',
-  async (page, _t, log) => {
-    const pv = await addGpsTopic(page);
+  async (page, t, log) => {
+    const pv = await addGpsTopic(page, t);
     log(await txt(pv));
     await pv.getByRole('button', { name: 'ใช้ตำแหน่งปัจจุบัน', exact: true }).click();
     await toast(page, 'ขอตำแหน่งไม่สำเร็จ ตรวจสอบว่าอนุญาตให้เข้าถึงตำแหน่งแล้ว');
@@ -78,8 +80,8 @@ both(
 
 both(
   'gps field: unsupported device -> อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง',
-  async (page, _t, log) => {
-    const pv = await addGpsTopic(page);
+  async (page, t, log) => {
+    const pv = await addGpsTopic(page, t);
     await pv.getByRole('button', { name: 'ใช้ตำแหน่งปัจจุบัน', exact: true }).click();
     await toast(page, 'อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง');
     log(await txt(pv));
@@ -108,7 +110,10 @@ both('back navigation restores the patient-calendar popup and month', async (pag
   await login(page, 'hosp');
   await nav(page, 'ข้อมูลผู้ป่วย');
   await page.locator('button.li', { hasText: 'นางสมพร ใจดี' }).click();
-  await page.locator('.ccw .cal button', { hasText: /^1ตรวจ/ }).first().click();
+  await page
+    .locator('.ccw .cal button', { hasText: /^1ตรวจ/ })
+    .first()
+    .click();
   const pop = page.locator('#ov .dlg');
   await expect(pop.locator('h3')).toHaveText('วันที่ 1 ธันวาคม 2569');
   log(await txt(pop));
