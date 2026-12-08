@@ -391,7 +391,8 @@ export function PatientDetail() {
   ) : (
     <Dv l="อาการ" v={p.d} />
   );
-  const sp = R === 'cg' ? E.recSpec(p) : null;
+  // owner request: รพ.สต. also gets the record button here, but only for patients it looks after itself (HOSP)
+  const sp = R === 'cg' || (R === 'hosp' && p.g === 'HOSP') ? E.recSpec(p) : null;
   const cmOpen = () => {
     G.ov = { k: 'cm', id: p.id, sel: p.g || null };
     render();
