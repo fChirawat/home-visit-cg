@@ -1,4 +1,4 @@
-﻿import path from 'node:path';
+import path from 'node:path';
 import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { body, both, click, dlg, login, logout, nav, start, toast, top, txt } from './driver';
@@ -6,7 +6,10 @@ import { body, both, click, dlg, login, logout, nav, start, toast, top, txt } fr
 const PHOTO = path.resolve('tests/e2e/fixtures/photo.png');
 fs.mkdirSync(path.dirname(PHOTO), { recursive: true });
 if (!fs.existsSync(PHOTO))
-  fs.writeFileSync(PHOTO, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+  fs.writeFileSync(
+    PHOTO,
+    Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
+  );
 
 const topicsCard = (page: Page) => page.locator('.card', { has: page.locator('h2', { hasText: '3. หัวข้อในการตรวจ' }) });
 
@@ -36,14 +39,16 @@ async function addAllKinds(page: Page) {
   }
   await click(D, 'ถัดไป');
   await click(D, 'ถัดไป');
-  await expect(D).toContainText('ช่องที่ CG ต้องกรอกดูแลการรับประทานยา, บันทึกข้อความ *, น้ำหนัก *, รูปถ่าย, อารมณ์, อาการร่วม, พิกัด, ลายเซ็น');
+  await expect(D).toContainText(
+    'ช่องที่ CG ต้องกรอกดูแลการรับประทานยา, บันทึกข้อความ *, น้ำหนัก *, รูปถ่าย, อารมณ์, อาการร่วม, พิกัด, ลายเซ็น',
+  );
   await click(D, 'บันทึก');
   await toast(page, 'บันทึกหัวข้อแล้ว');
   await expect(page.locator('.mod')).toHaveCount(0);
   await logout(page);
 }
 
-both('CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule', async (page, _t, log) => {
+both('CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule', async (page, t, log) => {
   await addAllKinds(page);
   await login(page, 'cg');
   await expect(page.locator('.st')).toHaveText(/ผู้ป่วยที่ได้รับมอบหมาย\s*2\s*รอตรวจวันนี้ \(ครั้ง\)\s*3\s*ตรวจแล้ววันนี้ \(ครั้ง\)\s*1/);
@@ -52,7 +57,8 @@ both('CG recording: all 8 field kinds, validation, draft-then-send, counters, vi
   await page.locator('button.li', { hasText: 'นางบัวคำ แสงดี' }).click();
   await expect(top(page)).toHaveText('รายละเอียดผู้ป่วย');
   await expect(page.locator('nav a.on')).toHaveText('งานที่ได้รับมอบหมาย');
-  for (const b of ['แก้ไข', 'ลบ', 'เพิ่มหัวข้อ', 'ตัวอย่างแบบฟอร์ม', 'เปลี่ยนผู้ดูแล']) await expect(page.getByRole('button', { name: b, exact: true })).toHaveCount(0);
+  for (const b of ['แก้ไข', 'ลบ', 'เพิ่มหัวข้อ', 'ตัวอย่างแบบฟอร์ม', 'เปลี่ยนผู้ดูแล'])
+    await expect(page.getByRole('button', { name: b, exact: true })).toHaveCount(0);
   log(await txt(body(page)));
   await click(body(page), 'บันทึกการเยี่ยม · รอบเช้า');
   await expect(top(page)).toHaveText('บันทึกผลการเยี่ยม');
@@ -90,28 +96,59 @@ both('CG recording: all 8 field kinds, validation, draft-then-send, counters, vi
   await page.locator('#w_f_1_5 label.opt', { hasText: 'ตัวเลือก 2' }).locator('input').check();
   await page.locator('#w_f_1_6').getByRole('button', { name: 'ใช้ตำแหน่งปัจจุบัน' }).click();
   await expect(page.locator('#s_f_1_6')).toHaveText('19.91234, 100.40567');
-  const cv = page.locator('#c_f_1_7');
-  await cv.scrollIntoViewIfNeeded();
-  const bb = (await cv.boundingBox())!;
-  await page.mouse.move(bb.x + 20, bb.y + 20);
-  await page.mouse.down();
-  await page.mouse.move(bb.x + 120, bb.y + 80, { steps: 5 });
-  await page.mouse.move(bb.x + 220, bb.y + 40, { steps: 5 });
-  await page.mouse.up();
+  // app (owner request): tap the box to open the signing pop-up, sign, then ใช้ลายเซ็นนี้
+  const open = async () => {
+    if (t === 'app') await page.locator('#p_f_1_7').click();
+  };
+  const use = async () => {
+    if (t === 'app') await page.locator('.sgm').getByRole('button', { name: 'ใช้ลายเซ็นนี้', exact: true }).click();
+  };
+  const draw = async (pts: [number, number][]) => {
+    const cv = page.locator('#c_f_1_7');
+    await cv.scrollIntoViewIfNeeded();
+    const bb = (await cv.boundingBox())!;
+    await page.mouse.move(bb.x + pts[0][0], bb.y + pts[0][1]);
+    await page.mouse.down();
+    for (const [x, y] of pts.slice(1)) await page.mouse.move(bb.x + x, bb.y + y, { steps: 5 });
+    await page.mouse.up();
+  };
+  if (t === 'app') {
+    // cancelling the pop-up keeps nothing
+    await open();
+    await draw([
+      [20, 20],
+      [120, 80],
+    ]);
+    await page.locator('.sgm').getByRole('button', { name: 'ยกเลิก', exact: true }).click();
+    await expect(page.locator('.sgm')).toHaveCount(0);
+    await expect(page.locator('#f_1_7')).toHaveValue('');
+  }
+  await open();
+  await draw([
+    [20, 20],
+    [120, 80],
+    [220, 40],
+  ]);
+  await use();
   await expect(page.locator('#f_1_7')).toHaveValue(/^data:image\/png;base64,/);
+  if (t === 'app') await expect(page.locator('#p_f_1_7 img')).toBeVisible();
   // ล้างลายเซ็น clears the value, then sign again
   await page.locator('#w_f_1_7').getByRole('button', { name: 'ล้างลายเซ็น', exact: true }).click();
   await expect(page.locator('#f_1_7')).toHaveValue('');
-  await page.mouse.move(bb.x + 30, bb.y + 30);
-  await page.mouse.down();
-  await page.mouse.move(bb.x + 200, bb.y + 90, { steps: 5 });
-  await page.mouse.up();
+  await open();
+  await draw([
+    [30, 30],
+    [200, 90],
+  ]);
+  await use();
   await expect(page.locator('#f_1_7')).toHaveValue(/^data:image\/png;base64,/);
   await expect(page.locator('#bsend')).toBeDisabled();
   await click(body(page), 'บันทึก (ยังไม่ส่ง)');
   await expect(page.locator('#bsend')).toBeEnabled();
   await page.locator('#bsend').click();
-  expect(await txt(dlg(page))).toBe('ยืนยันส่งผลการเยี่ยมไหม? ผู้ป่วย นางบัวคำ แสงดี · รอบเช้า หัวข้อที่บันทึก 2 หัวข้อ สถานะจะเปลี่ยนเป็น ตรวจแล้ว ยืนยันส่ง ยกเลิก');
+  expect(await txt(dlg(page))).toBe(
+    'ยืนยันส่งผลการเยี่ยมไหม? ผู้ป่วย นางบัวคำ แสงดี · รอบเช้า หัวข้อที่บันทึก 2 หัวข้อ สถานะจะเปลี่ยนเป็น ตรวจแล้ว ยืนยันส่ง ยกเลิก',
+  );
   log(await txt(dlg(page)));
   await click(dlg(page), 'ยืนยันส่ง');
   await toast(page, 'ส่งผลการเยี่ยมเรียบร้อย');
@@ -149,7 +186,10 @@ both('CG recording: all 8 field kinds, validation, draft-then-send, counters, vi
   await nav(page, 'งานที่ได้รับมอบหมาย');
   await page.locator('button.li', { hasText: 'นางบัวคำ แสงดี' }).click();
   await expect(btnIn(body(page), 'บันทึกการเยี่ยม · รอบเย็น')).toHaveCount(1);
-  await page.locator('.ccw .cal button', { hasText: /^1(ตรวจ|วัด)/ }).first().click();
+  await page
+    .locator('.ccw .cal button', { hasText: /^1(ตรวจ|วัด)/ })
+    .first()
+    .click();
   const pop = page.locator('#ov .dlg');
   await expect(pop.locator('h3')).toHaveText('วันที่ 1 ธันวาคม 2569');
   await expect(pop.getByRole('button', { name: 'บันทึกผล', exact: true })).toHaveCount(1);
@@ -187,13 +227,17 @@ both('calendar: day popup, record button only for the next round, filters, month
   await expect(page.locator('.hcal button.sel')).toHaveText(/^1/);
 });
 
-both('hosp calendar at 390px shows the agenda list instead of the grid', async (page, _t, log) => {
-  await login(page, 'hosp');
-  await nav(page, 'ปฏิทิน');
-  await expect(page.locator('.hcal')).toBeHidden();
-  await expect(page.locator('.hag')).toBeVisible();
-  log(await txt(page.locator('.hag .card').first()));
-}, 390);
+both(
+  'hosp calendar at 390px shows the agenda list instead of the grid',
+  async (page, _t, log) => {
+    await login(page, 'hosp');
+    await nav(page, 'ปฏิทิน');
+    await expect(page.locator('.hcal')).toBeHidden();
+    await expect(page.locator('.hag')).toBeVisible();
+    log(await txt(page.locator('.hag .card').first()));
+  },
+  390,
+);
 
 both('HOSP recording: only for รพ.สต.-assigned patients, returns to หน้าหลัก', async (page, _t, log) => {
   await login(page, 'hosp');
@@ -230,11 +274,11 @@ both('HOSP recording: only for รพ.สต.-assigned patients, returns to ห�
   await toast(page, 'ส่งผลการเยี่ยมเรียบร้อย');
   await expect(top(page)).toHaveText('หน้าหลัก');
   await expect(page.locator('.st')).toHaveText(/รอตรวจวันนี้ \(ครั้ง\)\s*3\s*ตรวจแล้ววันนี้ \(ครั้ง\)\s*5/);
-  log((await txt(page.locator('.st'))));
+  log(await txt(page.locator('.st')));
 });
 
 // App-only permission checks (the Reference has no URL access to test)
-test('permissions: CG cannot open another CG\'s patient or visit; hosp cannot record CG patients', async ({ browser, baseURL }) => {
+test("permissions: CG cannot open another CG's patient or visit; hosp cannot record CG patients", async ({ browser, baseURL }) => {
   const { ctx, page } = await start(browser, baseURL!, 'app');
   await login(page, 'cg');
   const r1 = await page.goto('/cg/patients/PT002');

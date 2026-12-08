@@ -1,6 +1,6 @@
 'use client';
 // recFld(id, f, d): one field of the record form (also used by the form preview).
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Field } from '@/lib/domain/types';
 import { Btn, RQ, msg } from './ui';
 
@@ -16,12 +16,42 @@ export function numOnly(s: string): string {
   return (neg ? '-' : '') + t;
 }
 
+// owner request: signing happens in a pop-up — tap the box first, sign, then ใช้ลายเซ็นนี้ (no stray strokes while scrolling)
 function Sign({ id, v, set }: { id: string; v: string; set: (id: string, v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const clr = () => set(id, '');
+  return (
+    <>
+      <input type="hidden" id={id} data-f="1" data-k="sign" value={v} readOnly />
+      <button type="button" className="sgp" id={'p_' + id} aria-label="แตะเพื่อเซ็นชื่อ" onClick={() => setOpen(true)}>
+        {v ? <img alt="ลายเซ็น" src={v} /> : null}
+      </button>
+      <div className="ac">
+        <Btn l="ล้างลายเซ็น" on={clr} s />
+      </div>
+      {open ? (
+        <SignPad
+          id={id}
+          v={v}
+          done={(x) => {
+            if (x !== null) set(id, x);
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function SignPad({ id, v, done }: { id: string; v: string; done: (v: string | null) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const cur = useRef(v);
   useEffect(() => {
     const c = ref.current!,
       g = c.getContext('2d');
     if (!g) return;
+    const ob = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     g.lineWidth = 3;
     g.lineCap = 'round';
     g.strokeStyle = '#000';
@@ -57,22 +87,30 @@ function Sign({ id, v, set }: { id: string; v: string; set: (id: string, v: stri
     c.onpointerup = () => {
       if (!dn) return;
       dn = 0;
-      set(id, c.toDataURL());
+      cur.current = c.toDataURL();
     };
+    return () => {
+      document.body.style.overflow = ob;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const clr = () => {
     const c = ref.current!;
     c.getContext('2d')?.clearRect(0, 0, c.width, c.height);
-    set(id, '');
+    cur.current = '';
   };
   return (
-    <>
-      <input type="hidden" id={id} data-f="1" data-k="sign" value={v} readOnly />
-      <canvas className="sg" id={'c_' + id} width={600} height={240} ref={ref}></canvas>
-      <div className="ac">
-        <Btn l="ล้างลายเซ็น" on={clr} s />
+    <div className="sgm" role="dialog" aria-modal="true" aria-label="เซ็นชื่อ">
+      <div className="sgd">
+        <b>เซ็นชื่อในกรอบ</b>
+        <canvas className="sg" id={'c_' + id} width={600} height={240} ref={ref}></canvas>
+        <div className="ac">
+          <Btn l="ใช้ลายเซ็นนี้" on={() => done(cur.current)} />
+          <Btn l="ล้าง" on={clr} s />
+          <Btn l="ยกเลิก" on={() => done(null)} s />
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -116,7 +154,18 @@ export function RecFld({
   let b: React.ReactNode;
   if (f.k === 'text') b = <input type="text" id={id} {...dat} value={sv} onChange={(e) => set(id, e.target.value)} />;
   // owner request: a number field accepts numbers only (letters are dropped as they are typed/pasted)
-  else if (f.k === 'num') b = <input type="text" inputMode="decimal" placeholder="ตัวเลข" id={id} {...dat} value={sv} onChange={(e) => set(id, numOnly(e.target.value))} />;
+  else if (f.k === 'num')
+    b = (
+      <input
+        type="text"
+        inputMode="decimal"
+        placeholder="ตัวเลข"
+        id={id}
+        {...dat}
+        value={sv}
+        onChange={(e) => set(id, numOnly(e.target.value))}
+      />
+    );
   else if (f.k === 'photo')
     b = (
       <>
@@ -142,6 +191,8 @@ export function RecFld({
           <Btn
             l="ใช้ตำแหน่งปัจจุบัน"
             on={() => {
+              // owner: browsers only give the location on https (or localhost) — say so instead of a generic failure
+              if (!window.isSecureContext) return msg('ขอตำแหน่งไม่ได้ เพราะเปิดเว็บแบบ http ต้องเปิดผ่าน https');
               if (!navigator.geolocation) return msg('อุปกรณ์นี้ไม่รองรับพิกัดตำแหน่ง');
               navigator.geolocation.getCurrentPosition(
                 (p) => set(id, p.coords.latitude.toFixed(5) + ', ' + p.coords.longitude.toFixed(5)),
@@ -160,7 +211,8 @@ export function RecFld({
         {hid}
         {(f.o || []).map((o) => (
           <label className="opt" key={o}>
-            <input className="hp" type="radio" name={'o_' + id} value={o} checked={sv === o} onChange={(e) => set(id, e.target.value)} /> {o}
+            <input className="hp" type="radio" name={'o_' + id} value={o} checked={sv === o} onChange={(e) => set(id, e.target.value)} />{' '}
+            {o}
           </label>
         ))}
       </>

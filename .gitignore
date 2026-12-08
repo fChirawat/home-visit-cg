@@ -13,3 +13,6 @@ tests/parity/__shots__/
 supabase/.temp/
 .DS_Store
 reference/extract/coverage/
+
+# dev https certificate (scripts/https-cert.ps1)
+.cert/

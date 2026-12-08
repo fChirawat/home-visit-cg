@@ -3,6 +3,7 @@ import '@/styles/globals.css';
 import '@/styles/loading.css';
 import '@/styles/notify.css';
 import '@/styles/mobile.css';
+import '@/styles/sign.css';
 import { LoadingBar } from '@/components/LoadingBar';
 import { LinkForward } from '@/components/SetPassword';
 

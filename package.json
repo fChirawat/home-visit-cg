@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "home-visit-cg",
   "version": "1.0.0",
   "private": true,
@@ -19,7 +19,8 @@
     "gen:seed": "node scripts/gen-seed.mjs",
     "db:seed": "node scripts/db-seed.mjs",
     "db:test": "node scripts/db-test.mjs",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "https": "node scripts/https-proxy.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.5.2",

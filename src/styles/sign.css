@@ -1,0 +1,51 @@
+/* Owner request: the signature is drawn in a pop-up (tap the box first). Not part of the Reference CSS. */
+.sgp {
+  display: block;
+  width: 100%;
+  height: 160px;
+  padding: 0;
+  margin: 0 0 8px;
+  background: #fff;
+  border: 1.5px dashed var(--bd);
+  border-radius: 12px;
+  cursor: pointer;
+  overflow: hidden;
+  /* no position here: a positioned box would paint over the (z-index-less) .mod dialogs */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sgp:empty::before {
+  content: 'แตะเพื่อเซ็นชื่อ';
+  color: var(--mu);
+}
+.sgp img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.sgm {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.sgd {
+  background: var(--cd);
+  border-radius: 16px;
+  padding: 16px;
+  width: min(760px, 100%);
+}
+.sgd .sg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 600 / 240;
+  margin: 10px 0;
+  touch-action: none;
+  background: #fff;
+}
