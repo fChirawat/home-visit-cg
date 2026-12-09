@@ -1,6 +1,7 @@
 // Mutations: (1) session profile given, (2) permission matrix checked in code, (3) zod validation,
 // (4) repository call. Server actions in src/app/actions.ts are thin wrappers (+ revalidatePath).
 import { z } from 'zod';
+import { INHOME } from '@/lib/domain/inhome';
 import {
   Engine,
   NUM_RE,
@@ -396,7 +397,7 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
   const ids: string[] = []; // field id of each answer (hidden conditional fields are skipped)
   let bad = 0;
   sp.T.forEach((o) =>
-    leaves(o.t.f || [], 'f_' + o.ti).forEach((lf) => {
+    leaves(o.t.f || [], 'f_' + o.ti, o.t.n === INHOME).forEach((lf) => {
       const { id, f, lab, x, calc } = lf;
       // owner: a conditional sub-field whose condition is not met is neither checked nor saved
       if (!leafOn(lf, (k) => values[k])) return;

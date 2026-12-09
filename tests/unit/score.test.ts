@@ -1,6 +1,6 @@
 // Owner-requested score fields (IN HOME SSS ข้อ 1): range check, band meaning, saved value.
 import { describe, expect, it } from 'vitest';
-import { blankBad, bmi, condMet, hasBlank, numShown, oneShown, scoreBad, scoreBand, scoreMsg } from '@/lib/domain/engine';
+import { blankBad, bmi, condMet, leaves, hasBlank, numShown, oneShown, scoreBad, scoreBand, scoreMsg } from '@/lib/domain/engine';
 import type { Field } from '@/lib/domain/types';
 
 const F: Field = {
@@ -78,5 +78,19 @@ describe('show-conditions (owner, IN HOME SSS)', () => {
     expect(condMet('ต้องการทุนทรัพย์, ต้องการด้านอุปกรณ์', 'ต้องการด้านอุปกรณ์')).toBe(true);
     expect(condMet('ต้องการทุนทรัพย์', 'ต้องการด้านอุปกรณ์')).toBe(false);
     expect(condMet(undefined, 'มี')).toBe(false);
+  });
+});
+
+describe('numbered IN HOME SSS labels (owner)', () => {
+  it('prefix "ข้อ N." on the item, kept for its sub-fields', () => {
+    const fs: Field[] = [
+      { l: 'การเคลื่อนไหวร่างกาย', k: 'num', rq: 0 },
+      { l: 'ภาวะโภชนาการ', k: 'text', rq: 0, sub: [{ l: 'น้ำหนัก', k: 'num', rq: 0 }] },
+    ];
+    expect(leaves(fs, 'f_0', true).map((x) => [x.id, x.lab])).toEqual([
+      ['f_0_0', 'ข้อ 1. การเคลื่อนไหวร่างกาย'],
+      ['f_0_1_0', 'ข้อ 2. ภาวะโภชนาการ · น้ำหนัก'],
+    ]);
+    expect(leaves(fs, 'f_0').map((x) => x.lab)).toEqual(['การเคลื่อนไหวร่างกาย', 'ภาวะโภชนาการ · น้ำหนัก']);
   });
 });

@@ -44,8 +44,10 @@ export function subConds(sub: Field[], si: number, idOf: (i: number) => string):
   return r;
 }
 /** every fillable field of a topic: plain field → `<pre>_<fi>`, sub-field of a group → `<pre>_<fi>_<si>` (label "item · sub") */
-export function leaves(fs: Field[], pre: string): Leaf[] {
+export function leaves(fs: Field[], pre: string, numbered = false): Leaf[] {
   const r: Leaf[] = [];
+  // owner (IN HOME SSS): labels carry the item number — "ข้อ 2. ภาวะโภชนาการ · น้ำหนัก"
+  if (numbered) fs = fs.map((f, fi) => ({ ...f, l: `ข้อ ${fi + 1}. ${f.l}` }));
   const extra = (lf: Leaf): Leaf => (lf.f.k === 'one' && (lf.f.o || []).some(hasBlank) ? { ...lf, x: lf.id + '_x' } : lf);
   fs.forEach((f, fi) => {
     if (f.sub && f.sub.length)

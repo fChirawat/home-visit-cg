@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ROUND_BTNS, RN } from '@/lib/format/thai';
 import { useApp } from './App';
 import { Btn } from './ui';
+import { INHOME } from '@/lib/domain/inhome';
 import { RecFld, type Vals } from './recfld';
 
 function PvBody({ c }: { c: string }) {
@@ -18,7 +19,14 @@ function PvBody({ c }: { c: string }) {
           <fieldset key={o.ti}>
             {(o.t.f || []).length ? (
               (o.t.f || []).map((f, fi) => (
-                <RecFld key={fi} id={'pv_' + o.ti + '_' + fi} f={f} vals={vals} set={(id, v) => setVals((x) => ({ ...x, [id]: v }))} />
+                <RecFld
+                  key={fi}
+                  no={o.t.n === INHOME ? fi + 1 : undefined}
+                  id={'pv_' + o.ti + '_' + fi}
+                  f={f}
+                  vals={vals}
+                  set={(id, v) => setVals((x) => ({ ...x, [id]: v }))}
+                />
               ))
             ) : (
               <div className="nt">{`หัวข้อ “${o.t.n}” ยังไม่มีช่องให้กรอก`}</div>

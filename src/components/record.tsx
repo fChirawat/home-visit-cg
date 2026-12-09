@@ -21,6 +21,7 @@ import type { Field } from '@/lib/domain/types';
 import { submitVisit, uploadVisitFile } from '@/app/actions';
 import { useApp } from './App';
 import { Btn, Head, msg } from './ui';
+import { INHOME } from '@/lib/domain/inhome';
 import { RecFld, type Vals } from './recfld';
 
 const key = (code: string) => 'hv_drf_' + code;
@@ -117,7 +118,7 @@ export function RecordPage() {
     const filled = sp.T.filter((o) => (o.t.f || []).length).map((o) => (
       <div className="dt cfa" data-extra key={'a' + o.ti}>
         <small>{o.t.n}</small>
-        {leaves(o.t.f || [], 'f_' + o.ti)
+        {leaves(o.t.f || [], 'f_' + o.ti, o.t.n === INHOME)
           .filter((lf) => leafOn(lf, (k) => vals[k]))
           .map(({ id, f, lab, x }) => {
             const v = shown(f, cur(id, f.k), x, id);
@@ -208,6 +209,7 @@ export function RecordPage() {
                   ready ? (
                     <RecFld
                       key={fi}
+                      no={o.t.n === INHOME ? fi + 1 : undefined}
                       id={'f_' + o.ti + '_' + fi}
                       f={f}
                       vals={vals}

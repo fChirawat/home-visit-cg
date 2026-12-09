@@ -6,6 +6,7 @@ import { PRN } from '@/lib/format/thai';
 import { RND, leaves } from '@/lib/domain/engine';
 import { useApp } from './App';
 import { Btn } from './ui';
+import { INHOME } from '@/lib/domain/inhome';
 import { RecFld, type Vals } from './recfld';
 
 export function TodayCheck({ pid, c0, close }: { pid: string; c0: string; close: () => void }) {
@@ -59,7 +60,14 @@ export function TodayCheck({ pid, c0, close }: { pid: string; c0: string; close:
               <legend className="tdl">{t.n}</legend>
               {(t.f || []).length ? (
                 (t.f || []).map((f, fi) => (
-                  <RecFld key={c + fi} id={`td_${c}_${ti}_${fi}`} f={f} vals={vals} set={(id, v) => setVals((x) => ({ ...x, [id]: v }))} />
+                  <RecFld
+                    key={c + fi}
+                    no={t.n === INHOME ? fi + 1 : undefined}
+                    id={`td_${c}_${ti}_${fi}`}
+                    f={f}
+                    vals={vals}
+                    set={(id, v) => setVals((x) => ({ ...x, [id]: v }))}
+                  />
                 ))
               ) : (
                 <div className="nt">{`หัวข้อ “${t.n}” ยังไม่มีช่องให้กรอก`}</div>

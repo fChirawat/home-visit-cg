@@ -204,7 +204,10 @@ export function RecFld({
   inv,
   onFile,
   after,
+  no,
 }: {
+  /** owner (IN HOME SSS): item number shown before the heading — "ข้อ 1. …" */
+  no?: number;
   id: string;
   f: Field;
   vals: Vals;
@@ -249,7 +252,7 @@ export function RecFld({
     return (
       <div className="qf qg" id={'g_' + id} style={{ borderLeft: '3px solid var(--tl)', paddingLeft: 10 }}>
         <div className="ql">
-          <b>{f.l}</b>
+          <b>{(no ? `ข้อ ${no}. ` : '') + f.l}</b>
         </div>
         {sub.map((_, si) => (parentOf(si) ? null : node(si)))}
       </div>
@@ -258,13 +261,14 @@ export function RecFld({
   const v = vals[id] == null ? '' : vals[id];
   const sv = String(v);
   const unit = f.k === 'num' && f.u ? ' (' + f.u + ')' : '';
+  const fl = (no ? `ข้อ ${no}. ` : '') + f.l;
   const lb = f.rq ? (
     <>
-      {RQ(f.l)}
+      {RQ(fl)}
       {unit}
     </>
   ) : (
-    f.l + unit
+    fl + unit
   );
   const ai = inv && id in inv ? String(inv[id]) : undefined;
   const dat = { 'data-f': '1', 'data-k': f.k, ...(f.rq ? { 'data-rq': '1' } : {}) };
@@ -293,7 +297,11 @@ export function RecFld({
           id={id}
           {...dat}
           value={sv}
-          onChange={(e) => set(id, numOnly(e.target.value).replace(/[.-]/g, ''))}
+          // owner: the score can never go past the top — typing 21 becomes 20
+          onChange={(e) => {
+            const d = numOnly(e.target.value).replace(/[.-]/g, '');
+            set(id, d && Number(d) > sc.mx ? String(sc.mx) : d);
+          }}
         />
         <small
           className="scb"
@@ -302,16 +310,20 @@ export function RecFld({
         >
           {out ? `ต้องเป็นคะแนน ${sc.mn}–${sc.mx}` : band ? `${sv} คะแนน · ${band}` : `ใส่คะแนน ${sc.mn}–${sc.mx}`}
         </small>
-        <details style={{ marginTop: 4 }}>
-          <summary className="ex" style={{ cursor: 'pointer' }}>
-            ดูเกณฑ์คะแนน
-          </summary>
-          <ul className="ex" style={{ margin: '4px 0 0', paddingLeft: 20 }}>
-            {sc.bd.map(([a, z, t]) => (
-              <li key={a}>{`${a === z ? a : a + '–' + z} คะแนน: ${t}`}</li>
-            ))}
+        {/* owner: the criteria are always shown; the band of the typed score is highlighted */}
+        <div className="scr" style={{ marginTop: 6 }}>
+          <small className="ex">เกณฑ์คะแนน</small>
+          <ul className="ex" style={{ margin: '2px 0 0', paddingLeft: 20 }}>
+            {sc.bd.map(([a, z, t]) => {
+              const hit = !!sv && !out && Number(sv) >= a && Number(sv) <= z;
+              return (
+                <li key={a} className={hit ? 'on' : ''} style={hit ? { fontWeight: 700, color: 'var(--tl)' } : undefined}>
+                  {`${a === z ? a : a + '–' + z} คะแนน: ${t}`}
+                </li>
+              );
+            })}
           </ul>
-        </details>
+        </div>
       </>
     );
   }

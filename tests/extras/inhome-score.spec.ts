@@ -36,7 +36,11 @@ test('IN HOME SSS ข้อ 1: score 0–20 with automatic meaning', async ({ br
   const pv = page.locator('#pv .dlg');
   await expect(pv.locator('button.tg.on')).toHaveText('เช้า');
   const q = pv.locator('.qf', { hasText: 'การเคลื่อนไหวร่างกาย (Immobility impairment)' });
-  await expect(q.locator('.ql')).toHaveText('การเคลื่อนไหวร่างกาย (Immobility impairment) (คะแนน)');
+  // owner: every item says its number
+  await expect(q.locator('.ql')).toHaveText('ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment) (คะแนน)');
+  // owner: the criteria are always shown (no click needed)
+  await expect(q.locator('.scr li')).toHaveCount(5);
+  await expect(q.locator('.scr li').first()).toBeVisible();
   const inp = q.locator('input[data-k=num]');
   const band = q.locator('.scb');
   await expect(band).toHaveText('ใส่คะแนน 0–20');
@@ -46,17 +50,24 @@ test('IN HOME SSS ข้อ 1: score 0–20 with automatic meaning', async ({ br
     ['12', '12 คะแนน · สามารถทำกิจวัตรประจำวันได้เอง ในระดับปานกลาง'],
     ['15', '15 คะแนน · สามารถทำกิจวัตรประจำวันได้เอง ในระดับมาก'],
     ['20', '20 คะแนน · สามารถทำกิจวัตรประจำวันได้ตามปกติหรือทำได้มากที่สุด'],
-    ['25', 'ต้องเป็นคะแนน 0–20'],
   ]) {
     await inp.fill(v);
     await expect(band).toHaveText(t);
   }
+  // the band of the typed score is highlighted
+  await inp.fill('12');
+  await expect(q.locator('.scr li.on')).toHaveText('10–14 คะแนน: สามารถทำกิจวัตรประจำวันได้เอง ในระดับปานกลาง');
+  // owner: never past 20 — typing 21 (or 99, 150) stops at 20
+  for (const v of ['21', '99', '150']) {
+    await inp.fill('');
+    await inp.pressSequentially(v);
+    await expect(inp).toHaveValue('20');
+  }
+  await expect(band).toHaveText('20 คะแนน · สามารถทำกิจวัตรประจำวันได้ตามปกติหรือทำได้มากที่สุด');
   // letters, '.' and '-' are dropped: only whole numbers
   await inp.fill('');
   await inp.pressSequentially('1a.5');
   await expect(inp).toHaveValue('15');
-  await q.locator('summary', { hasText: 'ดูเกณฑ์คะแนน' }).click();
-  await expect(q.locator('li')).toHaveCount(5);
   await ctx.close();
 });
 
@@ -117,7 +128,20 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await click(topicsCard(page), 'ตัวอย่างแบบฟอร์ม');
   const pv = page.locator('#pv .dlg');
   const g = pv.locator('.qg', { hasText: 'ภาวะโภชนาการ (Nutrition)' });
-  await expect(g.locator('> .ql')).toHaveText('ภาวะโภชนาการ (Nutrition)');
+  await expect(g.locator('> .ql')).toHaveText('ข้อ 2. ภาวะโภชนาการ (Nutrition)');
+  // every item heading carries its number
+  await expect(pv.locator('fieldset').last().locator('> .qf > .ql')).toHaveText([
+    'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment) (คะแนน)',
+    'ข้อ 2. ภาวะโภชนาการ (Nutrition)',
+    'ข้อ 3. สภาวะแวดล้อมทั่วไปของบ้าน (Housing)',
+    'ข้อ 4. บุคคลอื่นที่เกี่ยวข้อง (Other people)',
+    'ข้อ 5. การใช้ยา (Medication)',
+    'ข้อ 6. การตรวจร่างกาย (Examination)',
+    'ข้อ 7. ความปลอดภัย (Safety)',
+    'ข้อ 8. จิตวิญญาณ ความเชื่อ ทัศนคติ (Spiritual)',
+    'ข้อ 9. ความช่วยเหลือ (Service)',
+    'ข้อ 10. ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้',
+  ]);
   await expect(g.locator('.qf .ql')).toHaveText([
     'น้ำหนัก (กิโลกรัม)',
     'ส่วนสูง (เซนติเมตร)',
@@ -296,7 +320,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(sv.locator('.qf .ql')).toHaveCount(1);
   // last item: both boxes under one heading
   const last = pv.locator('.qg', { hasText: 'ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้' });
-  await expect(last.locator('> .ql')).toHaveText('ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้');
+  await expect(last.locator('> .ql')).toHaveText('ข้อ 10. ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้');
   await expect(last.locator('.qf .ql')).toHaveText(['ปัญหาของผู้ป่วย (ระบุ)', 'กิจกรรมที่ทำให้ (ระบุ)']);
   await expect(pv.locator('.qg')).toHaveCount(9);
   await expect(pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' }).locator('input[type=checkbox]')).toHaveCount(8);
