@@ -205,7 +205,10 @@ export function RecFld({
   onFile,
   after,
   no,
+  inline,
 }: {
+  /** owner (IN HOME SSS): the answers of a choice field sit on one line */
+  inline?: boolean;
   /** owner (IN HOME SSS): item number shown before the heading — "ข้อ 1. …" */
   no?: number;
   id: string;
@@ -217,6 +220,16 @@ export function RecFld({
   /** what to show right under a given option of a choice field (its conditional sub-fields) */
   after?: Record<string, React.ReactNode>;
 }) {
+  // owner (IN HOME SSS): answers of a choice field side by side, wrapping only when the line is full
+  const il = !!inline || no !== undefined;
+  const opts = (xs: React.ReactNode[]) =>
+    il ? (
+      <div className="orow" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 16, alignItems: 'center' }}>
+        {xs}
+      </div>
+    ) : (
+      xs
+    );
   // owner request (IN HOME SSS): a main item with sub-fields — its heading, then each sub-field (`<id>_<si>`)
   if (f.sub && f.sub.length) {
     const sub = f.sub;
@@ -247,7 +260,7 @@ export function RecFld({
         const c = parentOf(j);
         if (c && c.i === si) (kids[c.v] = kids[c.v] || []).push(<React.Fragment key={j}>{node(j)}</React.Fragment>);
       });
-      return <RecFld key={si} id={`${id}_${si}`} f={sub[si]} vals={vals} set={gset} inv={inv} onFile={onFile} after={kids} />;
+      return <RecFld key={si} id={`${id}_${si}`} f={sub[si]} vals={vals} set={gset} inv={inv} onFile={onFile} after={kids} inline={il} />;
     };
     // a computed field (BMI) and its inputs (weight, height) share one line, in that order
     const rowOf = (si: number): number[] | null => {
@@ -441,39 +454,41 @@ export function RecFld({
     b = (
       <>
         {hid}
-        {(f.o || [])
-          .map((o) => (
-            <label className="opt" key={o}>
-              <input
-                className="hp"
-                type="radio"
-                name={'o_' + id}
-                value={o}
-                checked={sv === o}
-                onChange={(e) => {
-                  set(id, e.target.value);
-                  // a different choice starts its blank empty (owner: สูบวันละ … มวน / เลิกมาแล้ว … ปี)
-                  if (vals[id + '_x']) set(id + '_x', '');
-                }}
-              />{' '}
-              {hasBlank(o) ? (
-                <Blank o={o} on={sv === o} v={String(vals[id + '_x'] ?? '')} set={(x) => set(id + '_x', x)} id={id + '_x'} />
-              ) : (
-                o
-              )}
-            </label>
-          ))
-          .flatMap((lab, n) => {
-            const o = (f.o || [])[n];
-            return after?.[o]
-              ? [
-                  lab,
-                  <div className="oaf" key={'a' + o} style={{ marginLeft: 28 }}>
-                    {after[o]}
-                  </div>,
-                ]
-              : [lab];
-          })}
+        {opts(
+          (f.o || [])
+            .map((o) => (
+              <label className="opt" key={o} style={il ? { gap: 6, margin: '4px 0' } : undefined}>
+                <input
+                  className="hp"
+                  type="radio"
+                  name={'o_' + id}
+                  value={o}
+                  checked={sv === o}
+                  onChange={(e) => {
+                    set(id, e.target.value);
+                    // a different choice starts its blank empty (owner: สูบวันละ … มวน / เลิกมาแล้ว … ปี)
+                    if (vals[id + '_x']) set(id + '_x', '');
+                  }}
+                />{' '}
+                {hasBlank(o) ? (
+                  <Blank o={o} on={sv === o} v={String(vals[id + '_x'] ?? '')} set={(x) => set(id + '_x', x)} id={id + '_x'} />
+                ) : (
+                  o
+                )}
+              </label>
+            ))
+            .flatMap((lab, n) => {
+              const o = (f.o || [])[n];
+              return after?.[o]
+                ? [
+                    lab,
+                    <div className="oaf" key={'a' + o} style={{ marginLeft: 28, flexBasis: '100%' }}>
+                      {after[o]}
+                    </div>,
+                  ]
+                : [lab];
+            }),
+        )}
       </>
     );
   else if (f.k === 'many') {
@@ -481,33 +496,35 @@ export function RecFld({
     b = (
       <>
         {hid}
-        {(f.o || []).flatMap((o) => {
-          const lab = (
-            <label className="opt" key={o}>
-              <input
-                className="hp"
-                type="checkbox"
-                name={'o_' + id}
-                value={o}
-                checked={s.includes(o)}
-                onChange={(e) => {
-                  const cur = (f.o || []).filter((x) => (x === o ? e.target.checked : s.includes(x)));
-                  set(id, cur.join(', '));
-                }}
-              />{' '}
-              {o}
-            </label>
-          );
-          // owner (ข้อ 9): the box that belongs to this tick appears right under it
-          return after?.[o]
-            ? [
-                lab,
-                <div className="oaf" key={'a' + o} style={{ marginLeft: 28 }}>
-                  {after[o]}
-                </div>,
-              ]
-            : [lab];
-        })}
+        {opts(
+          (f.o || []).flatMap((o) => {
+            const lab = (
+              <label className="opt" key={o} style={il ? { gap: 6, margin: '4px 0' } : undefined}>
+                <input
+                  className="hp"
+                  type="checkbox"
+                  name={'o_' + id}
+                  value={o}
+                  checked={s.includes(o)}
+                  onChange={(e) => {
+                    const cur = (f.o || []).filter((x) => (x === o ? e.target.checked : s.includes(x)));
+                    set(id, cur.join(', '));
+                  }}
+                />{' '}
+                {o}
+              </label>
+            );
+            // owner (ข้อ 9): the box that belongs to this tick appears right under it
+            return after?.[o]
+              ? [
+                  lab,
+                  <div className="oaf" key={'a' + o} style={{ marginLeft: 28, flexBasis: '100%' }}>
+                    {after[o]}
+                  </div>,
+                ]
+              : [lab];
+          }),
+        )}
       </>
     );
   } else b = <Sign id={id} v={sv} set={(i, x) => set(i, x)} />;

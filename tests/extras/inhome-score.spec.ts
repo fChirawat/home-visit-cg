@@ -200,6 +200,22 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   expect(new Set(boxes.map((b) => b[0])).size).toBe(1);
   expect(Math.min(...boxes.map((b) => b[1]))).toBeGreaterThanOrEqual(80);
   if (vp) await page.setViewportSize(vp);
+  // owner: the answers of รูปร่าง / อาหาร / สุรา / บุหรี่ (and every choice item) sit side by side
+  for (const q of ['รูปร่าง', 'อาหารที่รับประทาน', 'สุรา']) {
+    const tops = await g
+      .locator('.qf', { has: page.locator('.ql', { hasText: new RegExp('^' + q + '$') }) })
+      .locator('.orow > label.opt')
+      .evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
+    expect(tops.length).toBeGreaterThan(2);
+    expect([q, Math.max(...tops) - Math.min(...tops)]).toEqual([q, 0]);
+  }
+  // บุหรี่ is too long for one line in this 780px pop-up: side by side, wrapping only when full (2 lines at most)
+  const smk = await g
+    .locator('.qf', { has: page.locator('.ql', { hasText: /^บุหรี่$/ }) })
+    .locator('.orow > label.opt')
+    .evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
+  expect(smk[0]).toBe(smk[1]);
+  expect(new Set(smk).size).toBeLessThanOrEqual(2);
   const bmiBox = g.locator('input[data-calc=bmi]');
   await expect(bmiBox).toHaveAttribute('readonly', '');
   await g.locator('.qf', { hasText: 'น้ำหนัก (กิโลกรัม)' }).locator('input').fill('60');
@@ -302,7 +318,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
     ex
       .locator('.ql', { hasText: new RegExp('^' + q) })
       .locator('xpath=..')
-      .locator(`> label.opt input[type=radio][value="${v}"]`)
+      .locator(`> .orow > label.opt input[type=radio][value="${v}"]`)
       .check();
   await pick('แผล', 'มี');
   await expect(exl).toHaveText([...base.slice(0, 5), 'ตำแหน่งแผล *', 'บวม', base[5]]);
