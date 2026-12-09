@@ -48,7 +48,8 @@ export function PvDialog() {
   const c = G.PV.c;
   return (
     <div className="mod" role="dialog" aria-modal="true">
-      <div className="dlg pvb" style={{ width: '100%', maxWidth: 640, maxHeight: '92vh', overflow: 'auto' }}>
+      {/* owner: a bigger pop-up for the form (was 640px) */}
+      <div className="dlg pvb" style={{ width: '100%', maxWidth: 1000, maxHeight: '95vh', overflow: 'auto' }}>
         <h3>ตัวอย่างแบบฟอร์มบันทึกผล</h3>
         <p className="ex">{`${p.n} · ลองกรอกดูได้ ตัวอย่างนี้ไม่บันทึกข้อมูล`}</p>
         <div className="ac">

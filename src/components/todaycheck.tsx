@@ -25,7 +25,7 @@ export function TodayCheck({ pid, c0, close }: { pid: string; c0: string; close:
   const nR = T.reduce((n, t) => n + leaves(t.f || [], '').filter(({ f }) => f.rq).length, 0);
   return (
     <div className="mod tdc" role="dialog" aria-modal="true" aria-label="สิ่งที่ต้องตรวจวันนี้">
-      <div className="dlg" style={{ width: '100%', maxWidth: 780, maxHeight: '92vh', overflow: 'auto' }}>
+      <div className="dlg" style={{ width: '100%', maxWidth: 1000, maxHeight: '95vh', overflow: 'auto' }}>
         <h3>สิ่งที่ต้องตรวจวันนี้</h3>
         <p className="ex">{`${p.n} · ผู้ดูแล: ${p.g ? E.cn(p.g) : 'ยังไม่มี'}`}</p>
         {tabs.length > 1 ? (

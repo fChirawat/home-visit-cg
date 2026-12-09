@@ -75,3 +75,4 @@
 - Owner request (2026-12-09): IN HOME SSS ข้อ 1 reads top to bottom: "ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment)" (no "(คะแนน)" unit on a score heading) → "ใส่คะแนน 0–20" → "เกณฑ์คะแนน" + 5 bands → the score box; the meaning of the typed score shows under the box.
 - Owner request (2026-12-09): IN HOME SSS ข้อ 2 น้ำหนัก, ส่วนสูง and ค่าดัชนีมวลกาย sit side by side on one line (.qrow; any computed field with its two inputs), also on a 390px phone.
 - Owner request (2026-12-09): in IN HOME SSS every choice item (one/many) shows its answers side by side on one line (.orow, flex-wrap), wrapping only when the line is full (e.g. บุหรี่ in the 780px preview pop-up, phones); a box that belongs to an option still opens right under it on its own line. Other topics unchanged.
+- Owner request (2026-12-09): the form pop-ups are bigger: ตัวอย่างแบบฟอร์ม 640px → 1000px wide, ดูสิ่งที่ต้องตรวจ 780px → 1000px, both up to 95vh tall (still full width on phones).

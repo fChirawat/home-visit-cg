@@ -145,6 +145,8 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   // form preview: group headings with their sub-fields
   await click(topicsCard(page), 'ตัวอย่างแบบฟอร์ม');
   const pv = page.locator('#pv .dlg');
+  // owner: a bigger form pop-up (up to 1000px wide)
+  expect((await pv.boundingBox())!.width).toBeGreaterThan(900);
   const g = pv.locator('.qg', { hasText: 'ภาวะโภชนาการ (Nutrition)' });
   await expect(g.locator('> .ql')).toHaveText('ข้อ 2. ภาวะโภชนาการ (Nutrition)');
   // every item heading carries its number
