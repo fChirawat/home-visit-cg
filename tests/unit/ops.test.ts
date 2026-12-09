@@ -131,6 +131,22 @@ describe('permission matrix', () => {
     await expect(
       ops.upsertTopic(R, hosp(), 'PT007', { n: 'x', s: 'ช', f: [{ l: 'a', k: 'one', rq: 0, o: ['only'] }], d: { 0: [4] } }),
     ).rejects.toThrow(/2 ตัวเลือก/);
+    // owner: any number field may open rows (set up in the web) — kept on save; it needs ≥1 choice
+    const rowsF = {
+      l: 'จำนวนยา',
+      k: 'num' as const,
+      rq: 0 as const,
+      rw: [' เช้า ', '', 'เย็น'],
+      rh: [' ชื่อยา ', 'เวลา'] as [string, string],
+    };
+    await ops.upsertTopic(R, hosp(), 'PT007', { n: 'ยา', s: 'ช', f: [rowsF], d: { 0: [4] } });
+    expect(memStore().topics.find((t) => t.name === 'ยา')!.fields[0]).toMatchObject({ rw: ['เช้า', 'เย็น'], rh: ['ชื่อยา', 'เวลา'] });
+    await expect(ops.upsertTopic(R, hosp(), 'PT007', { n: 'y', s: 'ช', f: [{ ...rowsF, rw: [' '] }], d: { 0: [4] } })).rejects.toThrow(
+      /ตัวเลือกในแถว/,
+    );
+    await expect(
+      ops.upsertTopic(R, hosp(), 'PT007', { n: 'y', s: 'ช', f: [{ ...rowsF, k: 'text' as const }], d: { 0: [4] } }),
+    ).rejects.toThrow(/ตัวเลือกในแถว/);
   });
 
   it('IN HOME SSS groups (owner): sub-fields are saved, validated and answered as "item · sub"', async () => {

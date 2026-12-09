@@ -1,7 +1,7 @@
 'use client';
 // Add/Edit-topic wizard (Reference pmOpen / pmHtml / pmFields / pmCheck / pmSave — final versions).
 import { DAYF, ROUND_BTNS, esc } from '@/lib/format/thai';
-import { KN, nd, pmDayTxt as pmDayTxtE, pmTmTxt } from '@/lib/domain/engine';
+import { KN, ROWS_NEED, ROW_HINTS, nd, pmDayTxt as pmDayTxtE, pmTmTxt } from '@/lib/domain/engine';
 import type { Field, FieldKind } from '@/lib/domain/types';
 import { INHOME, inhomeFields } from '@/lib/domain/inhome';
 import { upsertTopic } from '@/app/actions';
@@ -66,6 +66,7 @@ function fieldErr(PM: PMState) {
   if (all.some((z) => !String(z.l || '').trim())) return 'ตั้งชื่อช่องให้ครบทุกช่อง';
   if (fill.some((z) => (z.k === 'one' || z.k === 'many') && (z.o || []).map((s) => s.trim()).filter(Boolean).length < 2))
     return 'ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก';
+  if (fill.some((z) => z.rw && !z.rw.map((s) => s.trim()).filter(Boolean).length)) return ROWS_NEED;
   return '';
 }
 /** step 3 (ตั้งวันและเวลา) */
@@ -214,6 +215,7 @@ function FieldCard({
                 delete f.sc;
                 delete f.cb;
                 delete f.rw;
+                delete f.rh;
               }
               if ((k === 'one' || k === 'many') && !(f.o && f.o.length)) f.o = ['ตัวเลือก 1', 'ตัวเลือก 2'];
             })
@@ -241,11 +243,55 @@ function FieldCard({
           {cond}
         </p>
       ) : null}
-      {f.k === 'num' && f.rw ? (
-        <label className="f rwl">
-          พิมพ์จำนวนแล้วจะมีแถวให้กรอกโรค + เลือกคนในบ้าน · คนในบ้านที่ให้เลือก (บรรทัดละ 1)
-          <textarea rows={4} value={f.rw.join('\n')} onChange={(e) => up(() => (f.rw = e.target.value.split('\n')))} />
+      {/* owner: any number field can open one row per unit typed (e.g. 3 คน → 3 rows) */}
+      {f.k === 'num' && !f.sc && !f.cb ? (
+        <label className="ckl rwk" style={{ margin: '6px 0' }}>
+          <input
+            type="checkbox"
+            checked={!!f.rw}
+            onChange={(e) =>
+              up(() => {
+                if (e.target.checked) {
+                  f.rw = ['ตัวเลือก 1', 'ตัวเลือก 2'];
+                  f.rh = [...ROW_HINTS];
+                } else {
+                  delete f.rw;
+                  delete f.rh;
+                }
+              })
+            }
+          />{' '}
+          พิมพ์จำนวนแล้วเพิ่มแถวให้กรอกตามจำนวน
         </label>
+      ) : null}
+      {f.k === 'num' && f.rw ? (
+        <div className="rwb" style={{ margin: '4px 0 8px 28px' }}>
+          <small className="ex">แต่ละแถวมี ช่องพิมพ์ 1 ช่อง + ช่องเลือก 1 ช่อง (สูงสุด 20 แถว)</small>
+          <div className="ac" style={{ alignItems: 'flex-end' }}>
+            <label className="f" style={{ flex: 1, minWidth: 140 }}>
+              ข้อความในช่องพิมพ์
+              <input
+                value={f.rh?.[0] ?? ''}
+                placeholder={ROW_HINTS[0]}
+                aria-label="ข้อความในช่องพิมพ์ของแถว"
+                onChange={(e) => up(() => (f.rh = [e.target.value, f.rh?.[1] ?? '']))}
+              />
+            </label>
+            <label className="f" style={{ flex: 1, minWidth: 140 }}>
+              ข้อความในช่องเลือก
+              <input
+                value={f.rh?.[1] ?? ''}
+                placeholder={ROW_HINTS[1]}
+                aria-label="ข้อความในช่องเลือกของแถว"
+                onChange={(e) => up(() => (f.rh = [f.rh?.[0] ?? '', e.target.value]))}
+              />
+            </label>
+          </div>
+          <label className="f rwl">
+            ตัวเลือกในช่องเลือก (บรรทัดละ 1)
+            <textarea rows={4} value={f.rw.join('\n')} onChange={(e) => up(() => (f.rw = e.target.value.split('\n')))} />
+          </label>
+        </div>
       ) : null}
       {f.k === 'num' && f.cb ? (
         <p className="ex cbn" style={{ margin: '6px 0' }}>
@@ -340,6 +386,7 @@ export function PmDialog() {
         l: String(z.l).trim(),
         o: (z.o || []).map((s) => s.trim()).filter(Boolean),
         ...(z.rw ? { rw: z.rw.map((s) => s.trim()).filter(Boolean) } : {}),
+        ...(z.rh ? { rh: z.rh.map((s) => s.trim()) as [string, string] } : {}),
       }),
       f = PM.f.map((z) => (z.sub && z.sub.length ? { ...clean(z), sub: z.sub.map(clean) } : clean(z)));
     const r = await upsertTopic(PM.id, { id: PM.topicId, n, s: PM.s, f, d: PM.d });

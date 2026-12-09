@@ -79,6 +79,10 @@ export const blankMsg = (f: Field, v: string) => `เลือก “${v}” ใ
 
 // ---- per-person rows (owner, ข้อ 4: one row per family member with a disease) ----
 export const ROW_MAX = 20;
+/** default hints of the two boxes of a row (owner, ข้อ 4) */
+export const ROW_HINTS: [string, string] = ['เป็นโรคอะไร', 'เลือกคนในบ้าน'];
+export const rowHints = (f: Field): [string, string] => [f.rh?.[0]?.trim() || ROW_HINTS[0], f.rh?.[1]?.trim() || ROW_HINTS[1]];
+export const ROWS_NEED = 'ช่องที่เพิ่มแถวตามจำนวน ต้องมีตัวเลือกในแถวอย่างน้อย 1 ตัวเลือก';
 /** how many rows a typed count opens (whole number, 0..ROW_MAX) */
 export const rowCount = (v: unknown) => {
   const s = String(v ?? '').trim();
@@ -102,7 +106,10 @@ export function rowsShown(f: Field, id: string, v: string, get: (k: string) => u
   });
   return `${head}: ${rows.join(', ')}`;
 }
-export const rowsMsg = (f: Field) => `กรอกโรคและเลือกคนในบ้านให้ครบทุกแถวของ “${f.l}”`;
+export const rowsMsg = (f: Field) => {
+  const [a, b] = rowHints(f);
+  return `กรอก “${a}” และ “${b}” ให้ครบทุกแถวของ “${f.l}”`;
+};
 
 /** BMI = kg / m², 1 decimal; '' until both are valid positive numbers */
 export function bmi(w: string, h: string): string {

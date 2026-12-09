@@ -394,3 +394,51 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' }).locator('input[type=checkbox]')).toHaveCount(8);
   await ctx.close();
 });
+
+test('a number field set up in the web opens one row per unit typed (owner request)', async ({ browser, baseURL }) => {
+  const { ctx, page } = await start(browser, baseURL!, 'app', 1100, { extras: true });
+  await login(page, 'hosp');
+  await nav(page, 'ข้อมูลผู้ป่วย');
+  await page.locator('button.li', { hasText: 'นางจันทร์ดี มีสุข' }).click();
+  await click(topicsCard(page), 'เพิ่มหัวข้อ');
+  await click(dlg(page), 'เพิ่มหัวข้อใหม่');
+  await click(dlg(page), 'ถัดไป');
+  const card = dlg(page).locator('.fb').first();
+  await card.locator('.fbh input').fill('จำนวนยาที่ใช้');
+  await card.locator('.fbh select').selectOption('num');
+  await expect(card.locator('.rwb')).toHaveCount(0);
+  await card.locator('.rwk input').check();
+  await card.getByLabel('ข้อความในช่องพิมพ์ของแถว').fill('ชื่อยา');
+  await card.getByLabel('ข้อความในช่องเลือกของแถว').fill('เวลาที่กิน');
+  // no choices → caught before the next step
+  await card.locator('.rwl textarea').fill('');
+  await click(dlg(page), 'ถัดไป');
+  await toast(page, 'ช่องที่เพิ่มแถวตามจำนวน ต้องมีตัวเลือกในแถวอย่างน้อย 1 ตัวเลือก');
+  await card.locator('.rwl textarea').fill('เช้า\nกลางวัน\n\nเย็น');
+  await click(dlg(page), 'ถัดไป');
+  await click(dlg(page), 'เช้า');
+  await dlg(page).locator('.cal b.wk', { hasText: /^จ$/ }).click();
+  await click(dlg(page), 'ถัดไป');
+  await click(dlg(page), 'บันทึก');
+  await toast(page, 'บันทึกหัวข้อแล้ว');
+
+  await click(topicsCard(page), 'ตัวอย่างแบบฟอร์ม');
+  const pv = page.locator('#pv .dlg');
+  const q = pv.locator('.qf', { has: page.locator('.ql', { hasText: /^จำนวนยาที่ใช้$/ }) });
+  await q.locator('input[data-k=num]').fill('3');
+  await expect(q.locator('.prr')).toHaveCount(3);
+  await expect(q.locator('.prr').first().locator('input')).toHaveAttribute('placeholder', 'ชื่อยา');
+  await expect(q.locator('.prr').first().locator('select option')).toHaveText(['เวลาที่กิน', 'เช้า', 'กลางวัน', 'เย็น']);
+  await q.locator('input[data-k=num]').fill('1');
+  await expect(q.locator('.prr')).toHaveCount(1);
+  // ticking it off again removes the setting
+  await click(pv, 'ปิด');
+  await topicsCard(page).locator('.dt').last().getByRole('button', { name: 'แก้ไข', exact: true }).click();
+  await click(dlg(page), 'ถัดไป');
+  const c2 = dlg(page).locator('.fb').first();
+  await expect(c2.locator('.rwk input')).toBeChecked();
+  await expect(c2.locator('.rwl textarea')).toHaveValue('เช้า\nกลางวัน\nเย็น');
+  await c2.locator('.rwk input').uncheck();
+  await expect(c2.locator('.rwb')).toHaveCount(0);
+  await ctx.close();
+});

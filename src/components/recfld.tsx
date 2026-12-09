@@ -2,7 +2,19 @@
 // recFld(id, f, d): one field of the record form (also used by the form preview).
 import React, { useEffect, useRef, useState } from 'react';
 import type { Field } from '@/lib/domain/types';
-import { ROW_MAX, bmi, condMet, hasBlank, rowCount, rowIds, scoreBad, scoreBand, splitBlank, subConds } from '@/lib/domain/engine';
+import {
+  ROW_MAX,
+  rowHints,
+  bmi,
+  condMet,
+  hasBlank,
+  rowCount,
+  rowIds,
+  scoreBad,
+  scoreBand,
+  splitBlank,
+  subConds,
+} from '@/lib/domain/engine';
 import { Btn, RQ, msg } from './ui';
 
 export type Vals = Record<string, string | boolean>;
@@ -50,12 +62,14 @@ function PersonRows({
   id,
   n,
   people,
+  hint,
   vals,
   set,
 }: {
   id: string;
   n: number;
   people: string[];
+  hint: [string, string];
   vals: Vals;
   set: (id: string, v: string) => void;
 }) {
@@ -70,8 +84,8 @@ function PersonRows({
               type="text"
               id={d}
               data-f="1"
-              aria-label={`โรคของคนที่ ${i + 1}`}
-              placeholder="เป็นโรคอะไร"
+              aria-label={`${hint[0]} แถวที่ ${i + 1}`}
+              placeholder={hint[0]}
               value={String(vals[d] ?? '')}
               onChange={(e) => set(d, e.target.value)}
               style={{ flex: 1, minWidth: 0 }}
@@ -79,12 +93,12 @@ function PersonRows({
             <select
               id={p}
               data-f="1"
-              aria-label={`คนที่ ${i + 1} คือใคร`}
+              aria-label={`${hint[1]} แถวที่ ${i + 1}`}
               value={String(vals[p] ?? '')}
               onChange={(e) => set(p, e.target.value)}
               style={{ flex: '0 0 9em' }}
             >
-              <option value="">เลือกคนในบ้าน</option>
+              <option value="">{hint[1]}</option>
               {people.map((x) => (
                 <option key={x} value={x}>
                   {x}
@@ -391,7 +405,7 @@ export function RecFld({
           value={sv}
           onChange={(e) => set(id, numOnly(e.target.value).replace(/[.-]/g, ''))}
         />
-        {rowCount(sv) ? <PersonRows id={id} n={rowCount(sv)} people={f.rw} vals={vals} set={set} /> : null}
+        {rowCount(sv) ? <PersonRows id={id} n={rowCount(sv)} people={f.rw} hint={rowHints(f)} vals={vals} set={set} /> : null}
         {Number(sv) > ROW_MAX ? <small className="ex">{`แสดงได้สูงสุด ${ROW_MAX} แถว`}</small> : null}
       </>
     );

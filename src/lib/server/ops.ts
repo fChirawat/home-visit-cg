@@ -9,6 +9,7 @@ import {
   bmi,
   leafOn,
   rowsBad,
+  ROWS_NEED,
   rowsShown,
   defF,
   leaves,
@@ -314,12 +315,14 @@ const LeafIn = z.object({
   u: z.string().optional(),
   o: z.array(z.string()).optional(),
   sc: z.object({ mn: z.number().int(), mx: z.number().int(), bd: z.array(z.tuple([z.number(), z.number(), z.string()])) }).optional(),
+  // owner: a number that opens one row per unit (typed box + choice), settable in the wizard on any number field
+  rw: z.array(z.string()).optional(),
+  rh: z.tuple([z.string(), z.string()]).optional(),
 });
 // owner request (IN HOME SSS): a main item may hold sub-fields (one level only); a sub-field may be a computed BMI
 const SubIn = LeafIn.extend({
   cb: z.object({ k: z.literal('bmi'), w: z.number().int().min(0), h: z.number().int().min(0) }).optional(),
   sh: z.object({ i: z.number().int().min(0), v: z.string() }).optional(),
-  rw: z.array(z.string()).optional(),
   ln: z.union([z.literal(0), z.literal(1)]).optional(),
 });
 const FieldIn = LeafIn.extend({ sub: z.array(SubIn).optional() });
@@ -339,6 +342,7 @@ export async function upsertTopic(R: Repos, me0: ProfileRow | null, code: string
     l: z0.l.trim(),
     o: (z0.o || []).map((s) => s.trim()).filter(Boolean),
     ...(z0.rw ? { rw: z0.rw.map((s) => s.trim()).filter(Boolean) } : {}),
+    ...(z0.rh ? { rh: z0.rh.map((s) => s.trim()) as [string, string] } : {}),
   });
   const f: Field[] = t.f.map((z0) => {
     const c = clean(z0);
@@ -348,6 +352,7 @@ export async function upsertTopic(R: Repos, me0: ProfileRow | null, code: string
   const flat = f.flatMap((x) => (x.sub && x.sub.length ? x.sub : [x]));
   if (flat.some((x) => (x.k === 'one' || x.k === 'many') && (x.o || []).length < 2))
     throw new Invalid('ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก');
+  if (flat.some((x) => x.rw && (x.k !== 'num' || !x.rw.length))) throw new Invalid(ROWS_NEED);
   const s = [...'ชกย'].filter((c) => t.s.includes(c)).join('');
   const { TY, TM } = todayParts();
   const days = [...new Set(Object.entries(t.d).flatMap(([o, ds]) => ds.map((d) => offsetToDay(Number(o), d, TY, TM))))].sort();

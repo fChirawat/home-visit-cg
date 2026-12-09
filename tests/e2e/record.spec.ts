@@ -37,7 +37,7 @@ async function addAllKinds(page: Page, t: string) {
     await fb.locator('input').first().fill(l);
     await fb.locator('select').selectOption(k);
     if (u) await fb.locator('input[placeholder="เช่น mmHg"]').fill(u);
-    if (rq) await fb.locator('input[type=checkbox]').check();
+    if (rq) await fb.getByLabel('บังคับกรอก').check();
   }
   await click(D, 'ถัดไป');
   await click(D, 'ถัดไป');

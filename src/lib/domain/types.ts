@@ -20,6 +20,8 @@ export type Field = {
   cb?: Calc;
   sh?: ShowIf;
   rw?: string[];
+  /** the two boxes of each row: typed-box hint, choice hint (default เป็นโรคอะไร / เลือกคนในบ้าน) */
+  rh?: [string, string];
   /** owner (IN HOME SSS): a sub-field shown on the same line as the sub-field before it */
   ln?: 0 | 1;
 };

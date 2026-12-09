@@ -218,7 +218,7 @@ app('topic wizard: field builder validation (names, options)', async (page) => {
   await click(dlg(page), 'ถัดไป');
   await toast(page, 'ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก');
   await dlg(page).locator('.fb textarea').fill('ดี\nพอใช้\nต้องช่วย');
-  await dlg(page).locator('.fb').nth(1).locator('input[type=checkbox]').check();
+  await dlg(page).locator('.fb').nth(1).getByLabel('บังคับกรอก').check();
   await dlg(page).locator('.fb').nth(0).getByRole('button', { name: 'ลบช่อง' }).click();
   await dlg(page).locator('.fb').nth(0).getByRole('button', { name: 'ลบช่อง' }).click();
   await expect(dlg(page).locator('#pmnext')).toBeDisabled();
