@@ -80,27 +80,11 @@ function Pcal({ p }: { p: Patient }) {
                 key={d}
                 disabled={!(on || rc)}
                 className={done ? 'dn' : part ? 'pt2' : on ? 'on' : ''}
-                // owner: the tapped day stands out (also while its pop-up is open)
-                aria-current={G.HD === d ? 'date' : undefined}
-                style={
-                  G.HD === d
-                    ? {
-                        outline: '3px solid var(--tl)',
-                        outlineOffset: 1,
-                        boxShadow: '0 0 0 6px #087e8b33',
-                        position: 'relative',
-                        zIndex: 1,
-                      }
-                    : undefined
-                }
+                style={G.HD === d ? { outline: '2px solid var(--tl)' } : undefined}
                 onClick={() => hdayP(d)}
               >
                 {d}
-                {done ? (
-                  <span className="tn2 ok">ตรวจแล้ว</span>
-                ) : part ? (
-                  <span className="tn2 part">{`ตรวจแล้ว ${rc}/${rq} รอบ`}</span>
-                ) : null}
+                {done ? <span className="tn2 ok">ตรวจแล้ว</span> : part ? <span className="tn2 part">{`ตรวจแล้ว ${rc}/${rq} รอบ`}</span> : null}
                 {p.tk
                   .filter((t) => tdays(t, MI).includes(d))
                   .map((t, j) => (
@@ -128,9 +112,7 @@ function Pcal({ p }: { p: Patient }) {
             ))}
           </div>
         ) : (
-          <p className="ex">
-            ช่องขาว = วันที่ต้องไปตรวจ · สีเหลือง = ตรวจแล้วบางรอบ · สีเขียว = ตรวจครบทุกรอบ · แตะวันที่เพื่อดูรายละเอียด
-          </p>
+          <p className="ex">ช่องขาว = วันที่ต้องไปตรวจ · สีเหลือง = ตรวจแล้วบางรอบ · สีเขียว = ตรวจครบทุกรอบ · แตะวันที่เพื่อดูรายละเอียด</p>
         )}
       </div>
     </>
@@ -165,19 +147,14 @@ export function PpopDialog() {
     go(pg, a);
   };
   return (
-    // owner: the calendar stays visible behind this pop-up (light backdrop) so the tapped day can still be seen
-    <div className="mod ppm" role="dialog" aria-modal="true" style={{ background: '#0a1a1826' }}>
-      <div className="dlg" style={{ width: '100%', maxWidth: 640, maxHeight: '90vh', overflow: 'auto', boxShadow: '0 8px 32px #0a1a1859' }}>
+    <div className="mod" role="dialog" aria-modal="true">
+      <div className="dlg" style={{ width: '100%', maxWidth: 640, maxHeight: '90vh', overflow: 'auto' }}>
         <div className="ac" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <h3 style={{ margin: 0 }}>{`วันที่ ${G.HD} ${M.l}`}</h3>
           <Btn l="ปิด" on={close} s />
         </div>
         <div className="nt">
-          {ts.length ? (
-            ts.map((t, i) => <div key={i}>{`${t.n} · ${t.s.length} ครั้ง (${TL(t.s)})`}</div>)
-          ) : (
-            <div>ไม่มีหัวข้อที่ต้องตรวจ</div>
-          )}
+          {ts.length ? ts.map((t, i) => <div key={i}>{`${t.n} · ${t.s.length} ครั้ง (${TL(t.s)})`}</div>) : <div>ไม่มีหัวข้อที่ต้องตรวจ</div>}
         </div>
         <div style={{ marginTop: 12 }}>
           {rd.length ? (
