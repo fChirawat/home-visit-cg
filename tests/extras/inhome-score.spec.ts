@@ -186,6 +186,20 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
     'เลิกมาแล้ว … ปี',
   ]);
   // BMI is computed while typing (read-only); it clears when a value is missing
+  // owner: weight, height and BMI on one line
+  const row = g.locator('.qrow');
+  await expect(row.locator('.qf .ql')).toHaveText(['น้ำหนัก (กิโลกรัม)', 'ส่วนสูง (เซนติเมตร)', 'ค่าดัชนีมวลกาย']);
+  const ys = await row.locator('input').evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
+  expect(new Set(ys).size).toBe(1);
+  // also on a phone (390px): still one line, each box at least 80px wide
+  const vp = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const boxes = await row
+    .locator('input')
+    .evaluateAll((e) => e.map((x) => x.getBoundingClientRect()).map((r) => [Math.round(r.top), r.width]));
+  expect(new Set(boxes.map((b) => b[0])).size).toBe(1);
+  expect(Math.min(...boxes.map((b) => b[1]))).toBeGreaterThanOrEqual(80);
+  if (vp) await page.setViewportSize(vp);
   const bmiBox = g.locator('input[data-calc=bmi]');
   await expect(bmiBox).toHaveAttribute('readonly', '');
   await g.locator('.qf', { hasText: 'น้ำหนัก (กิโลกรัม)' }).locator('input').fill('60');

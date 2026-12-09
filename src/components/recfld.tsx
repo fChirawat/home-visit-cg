@@ -249,12 +249,36 @@ export function RecFld({
       });
       return <RecFld key={si} id={`${id}_${si}`} f={sub[si]} vals={vals} set={gset} inv={inv} onFile={onFile} after={kids} />;
     };
+    // a computed field (BMI) and its inputs (weight, height) share one line, in that order
+    const rowOf = (si: number): number[] | null => {
+      for (let c = 0; c < sub.length; c++) {
+        const cb = sub[c].cb;
+        if (!cb) continue;
+        const r = [cb.w, cb.h, c];
+        if (r.includes(si) && r.every((j) => sub[j] && !sub[j].sh && !parentOf(j))) return r;
+      }
+      return null;
+    };
     return (
       <div className="qf qg" id={'g_' + id} style={{ borderLeft: '3px solid var(--tl)', paddingLeft: 10 }}>
         <div className="ql">
           <b>{(no ? `ข้อ ${no}. ` : '') + f.l}</b>
         </div>
-        {sub.map((_, si) => (parentOf(si) ? null : node(si)))}
+        {sub.map((_, si) => {
+          if (parentOf(si)) return null;
+          const r = rowOf(si);
+          if (!r) return node(si);
+          // owner (ข้อ 2): weight, height and BMI side by side on one line
+          return r[0] !== si ? null : (
+            <div className="qrow" key={'r' + si} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+              {r.map((j) => (
+                <div key={j} style={{ flex: '1 1 0', minWidth: 0 }}>
+                  {node(j)}
+                </div>
+              ))}
+            </div>
+          );
+        })}
       </div>
     );
   }
