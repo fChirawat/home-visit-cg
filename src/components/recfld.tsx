@@ -2,6 +2,7 @@
 // recFld(id, f, d): one field of the record form (also used by the form preview).
 import { useEffect, useRef, useState } from 'react';
 import type { Field } from '@/lib/domain/types';
+import { scoreBad, scoreBand } from '@/lib/domain/engine';
 import { Btn, RQ, msg } from './ui';
 
 export type Vals = Record<string, string | boolean>;
@@ -153,6 +154,42 @@ export function RecFld({
     );
   let b: React.ReactNode;
   if (f.k === 'text') b = <input type="text" id={id} {...dat} value={sv} onChange={(e) => set(id, e.target.value)} />;
+  // owner request (IN HOME SSS): a score field — whole number in range, its meaning shown live, all bands listed
+  else if (f.k === 'num' && f.sc) {
+    const sc = f.sc,
+      band = scoreBand(f, sv),
+      out = scoreBad(f, sv);
+    b = (
+      <>
+        <input
+          type="text"
+          inputMode="numeric"
+          placeholder={`${sc.mn}–${sc.mx}`}
+          id={id}
+          {...dat}
+          value={sv}
+          onChange={(e) => set(id, numOnly(e.target.value).replace(/[.-]/g, ''))}
+        />
+        <small
+          className="scb"
+          id={'b_' + id}
+          style={{ display: 'block', marginTop: 4, fontWeight: 600, color: out ? '#b00020' : undefined }}
+        >
+          {out ? `ต้องเป็นคะแนน ${sc.mn}–${sc.mx}` : band ? `${sv} คะแนน · ${band}` : `ใส่คะแนน ${sc.mn}–${sc.mx}`}
+        </small>
+        <details style={{ marginTop: 4 }}>
+          <summary className="ex" style={{ cursor: 'pointer' }}>
+            ดูเกณฑ์คะแนน
+          </summary>
+          <ul className="ex" style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+            {sc.bd.map(([a, z, t]) => (
+              <li key={a}>{`${a === z ? a : a + '–' + z} คะแนน: ${t}`}</li>
+            ))}
+          </ul>
+        </details>
+      </>
+    );
+  }
   // owner request: a number field accepts numbers only (letters are dropped as they are typed/pasted)
   else if (f.k === 'num')
     b = (

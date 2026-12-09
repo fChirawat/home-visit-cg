@@ -1,0 +1,53 @@
+// Owner-requested score fields (IN HOME SSS ข้อ 1): range check, band meaning, saved value.
+import { describe, expect, it } from 'vitest';
+import { numShown, scoreBad, scoreBand, scoreMsg } from '@/lib/domain/engine';
+import type { Field } from '@/lib/domain/types';
+
+const F: Field = {
+  l: 'I – Immobility (การเคลื่อนไหวร่างกาย)',
+  k: 'num',
+  rq: 0,
+  u: 'คะแนน',
+  sc: {
+    mn: 0,
+    mx: 20,
+    bd: [
+      [0, 4, 'มากที่สุด'],
+      [5, 9, 'มาก'],
+      [10, 14, 'ปานกลาง'],
+      [15, 19, 'ระดับมาก'],
+      [20, 20, 'ปกติ'],
+    ],
+  },
+};
+
+describe('score fields', () => {
+  it('bands cover every edge', () => {
+    expect([0, 4, 5, 9, 10, 14, 15, 19, 20].map((n) => scoreBand(F, String(n)))).toEqual([
+      'มากที่สุด',
+      'มากที่สุด',
+      'มาก',
+      'มาก',
+      'ปานกลาง',
+      'ปานกลาง',
+      'ระดับมาก',
+      'ระดับมาก',
+      'ปกติ',
+    ]);
+    expect(scoreBand(F, '')).toBe('');
+    expect(scoreBand(F, '21')).toBe('');
+    expect(scoreBand(F, '4.5')).toBe('');
+  });
+  it('range / whole-number check; empty is left to the required rule', () => {
+    expect(['0', '20', ''].map((v) => scoreBad(F, v))).toEqual([false, false, false]);
+    expect(['21', '-1', '4.5', 'x'].map((v) => scoreBad(F, v))).toEqual([true, true, true, true]);
+    expect(scoreMsg(F)).toBe('คะแนน “I – Immobility (การเคลื่อนไหวร่างกาย)” ต้องเป็นเลขจำนวนเต็ม 0–20');
+  });
+  it('saved value = score + unit + (meaning); plain num fields unchanged', () => {
+    expect(numShown(F, '12')).toBe('12 คะแนน (ปานกลาง)');
+    expect(numShown(F, '')).toBe('');
+    const plain: Field = { l: 'ชีพจร', k: 'num', rq: 1, u: 'ครั้ง/นาที' };
+    expect(numShown(plain, '80')).toBe('80 ครั้ง/นาที');
+    expect(scoreBad(plain, '999')).toBe(false);
+  });
+});

@@ -21,7 +21,7 @@ const NEW = 'อื่นๆ'; // internal key of "เพิ่มหัวข�
 const CHOICES = [INHOME, NEW];
 // The 9 main items of IN HOME SSS, pre-filled for the user (editable; their details come later from the owner).
 export const INHOME_ITEMS = [
-  'I – Immobility (การเคลื่อนไหว / ความสามารถในการทำกิจวัตรประจำวัน)',
+  'I – Immobility (การเคลื่อนไหวร่างกาย)',
   'N – Nutrition (โภชนาการ)',
   'H – Housing (ที่อยู่อาศัย / สิ่งแวดล้อม)',
   'O – Other people (ผู้ดูแล / คนในครอบครัว)',
@@ -31,7 +31,28 @@ export const INHOME_ITEMS = [
   'S – Spiritual health (สุขภาพจิตวิญญาณ)',
   'S – Services (การเข้าถึงบริการสุขภาพ)',
 ];
-const seedF = (v: string): Field[] => (v === INHOME ? INHOME_ITEMS.map((l) => ({ l, k: 'text', rq: 0 })) : [{ l: '', k: 'text', rq: 0 }]);
+// owner (ข้อ 1): ADL score 0–20 with its meaning per band
+export const IMMOBILITY: Field = {
+  l: INHOME_ITEMS[0],
+  k: 'num',
+  rq: 0,
+  u: 'คะแนน',
+  sc: {
+    mn: 0,
+    mx: 20,
+    bd: [
+      [0, 4, 'ไม่สามารถทำกิจวัตรประจำวันได้เอง ต้องการความช่วยเหลือมากที่สุด'],
+      [5, 9, 'ไม่สามารถทำกิจวัตรประจำวันได้เอง ต้องการความช่วยเหลือมาก'],
+      [10, 14, 'สามารถทำกิจวัตรประจำวันได้เอง ในระดับปานกลาง'],
+      [15, 19, 'สามารถทำกิจวัตรประจำวันได้เอง ในระดับมาก'],
+      [20, 20, 'สามารถทำกิจวัตรประจำวันได้ตามปกติหรือทำได้มากที่สุด'],
+    ],
+  },
+};
+const seedF = (v: string): Field[] =>
+  v === INHOME
+    ? [JSON.parse(JSON.stringify(IMMOBILITY)), ...INHOME_ITEMS.slice(1).map((l): Field => ({ l, k: 'text', rq: 0 }))]
+    : [{ l: '', k: 'text', rq: 0 }];
 
 export function pmOpen(A: A, id: string, ti: number) {
   const { G, W } = A;
@@ -138,6 +159,7 @@ function PmFields({ c, num }: { c?: boolean; num?: boolean }) {
                 up(() => {
                   const k = e.target.value as FieldKind;
                   f.k = k;
+                  if (k !== 'num') delete f.sc;
                   if ((k === 'one' || k === 'many') && !(f.o && f.o.length)) f.o = ['ตัวเลือก 1', 'ตัวเลือก 2'];
                 })
               }
@@ -149,6 +171,16 @@ function PmFields({ c, num }: { c?: boolean; num?: boolean }) {
               ))}
             </select>
           </div>
+          {f.k === 'num' && f.sc ? (
+            <div className="scl" style={{ margin: '8px 0' }}>
+              <small className="ex">{`ให้คะแนน ${f.sc.mn}–${f.sc.mx} · ระบบบอกความหมายให้อัตโนมัติ`}</small>
+              <ul className="ex" style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+                {f.sc.bd.map(([a, z, t]) => (
+                  <li key={a}>{`${a === z ? a : a + '–' + z} คะแนน: ${t}`}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {f.k === 'num' ? (
             <label className="f">
               หน่วย (ไม่บังคับ)

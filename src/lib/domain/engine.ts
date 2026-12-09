@@ -19,6 +19,24 @@ export const KN: Record<string, string> = {
 };
 export const NUM_RE = /^-?\d+(\.\d+)?$/;
 
+// ---- score fields (owner request: IN HOME SSS) ----
+/** meaning of a score value, '' when empty or outside every band */
+export function scoreBand(f: Field, v: string): string {
+  if (!f.sc || !/^\d+$/.test(v)) return '';
+  const n = Number(v);
+  const b = f.sc.bd.find(([a, z]) => n >= a && n <= z);
+  return b ? b[2] : '';
+}
+/** a filled-in score must be a whole number within mn..mx */
+export const scoreBad = (f: Field, v: string) => !!f.sc && !!v && !(/^\d+$/.test(v) && +v >= f.sc.mn && +v <= f.sc.mx);
+export const scoreMsg = (f: Field) => `คะแนน “${f.l}” ต้องเป็นเลขจำนวนเต็ม ${f.sc!.mn}–${f.sc!.mx}`;
+/** saved / shown value of a num field: "12 คะแนน (meaning)" */
+export function numShown(f: Field, v: string): string {
+  if (!v) return v;
+  const band = scoreBand(f, v);
+  return v + (f.u ? ' ' + f.u : '') + (band ? ` (${band})` : '');
+}
+
 /** Topic days for a month offset (Reference `mkd` proxy: missing offsets read as []). */
 export const tdays = (t: Pick<Topic, 'd'>, i: number): number[] => t.d[i] || [];
 
@@ -81,7 +99,12 @@ export class Engine {
 
   mon(i: number) {
     const d = new Date(this.TY, this.TM + i, 1);
-    return { y: d.getFullYear(), m: d.getMonth(), n: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), l: MN[d.getMonth()] + ' ' + (d.getFullYear() + 543) };
+    return {
+      y: d.getFullYear(),
+      m: d.getMonth(),
+      n: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(),
+      l: MN[d.getMonth()] + ' ' + (d.getFullYear() + 543),
+    };
   }
   ok(i: number, d: number) {
     return i > 0 || (i === 0 && d > this.TD);
@@ -199,7 +222,10 @@ export class Engine {
     const q = [...(this.sch(p, 0)[this.TD] || '')];
     if (!q.length) return null;
     const r = this.todayVisits(p).length;
-    return { rl2: r >= q.length ? 'ตรวจแล้ววันนี้' : 'รอตรวจวันนี้', chips: q.map((c, i) => ({ cls: i < r ? 'o' : 'w', t: 'ตรวจ' + PRN[c] })) };
+    return {
+      rl2: r >= q.length ? 'ตรวจแล้ววันนี้' : 'รอตรวจวันนี้',
+      chips: q.map((c, i) => ({ cls: i < r ? 'o' : 'w', t: 'ตรวจ' + PRN[c] })),
+    };
   }
 
   /** chipD data */
@@ -251,7 +277,12 @@ export class Engine {
         return v.p === p.id && k.y === M.y && k.m === M.m && k.d === d;
       }).length,
       rq = (this.sch(p, MI)[d] || '').length;
-    return { rc, rq, full: rc > 0 && (!rq || rc >= rq), txt: rc === 0 ? 'ยังไม่ได้ตรวจ' : rq && rc < rq ? `ตรวจแล้ว ${rc}/${rq} ช่วง` : 'ตรวจแล้ว' };
+    return {
+      rc,
+      rq,
+      full: rc > 0 && (!rq || rc >= rq),
+      txt: rc === 0 ? 'ยังไม่ได้ตรวจ' : rq && rc < rq ? `ตรวจแล้ว ${rc}/${rq} ช่วง` : 'ตรวจแล้ว',
+    };
   }
 
   visitsOn(p: Patient, M: { y: number; m: number }, d: number) {

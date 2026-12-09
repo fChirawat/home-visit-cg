@@ -1,7 +1,7 @@
 // Mutations: (1) session profile given, (2) permission matrix checked in code, (3) zod validation,
 // (4) repository call. Server actions in src/app/actions.ts are thin wrappers (+ revalidatePath).
 import { z } from 'zod';
-import { Engine, NUM_RE, defF, nextCgCode, nextPatientCode, tdays } from '@/lib/domain/engine';
+import { Engine, NUM_RE, defF, numShown, scoreBad, nextCgCode, nextPatientCode, tdays } from '@/lib/domain/engine';
 import type { Answer, Field } from '@/lib/domain/types';
 import { todayParts } from '@/lib/format/thai';
 import type { Repos } from '@/lib/data/repos';
@@ -30,8 +30,18 @@ async function ownPatient(R: Repos, me: ProfileRow, code: string): Promise<Patie
 }
 
 // ---------- admin ----------
-export const FacilityIn = z.object({ name: z.string().trim().min(1), code: z.string().trim(), email: z.string().trim().min(1), password: z.string() });
-export async function createFacility(R: Repos, me0: ProfileRow | null, raw: unknown, invite: (email: string, pw?: string) => Promise<string>) {
+export const FacilityIn = z.object({
+  name: z.string().trim().min(1),
+  code: z.string().trim(),
+  email: z.string().trim().min(1),
+  password: z.string(),
+});
+export async function createFacility(
+  R: Repos,
+  me0: ProfileRow | null,
+  raw: unknown,
+  invite: (email: string, pw?: string) => Promise<string>,
+) {
   need(me0, 'admin');
   const i = FacilityIn.parse(raw);
   const all = await R.facilities.list();
@@ -229,7 +239,8 @@ export async function assignCaretaker(R: Repos, me0: ProfileRow | null, codes: u
   const ps = await Promise.all(cs.map((c) => ownPatient(R, me, c)));
   // every selected patient must have >=1 topic with >=1 day (go3)
   const tks = await R.topics.listByPatients(ps.map((p) => p.id));
-  if (!ps.every((p) => tks.some((t) => t.patient_id === p.id && t.days.length))) throw new Invalid('ผู้ป่วยทุกคนต้องมีหัวข้อการตรวจและวันตรวจอย่างน้อย 1 หัวข้อ');
+  if (!ps.every((p) => tks.some((t) => t.patient_id === p.id && t.days.length)))
+    throw new Invalid('ผู้ป่วยทุกคนต้องมีหัวข้อการตรวจและวันตรวจอย่างน้อย 1 หัวข้อ');
   for (const p of ps) {
     await R.patients.update(p.id, withAssignedAt(p, patch));
     await releaseOld(R, me, p, patch.assigned_cg_id, patch.assignee_type === 'hosp');
@@ -239,8 +250,18 @@ export async function assignCaretaker(R: Repos, me0: ProfileRow | null, codes: u
 /** owner-requested CG notification: the patient's previous CG is told it no longer cares for the patient. */
 async function releaseOld(R: Repos, me: ProfileRow, p: PatientRow, newCgId: string | null, toHosp = false) {
   if (p.assignee_type !== 'cg' || !p.assigned_cg_id || p.assigned_cg_id === newCgId) return;
-  const to = newCgId ? 'CG: ' + ((await R.profiles.byId(newCgId))?.display_name || '') : toHosp ? (await R.facilities.byId(me.facility_id!))?.name || '' : '';
-  await R.notifications.release({ cg_id: p.assigned_cg_id, facility_id: me.facility_id!, patient_code: p.code, patient_name: p.name, to_name: to });
+  const to = newCgId
+    ? 'CG: ' + ((await R.profiles.byId(newCgId))?.display_name || '')
+    : toHosp
+      ? (await R.facilities.byId(me.facility_id!))?.name || ''
+      : '';
+  await R.notifications.release({
+    cg_id: p.assigned_cg_id,
+    facility_id: me.facility_id!,
+    patient_code: p.code,
+    patient_name: p.name,
+    to_name: to,
+  });
 }
 
 /** caretaker = CG code | 'HOSP' | 'NONE' (owner-requested, from the CG accounts page: take the patient off the CG). */
@@ -275,6 +296,7 @@ const FieldIn = z.object({
   rq: z.union([z.literal(0), z.literal(1)]),
   u: z.string().optional(),
   o: z.array(z.string()).optional(),
+  sc: z.object({ mn: z.number().int(), mx: z.number().int(), bd: z.array(z.tuple([z.number(), z.number(), z.string()])) }).optional(),
 });
 export const TopicIn = z.object({
   id: z.string().optional(),
@@ -288,7 +310,8 @@ export async function upsertTopic(R: Repos, me0: ProfileRow | null, code: string
   const p = await ownPatient(R, me, code);
   const t = TopicIn.parse(raw);
   const f: Field[] = t.f.map((z0) => ({ ...z0, l: z0.l.trim(), o: (z0.o || []).map((s) => s.trim()).filter(Boolean) }));
-  if (f.some((x) => (x.k === 'one' || x.k === 'many') && (x.o || []).length < 2)) throw new Invalid('ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก');
+  if (f.some((x) => (x.k === 'one' || x.k === 'many') && (x.o || []).length < 2))
+    throw new Invalid('ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก');
   const s = [...'ชกย'].filter((c) => t.s.includes(c)).join('');
   const { TY, TM } = todayParts();
   const days = [...new Set(Object.entries(t.d).flatMap(([o, ds]) => ds.map((d) => offsetToDay(Number(o), d, TY, TM))))].sort();
@@ -299,7 +322,16 @@ export async function upsertTopic(R: Repos, me0: ProfileRow | null, code: string
     await R.topics.update(t.id, { name: t.n, rounds: s, fields: f }, days);
   } else {
     const n = (await R.topics.listByPatients([p.id])).length;
-    await R.topics.create({ patient_id: p.id, position: n ? Math.max(...(await R.topics.listByPatients([p.id])).map((x) => x.position)) + 1 : 0, name: t.n, rounds: s, fields: f }, days);
+    await R.topics.create(
+      {
+        patient_id: p.id,
+        position: n ? Math.max(...(await R.topics.listByPatients([p.id])).map((x) => x.position)) + 1 : 0,
+        name: t.n,
+        rounds: s,
+        fields: f,
+      },
+      days,
+    );
   }
   await scheduleChanged(R, p);
 }
@@ -315,7 +347,12 @@ export async function deleteTopic(R: Repos, me0: ProfileRow | null, topicId: unk
 }
 
 // ---------- visits ----------
-export const SubmitIn = z.object({ code: z.string(), round: z.string(), values: z.record(z.string(), z.union([z.string(), z.boolean()])), paths: z.record(z.string(), z.string()).default({}) });
+export const SubmitIn = z.object({
+  code: z.string(),
+  round: z.string(),
+  values: z.record(z.string(), z.union([z.string(), z.boolean()])),
+  paths: z.record(z.string(), z.string()).default({}),
+});
 
 /** Builds answers exactly like the Reference doRec() and validates like saveRec(). */
 export function buildAnswers(E: Engine, code: string, values: Record<string, string | boolean>) {
@@ -330,9 +367,10 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
       const v0 = f.k === 'check' ? !!raw : String(raw ?? '').trim();
       let invalid = !!f.rq && !v0;
       if (!invalid && f.k === 'num' && v0 && !NUM_RE.test(String(v0))) invalid = true;
+      if (!invalid && f.k === 'num' && scoreBad(f, String(v0))) invalid = true;
       if (invalid) bad++;
       let v = f.k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
-      if (f.k === 'num' && v && f.u) v += ' ' + f.u;
+      if (f.k === 'num') v = numShown(f, v);
       r.push({ t: o.t.n, l: f.l, k: f.k, v: v || '-' });
     }),
   );

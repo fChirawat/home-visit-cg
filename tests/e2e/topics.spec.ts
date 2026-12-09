@@ -34,7 +34,7 @@ const day = (page: Page, d: number) =>
 // Owner request (DECISIONS.md): the topic wizard has 4 steps —
 // 1 เลือกหัวข้อ (IN HOME SSS | เพิ่มหัวข้อใหม่) · 2 ข้อมูลที่ต้องกรอก · 3 ตั้งวันและเวลา (calendar only) · 4 ตรวจสอบแล้วบันทึก.
 const INHOME9 = [
-  'I – Immobility (การเคลื่อนไหว / ความสามารถในการทำกิจวัตรประจำวัน)',
+  'I – Immobility (การเคลื่อนไหวร่างกาย)',
   'N – Nutrition (โภชนาการ)',
   'H – Housing (ที่อยู่อาศัย / สิ่งแวดล้อม)',
   'O – Other people (ผู้ดูแล / คนในครอบครัว)',

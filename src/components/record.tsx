@@ -1,8 +1,9 @@
 'use client';
 // cg.rec / hosp.rec — topic-driven record form with draft-then-send (drafts persist in sessionStorage, §14.5).
 import { useEffect, useRef, useState } from 'react';
-import { NUM_RE } from '@/lib/domain/engine';
+import { NUM_RE, numShown, scoreBad, scoreMsg } from '@/lib/domain/engine';
 import { RN } from '@/lib/format/thai';
+import type { Field } from '@/lib/domain/types';
 import { submitVisit, uploadVisitFile } from '@/app/actions';
 import { useApp } from './App';
 import { Btn, Head, msg } from './ui';
@@ -55,6 +56,7 @@ export function RecordPage() {
 
   const saveRec = () => {
     let bad = 0;
+    let scoreErr = '';
     const iv: Record<string, boolean> = {};
     sp.T.forEach((o) =>
       (o.t.f || []).forEach((f, fi) => {
@@ -63,23 +65,28 @@ export function RecordPage() {
         const v = f.k === 'check' ? raw : String(raw).trim();
         let bd = !!f.rq && !v;
         if (!bd && f.k === 'num' && v && !NUM_RE.test(String(v))) bd = true;
+        // owner request: a score field (IN HOME SSS) must be a whole number in its range
+        if (!bd && f.k === 'num' && scoreBad(f, String(v))) {
+          bd = true;
+          scoreErr = scoreErr || scoreMsg(f);
+        }
         iv[id] = bd;
         if (bd) bad++;
       }),
     );
     setInv(iv);
-    if (bad) return msg('กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
+    if (bad) return msg(scoreErr || 'กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
     // owner: the confirm dialog lists what was filled in, grouped by topic (same wording as the saved visit)
-    const shown = (k: string, raw: string | boolean, u?: string) => {
-      let v = k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
-      if (k === 'num' && v && u) v += ' ' + u;
+    const shown = (f: Field, raw: string | boolean) => {
+      let v = f.k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
+      if (f.k === 'num') v = numShown(f, v);
       return v || '-';
     };
     const filled = sp.T.filter((o) => (o.t.f || []).length).map((o) => (
       <div className="dt cfa" data-extra key={'a' + o.ti}>
         <small>{o.t.n}</small>
         {(o.t.f || []).map((f, fi) => {
-          const v = shown(f.k, cur('f_' + o.ti + '_' + fi, f.k), f.u);
+          const v = shown(f, cur('f_' + o.ti + '_' + fi, f.k));
           return (
             <div key={fi}>
               <b>{f.l}</b>
@@ -150,7 +157,11 @@ export function RecordPage() {
 
   return (
     <div className="rcw">
-      <Head t="บันทึกผลการเยี่ยม" s={`${p.n}${sp.c ? ' · รอบ' + RN[sp.c] : ''} · ช่องที่มี * ต้องกรอก`} b={<Btn l="กลับ" on={() => bk(R === 'cg' ? 'tk' : 'h')} s />} />
+      <Head
+        t="บันทึกผลการเยี่ยม"
+        s={`${p.n}${sp.c ? ' · รอบ' + RN[sp.c] : ''} · ช่องที่มี * ต้องกรอก`}
+        b={<Btn l="กลับ" on={() => bk(R === 'cg' ? 'tk' : 'h')} s />}
+      />
       <div className="fm">
         <div className="nt" id="drf" hidden={!drf}>
           มีร่างที่บันทึกไว้ (ยังไม่ได้ส่ง)
