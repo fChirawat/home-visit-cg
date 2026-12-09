@@ -1,6 +1,7 @@
 'use client';
 // Owner request: "พิมพ์ PDF" on the visit record page — an A4-landscape sheet laid out like the owner's paper form
-// (header with the patient, then the items in two columns inside a frame; choices as ○ / ● with the chosen one filled).
+// (header with the patient, then the items in two columns inside a frame; every choice has a tick box, ticked only
+// for what was chosen).
 // Rendered into <body> (portal) and shown only when printing (src/styles/print.css).
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -21,29 +22,65 @@ function pickOf(o: string, v: string, many: boolean): string | null {
   return null;
 }
 
+/** a tick box like on the paper form: ticked only for what was chosen */
+const Box = ({ on }: { on: boolean }) => <i className={'pck' + (on ? ' on' : '')} aria-label={on ? 'เลือก' : 'ไม่เลือก'} />;
+
 function Opts({ f, v }: { f: Field; v: string }) {
   return (
     <span className="po">
       {(f.o || []).map((o) => {
         const x = pickOf(o, v, f.k === 'many');
         return (
-          <span key={o} className={x ? 'pon' : ''}>
-            {x ? '● ' + x : '○ ' + o}
+          <span key={o}>
+            <Box on={!!x} />
+            {x || o}
           </span>
         );
       })}
     </span>
   );
 }
+
+/** owner (ข้อ 1): the typed score, then every band with the matching one ticked */
+function Score({ f, v }: { f: Field; v: string }) {
+  const n = Number((/^\d+/.exec(v) || [''])[0]);
+  const has = /^\d+/.test(v);
+  return (
+    <>
+      <span className="pv">{has ? `${n} คะแนน` : v}</span>
+      <span className="po pob">
+        {f.sc!.bd.map(([a, z, t]) => (
+          <span key={a}>
+            <Box on={has && n >= a && n <= z} />
+            {`${a === z ? a : a + '–' + z} คะแนน: ${t}`}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
 function Row({ l, v, f }: { l: string; v: string; f?: Field }) {
   return (
     <div className="pr">
       {l ? <span className="pl">{l}</span> : null}
-      {f && (f.k === 'one' || f.k === 'many') && (f.o || []).length ? <Opts f={f} v={v} /> : <span className="pv">{v}</span>}
+      {f && (f.k === 'one' || f.k === 'many') && (f.o || []).length ? (
+        <Opts f={f} v={v} />
+      ) : f && f.k === 'num' && f.sc ? (
+        <Score f={f} v={v} />
+      ) : f && f.k === 'check' ? (
+        <span className="po">
+          <span>
+            <Box on={v === 'ทำแล้ว'} />
+            ทำแล้ว
+          </span>
+        </span>
+      ) : (
+        <span className="pv">{v}</span>
+      )}
     </div>
   );
 }
-
 function Topic({ t, rows, p }: { t: string; rows: Answer[]; p?: Patient }) {
   // a patient may hold several topics of the same name (e.g. an older IN HOME SSS): use the one whose fields
   // match the most saved answers

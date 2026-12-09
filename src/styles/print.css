@@ -79,7 +79,32 @@
   .prt .po span {
     white-space: nowrap;
   }
-  .prt .po .pon {
-    font-weight: 700;
+  /* score bands one under another */
+  .prt .po.pob {
+    display: flex;
+    flex-direction: column;
+    flex-basis: 100%;
+  }
+  /* tick box (drawn, so it prints the same everywhere); the tick only on what was chosen */
+  .prt .pck {
+    display: inline-block;
+    position: relative;
+    width: 3.2mm;
+    height: 3.2mm;
+    border: 0.3mm solid #000;
+    border-radius: 0.4mm;
+    margin-right: 1.2mm;
+    vertical-align: -0.4mm;
+  }
+  .prt .pck.on::after {
+    content: '';
+    position: absolute;
+    left: 0.85mm;
+    top: -0.1mm;
+    width: 1mm;
+    height: 2.1mm;
+    border: solid #000;
+    border-width: 0 0.55mm 0.55mm 0;
+    transform: rotate(45deg);
   }
 }
