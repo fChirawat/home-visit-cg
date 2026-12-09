@@ -20,15 +20,41 @@ export const KN: Record<string, string> = {
 export const NUM_RE = /^-?\d+(\.\d+)?$/;
 
 // ---- grouped items (owner request: IN HOME SSS) ----
-export type Leaf = { id: string; f: Field; lab: string };
+/** x: id of the typed-in part of a choice with a blank ("สูบวันละ … มวน"); calc: ids of [weight, height] for a BMI field */
+export type Leaf = { id: string; f: Field; lab: string; x?: string; calc?: [string, string] };
 /** every fillable field of a topic: plain field → `<pre>_<fi>`, sub-field of a group → `<pre>_<fi>_<si>` (label "item · sub") */
 export function leaves(fs: Field[], pre: string): Leaf[] {
   const r: Leaf[] = [];
+  const extra = (lf: Leaf): Leaf => (lf.f.k === 'one' && (lf.f.o || []).some(hasBlank) ? { ...lf, x: lf.id + '_x' } : lf);
   fs.forEach((f, fi) => {
-    if (f.sub && f.sub.length) f.sub.forEach((s, si) => r.push({ id: `${pre}_${fi}_${si}`, f: s, lab: `${f.l} · ${s.l}` }));
-    else r.push({ id: `${pre}_${fi}`, f, lab: f.l });
+    if (f.sub && f.sub.length)
+      f.sub.forEach((s, si) => {
+        const lf: Leaf = { id: `${pre}_${fi}_${si}`, f: s, lab: `${f.l} · ${s.l}` };
+        if (s.cb && f.sub![s.cb.w] && f.sub![s.cb.h]) lf.calc = [`${pre}_${fi}_${s.cb.w}`, `${pre}_${fi}_${s.cb.h}`];
+        r.push(extra(lf));
+      });
+    else r.push(extra({ id: `${pre}_${fi}`, f, lab: f.l }));
   });
   return r;
+}
+
+// ---- choices with a blank to type in (owner: "สูบวันละ … มวน", "เลิกมาแล้ว … ปี") ----
+const BLANK_RE = /…|\.{3,}/;
+export const hasBlank = (o: string) => BLANK_RE.test(o);
+/** saved text of a choice: its blank replaced by what was typed */
+export const oneShown = (v: string, x: string) => (v && hasBlank(v) ? v.replace(BLANK_RE, String(x ?? '').trim() || '…') : v);
+/** a chosen option with a blank needs the blank filled in */
+export const blankBad = (v: string, x: string) => !!v && hasBlank(v) && !String(x ?? '').trim();
+export const blankMsg = (f: Field, v: string) => `เลือก “${v}” ใน “${f.l}” แล้ว ต้องพิมพ์ตัวเลขในช่องว่างด้วย`;
+
+/** BMI = kg / m², 1 decimal; '' until both are valid positive numbers */
+export function bmi(w: string, h: string): string {
+  const ws = String(w ?? '').trim(),
+    hs = String(h ?? '').trim();
+  if (!NUM_RE.test(ws) || !NUM_RE.test(hs)) return '';
+  const W = Number(ws),
+    H = Number(hs) / 100;
+  return W > 0 && H > 0 ? (W / (H * H)).toFixed(1) : '';
 }
 
 // ---- score fields (owner request: IN HOME SSS) ----

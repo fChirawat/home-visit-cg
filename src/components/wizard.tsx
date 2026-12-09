@@ -114,6 +114,12 @@ function PmFields({ c, num }: { c?: boolean; num?: boolean }) {
                   del={() =>
                     up(() => {
                       f.sub!.splice(si, 1);
+                      // keep computed (BMI) links pointing at the right siblings; drop them if a source was removed
+                      f.sub!.forEach((z) => {
+                        if (!z.cb) return;
+                        if (z.cb.w === si || z.cb.h === si) delete z.cb;
+                        else z.cb = { ...z.cb, w: z.cb.w > si ? z.cb.w - 1 : z.cb.w, h: z.cb.h > si ? z.cb.h - 1 : z.cb.h };
+                      });
                       if (!f.sub!.length) delete f.sub;
                     })
                   }
@@ -182,7 +188,10 @@ function FieldCard({ f, up, del, delLabel }: { f: Field; up: (fn: () => void) =>
             up(() => {
               const k = e.target.value as FieldKind;
               f.k = k;
-              if (k !== 'num') delete f.sc;
+              if (k !== 'num') {
+                delete f.sc;
+                delete f.cb;
+              }
               if ((k === 'one' || k === 'many') && !(f.o && f.o.length)) f.o = ['ตัวเลือก 1', 'ตัวเลือก 2'];
             })
           }
@@ -204,7 +213,12 @@ function FieldCard({ f, up, del, delLabel }: { f: Field; up: (fn: () => void) =>
           </ul>
         </div>
       ) : null}
-      {f.k === 'num' ? (
+      {f.k === 'num' && f.cb ? (
+        <p className="ex cbn" style={{ margin: '6px 0' }}>
+          คำนวณให้อัตโนมัติจากน้ำหนัก (กก.) และส่วนสูง (ซม.) ของข้อนี้ — CG ไม่ต้องกรอก
+        </p>
+      ) : null}
+      {f.k === 'num' && !f.cb ? (
         <label className="f">
           หน่วย (ไม่บังคับ)
           <input value={f.u ?? ''} onChange={(e) => up(() => (f.u = e.target.value))} placeholder="เช่น mmHg" />
@@ -214,6 +228,7 @@ function FieldCard({ f, up, del, delLabel }: { f: Field; up: (fn: () => void) =>
         <label className="f">
           ตัวเลือก (บรรทัดละ 1 ตัวเลือก)
           <textarea rows={3} value={(f.o || []).join('\n')} onChange={(e) => up(() => (f.o = e.target.value.split('\n')))} />
+          {f.k === 'one' ? <small className="ex">ใส่ … ในตัวเลือก เพื่อให้ CG พิมพ์ตัวเลขเพิ่ม เช่น สูบวันละ … มวน</small> : null}
         </label>
       ) : null}
       <div className="ac">

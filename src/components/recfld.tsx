@@ -2,7 +2,7 @@
 // recFld(id, f, d): one field of the record form (also used by the form preview).
 import { useEffect, useRef, useState } from 'react';
 import type { Field } from '@/lib/domain/types';
-import { scoreBad, scoreBand } from '@/lib/domain/engine';
+import { bmi, hasBlank, scoreBad, scoreBand } from '@/lib/domain/engine';
 import { Btn, RQ, msg } from './ui';
 
 export type Vals = Record<string, string | boolean>;
@@ -131,17 +131,31 @@ export function RecFld({
   onFile?: (id: string, file: File | null) => void;
 }) {
   // owner request (IN HOME SSS): a main item with sub-fields — its heading, then each sub-field (`<id>_<si>`)
-  if (f.sub && f.sub.length)
+  if (f.sub && f.sub.length) {
+    const sub = f.sub;
+    // owner: a computed sub-field (BMI) follows its weight / height siblings as they are typed
+    const gset = (cid: string, v: string | boolean) => {
+      set(cid, v);
+      sub.forEach((s, si) => {
+        if (!s.cb) return;
+        const val = (k: number) => {
+          const sid = `${id}_${k}`;
+          return String((sid === cid ? v : vals[sid]) ?? '');
+        };
+        set(`${id}_${si}`, bmi(val(s.cb.w), val(s.cb.h)));
+      });
+    };
     return (
       <div className="qf qg" id={'g_' + id} style={{ borderLeft: '3px solid var(--tl)', paddingLeft: 10 }}>
         <div className="ql">
           <b>{f.l}</b>
         </div>
-        {f.sub.map((s, si) => (
-          <RecFld key={si} id={`${id}_${si}`} f={s} vals={vals} set={set} inv={inv} onFile={onFile} />
+        {sub.map((s, si) => (
+          <RecFld key={si} id={`${id}_${si}`} f={s} vals={vals} set={gset} inv={inv} onFile={onFile} />
         ))}
       </div>
     );
+  }
   const v = vals[id] == null ? '' : vals[id];
   const sv = String(v);
   const unit = f.k === 'num' && f.u ? ' (' + f.u + ')' : '';
@@ -202,6 +216,20 @@ export function RecFld({
       </>
     );
   }
+  // owner: computed (BMI) — read-only, filled from the weight / height of the same item
+  else if (f.k === 'num' && f.cb)
+    b = (
+      <input
+        type="text"
+        id={id}
+        {...dat}
+        data-calc="bmi"
+        value={sv}
+        readOnly
+        placeholder="คำนวณให้อัตโนมัติจากน้ำหนักและส่วนสูง"
+        style={{ background: 'var(--th)' }}
+      />
+    );
   // owner request: a number field accepts numbers only (letters are dropped as they are typed/pasted)
   else if (f.k === 'num')
     b = (
@@ -260,10 +288,36 @@ export function RecFld({
         {hid}
         {(f.o || []).map((o) => (
           <label className="opt" key={o}>
-            <input className="hp" type="radio" name={'o_' + id} value={o} checked={sv === o} onChange={(e) => set(id, e.target.value)} />{' '}
+            <input
+              className="hp"
+              type="radio"
+              name={'o_' + id}
+              value={o}
+              checked={sv === o}
+              onChange={(e) => {
+                set(id, e.target.value);
+                // a different choice starts its blank empty (owner: สูบวันละ … มวน / เลิกมาแล้ว … ปี)
+                if (vals[id + '_x']) set(id + '_x', '');
+              }}
+            />{' '}
             {o}
           </label>
         ))}
+        {/* owner: a chosen option with a blank ("สูบวันละ … มวน") asks for the number */}
+        {hasBlank(sv) ? (
+          <label className="f obx">
+            {`พิมพ์จำนวน: ${sv}`}
+            <input
+              type="text"
+              inputMode="decimal"
+              id={id + '_x'}
+              data-f="1"
+              value={String(vals[id + '_x'] ?? '')}
+              placeholder="ตัวเลข"
+              onChange={(e) => set(id + '_x', numOnly(e.target.value))}
+            />
+          </label>
+        ) : null}
       </>
     );
   else if (f.k === 'many') {

@@ -1,6 +1,6 @@
 // Owner-requested score fields (IN HOME SSS ข้อ 1): range check, band meaning, saved value.
 import { describe, expect, it } from 'vitest';
-import { numShown, scoreBad, scoreBand, scoreMsg } from '@/lib/domain/engine';
+import { blankBad, bmi, hasBlank, numShown, oneShown, scoreBad, scoreBand, scoreMsg } from '@/lib/domain/engine';
 import type { Field } from '@/lib/domain/types';
 
 const F: Field = {
@@ -49,5 +49,24 @@ describe('score fields', () => {
     const plain: Field = { l: 'ชีพจร', k: 'num', rq: 1, u: 'ครั้ง/นาที' };
     expect(numShown(plain, '80')).toBe('80 ครั้ง/นาที');
     expect(scoreBad(plain, '999')).toBe(false);
+  });
+});
+
+describe('BMI and choices with a blank (owner, IN HOME SSS ข้อ 2)', () => {
+  it('bmi = kg / m², 1 decimal; empty until both are valid', () => {
+    expect(bmi('60', '160')).toBe('23.4');
+    expect(bmi('72.5', '170')).toBe('25.1');
+    expect(['', 'x', '0'].map((w) => bmi(w, '160'))).toEqual(['', '', '']);
+    expect(bmi('60', '')).toBe('');
+  });
+  it('blank marker … (or ...) is filled with the typed number', () => {
+    expect(hasBlank('สูบวันละ … มวน')).toBe(true);
+    expect(hasBlank('สูบวันละ ... มวน')).toBe(true);
+    expect(hasBlank('ไม่สูบ')).toBe(false);
+    expect(oneShown('สูบวันละ … มวน', ' 10 ')).toBe('สูบวันละ 10 มวน');
+    expect(oneShown('ไม่สูบ', '10')).toBe('ไม่สูบ');
+    expect(blankBad('เลิกมาแล้ว … ปี', '')).toBe(true);
+    expect(blankBad('เลิกมาแล้ว … ปี', '2')).toBe(false);
+    expect(blankBad('', '')).toBe(false);
   });
 });

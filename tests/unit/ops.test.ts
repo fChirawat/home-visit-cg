@@ -173,6 +173,33 @@ describe('permission matrix', () => {
     ]);
     // required sub-field left empty → invalid
     expect(ops.buildAnswers(E, 'PT001', { ...fullValues, f_0_0_1: 'ผอม' }).bad).toBe(1);
+
+    // owner (ข้อ 2): BMI recomputed on the server (client value ignored); a choice with "…" needs its number
+    t0.fields = [
+      {
+        l: 'ภาวะโภชนาการ (Nutrition)',
+        k: 'text',
+        rq: 0,
+        sub: [
+          { l: 'น้ำหนัก', k: 'num', rq: 0, u: 'กิโลกรัม' },
+          { l: 'ส่วนสูง', k: 'num', rq: 0, u: 'เซนติเมตร' },
+          { l: 'ค่าดัชนีมวลกาย', k: 'num', rq: 0, cb: { k: 'bmi', w: 0, h: 1 } },
+          { l: 'บุหรี่', k: 'one', rq: 0, o: ['ไม่สูบ', 'สูบวันละ … มวน', 'เลิกมาแล้ว … ปี'] },
+        ],
+      },
+    ];
+    const E2 = new Engine(await loadWorld(R, hosp()));
+    const nut = (v: Record<string, string>) => ops.buildAnswers(E2, 'PT001', { ...fullValues, ...v });
+    const a = nut({ f_0_0_0: '60', f_0_0_1: '160', f_0_0_2: '99.9', f_0_0_3: 'สูบวันละ … มวน', f_0_0_3_x: '10' });
+    expect(a.bad).toBe(0);
+    expect(a.r.filter((x) => x.t === t0.name).map((x) => x.v)).toEqual(['60 กิโลกรัม', '160 เซนติเมตร', '23.4', 'สูบวันละ 10 มวน']);
+    expect(
+      nut({ f_0_0_0: '60', f_0_0_3: 'เลิกมาแล้ว … ปี', f_0_0_3_x: '3' })
+        .r.filter((x) => x.t === t0.name)
+        .map((x) => x.v),
+    ).toEqual(['60 กิโลกรัม', '-', '-', 'เลิกมาแล้ว 3 ปี']);
+    expect(nut({ f_0_0_3: 'สูบวันละ … มวน' }).bad).toBe(1);
+    expect(nut({ f_0_0_3: 'ไม่สูบ' }).bad).toBe(0);
   });
 });
 

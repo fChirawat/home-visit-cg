@@ -1,7 +1,7 @@
 'use client';
 // cg.rec / hosp.rec — topic-driven record form with draft-then-send (drafts persist in sessionStorage, §14.5).
 import { useEffect, useRef, useState } from 'react';
-import { NUM_RE, leaves, numShown, scoreBad, scoreMsg } from '@/lib/domain/engine';
+import { NUM_RE, blankBad, blankMsg, leaves, numShown, oneShown, scoreBad, scoreMsg } from '@/lib/domain/engine';
 import { RN } from '@/lib/format/thai';
 import type { Field } from '@/lib/domain/types';
 import { submitVisit, uploadVisitFile } from '@/app/actions';
@@ -37,7 +37,12 @@ export function RecordPage() {
   if (!p) return null;
   const sp = E.recSpec(p);
   const ids: { id: string; k: string }[] = [];
-  sp.T.forEach((o) => leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f }) => ids.push({ id, k: f.k })));
+  sp.T.forEach((o) =>
+    leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f, x }) => {
+      ids.push({ id, k: f.k });
+      if (x) ids.push({ id: x, k: 'text' }); // typed-in blank of a choice (owner)
+    }),
+  );
   const cur = (id: string, k: string) => (vals[id] == null ? (k === 'check' ? false : '') : vals[id]);
   const ok = !!drf && ids.every(({ id, k }) => (drf[id] == null ? (k === 'check' ? false : '') : drf[id]) === cur(id, k));
   const set = (id: string, v: string | boolean) => setVals((o) => ({ ...o, [id]: v }));
@@ -59,7 +64,7 @@ export function RecordPage() {
     let scoreErr = '';
     const iv: Record<string, boolean> = {};
     sp.T.forEach((o) =>
-      leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f }) => {
+      leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f, x }) => {
         const raw = cur(id, f.k);
         const v = f.k === 'check' ? raw : String(raw).trim();
         let bd = !!f.rq && !v;
@@ -69,6 +74,11 @@ export function RecordPage() {
           bd = true;
           scoreErr = scoreErr || scoreMsg(f);
         }
+        // owner: a chosen option with a blank (สูบวันละ … มวน) needs the number typed in
+        if (!bd && x && blankBad(String(v), String(cur(x, 'text')))) {
+          bd = true;
+          scoreErr = scoreErr || blankMsg(f, String(v));
+        }
         iv[id] = bd;
         if (bd) bad++;
       }),
@@ -76,16 +86,17 @@ export function RecordPage() {
     setInv(iv);
     if (bad) return msg(scoreErr || 'กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
     // owner: the confirm dialog lists what was filled in, grouped by topic (same wording as the saved visit)
-    const shown = (f: Field, raw: string | boolean) => {
+    const shown = (f: Field, raw: string | boolean, x?: string) => {
       let v = f.k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
       if (f.k === 'num') v = numShown(f, v);
+      if (x) v = oneShown(v, String(cur(x, 'text')));
       return v || '-';
     };
     const filled = sp.T.filter((o) => (o.t.f || []).length).map((o) => (
       <div className="dt cfa" data-extra key={'a' + o.ti}>
         <small>{o.t.n}</small>
-        {leaves(o.t.f || [], 'f_' + o.ti).map(({ id, f, lab }) => {
-          const v = shown(f, cur(id, f.k));
+        {leaves(o.t.f || [], 'f_' + o.ti).map(({ id, f, lab, x }) => {
+          const v = shown(f, cur(id, f.k), x);
           return (
             <div key={id}>
               <b>{lab}</b>

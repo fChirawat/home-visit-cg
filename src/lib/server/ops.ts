@@ -1,7 +1,20 @@
 // Mutations: (1) session profile given, (2) permission matrix checked in code, (3) zod validation,
 // (4) repository call. Server actions in src/app/actions.ts are thin wrappers (+ revalidatePath).
 import { z } from 'zod';
-import { Engine, NUM_RE, defF, leaves, numShown, scoreBad, nextCgCode, nextPatientCode, tdays } from '@/lib/domain/engine';
+import {
+  Engine,
+  NUM_RE,
+  blankBad,
+  bmi,
+  defF,
+  leaves,
+  numShown,
+  oneShown,
+  scoreBad,
+  nextCgCode,
+  nextPatientCode,
+  tdays,
+} from '@/lib/domain/engine';
 import type { Answer, Field } from '@/lib/domain/types';
 import { todayParts } from '@/lib/format/thai';
 import type { Repos } from '@/lib/data/repos';
@@ -298,8 +311,9 @@ const LeafIn = z.object({
   o: z.array(z.string()).optional(),
   sc: z.object({ mn: z.number().int(), mx: z.number().int(), bd: z.array(z.tuple([z.number(), z.number(), z.string()])) }).optional(),
 });
-// owner request (IN HOME SSS): a main item may hold sub-fields (one level only)
-const FieldIn = LeafIn.extend({ sub: z.array(LeafIn).optional() });
+// owner request (IN HOME SSS): a main item may hold sub-fields (one level only); a sub-field may be a computed BMI
+const SubIn = LeafIn.extend({ cb: z.object({ k: z.literal('bmi'), w: z.number().int().min(0), h: z.number().int().min(0) }).optional() });
+const FieldIn = LeafIn.extend({ sub: z.array(SubIn).optional() });
 export const TopicIn = z.object({
   id: z.string().optional(),
   n: z.string().trim().min(1),
@@ -369,15 +383,19 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
   const r: Answer[] = [];
   let bad = 0;
   sp.T.forEach((o) =>
-    leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f, lab }) => {
-      const raw = values[id];
+    leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f, lab, x, calc }) => {
+      // owner: BMI is never trusted from the client — recomputed from weight / height
+      const raw = calc ? bmi(String(values[calc[0]] ?? ''), String(values[calc[1]] ?? '')) : values[id];
+      const xv = x ? String(values[x] ?? '') : '';
       const v0 = f.k === 'check' ? !!raw : String(raw ?? '').trim();
       let invalid = !!f.rq && !v0;
       if (!invalid && f.k === 'num' && v0 && !NUM_RE.test(String(v0))) invalid = true;
       if (!invalid && f.k === 'num' && scoreBad(f, String(v0))) invalid = true;
+      if (!invalid && x && blankBad(String(v0), xv)) invalid = true;
       if (invalid) bad++;
       let v = f.k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
       if (f.k === 'num') v = numShown(f, v);
+      if (x) v = oneShown(v, xv);
       r.push({ t: o.t.n, l: lab, k: f.k, v: v || '-' });
     }),
   );

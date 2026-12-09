@@ -72,9 +72,10 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
     .locator('.fbg')
     .filter({ has: page.locator('input[aria-label="ชื่อข้อ 2"]') });
   await expect(nut.locator('input[aria-label="ชื่อข้อ 2"]')).toHaveValue('ภาวะโภชนาการ (Nutrition)');
-  await expect(nut).toContainText('ช่องย่อย 9 ช่อง');
+  // owner (ข้อ 2, 5 parts): weight, height, BMI (computed), รูปร่าง, อาหาร, สุรา, บุหรี่
+  await expect(nut).toContainText('ช่องย่อย 7 ช่อง');
   const subs = nut.locator('.fbs > .fbh input');
-  await expect(subs).toHaveCount(9);
+  await expect(subs).toHaveCount(7);
   expect(await subs.evaluateAll((e) => e.map((x) => (x as HTMLInputElement).value))).toEqual([
     'น้ำหนัก',
     'ส่วนสูง',
@@ -83,17 +84,21 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
     'อาหารที่รับประทาน',
     'สุรา',
     'บุหรี่',
-    'สูบวันละ',
-    'เลิกมาแล้ว',
   ]);
-  await expect(nut.locator('.fbs').nth(3).locator('textarea')).toHaveValue('อ้วน\nผอม\nปกติ');
+  await expect(nut.locator('.fbs').nth(2).locator('.cbn')).toHaveText(
+    'คำนวณให้อัตโนมัติจากน้ำหนัก (กก.) และส่วนสูง (ซม.) ของข้อนี้ — CG ไม่ต้องกรอก',
+  );
+  await expect(nut.locator('.fbs').nth(3).locator('textarea')).toHaveValue('อ้วน\nปกติ\nผอม');
+  await expect(nut.locator('.fbs').nth(4).locator('textarea')).toHaveValue('ธรรมดา\nอ่อน\nเหลว/สายยาง');
+  await expect(nut.locator('.fbs').nth(5).locator('textarea')).toHaveValue('ดื่ม\nไม่ดื่ม\nดื่มบ้าง\nดื่มประจำ');
+  await expect(nut.locator('.fbs').nth(6).locator('textarea')).toHaveValue('ไม่สูบ\nสูบวันละ … มวน\nเคยแต่เลิกแล้ว\nเลิกมาแล้ว … ปี');
   // add + remove a sub-field; an empty sub-field name is caught
   await click(nut, '+ เพิ่มช่องย่อย');
-  await expect(nut).toContainText('ช่องย่อย 10 ช่อง');
+  await expect(nut).toContainText('ช่องย่อย 8 ช่อง');
   await click(dlg(page), 'ถัดไป');
   await toast(page, 'ตั้งชื่อช่องให้ครบทุกช่อง');
   await nut.locator('.fbs').last().getByRole('button', { name: 'ลบช่องย่อย' }).click();
-  await expect(nut).toContainText('ช่องย่อย 9 ช่อง');
+  await expect(nut).toContainText('ช่องย่อย 7 ช่อง');
   // a plain item can be turned into a group
   const last = dlg(page).locator('.fb:not(.fbs)').last();
   await click(last, '+ เพิ่มช่องย่อย');
@@ -120,11 +125,46 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
     'อาหารที่รับประทาน',
     'สุรา',
     'บุหรี่',
-    'สูบวันละ (มวน)',
-    'เลิกมาแล้ว (ปี)',
   ]);
+  await expect(g.locator('label.opt')).toHaveText([
+    'อ้วน',
+    'ปกติ',
+    'ผอม',
+    'ธรรมดา',
+    'อ่อน',
+    'เหลว/สายยาง',
+    'ดื่ม',
+    'ไม่ดื่ม',
+    'ดื่มบ้าง',
+    'ดื่มประจำ',
+    'ไม่สูบ',
+    'สูบวันละ … มวน',
+    'เคยแต่เลิกแล้ว',
+    'เลิกมาแล้ว … ปี',
+  ]);
+  // BMI is computed while typing (read-only); it clears when a value is missing
+  const bmiBox = g.locator('input[data-calc=bmi]');
+  await expect(bmiBox).toHaveAttribute('readonly', '');
+  await g.locator('.qf', { hasText: 'น้ำหนัก (กิโลกรัม)' }).locator('input').fill('60');
+  await expect(bmiBox).toHaveValue('');
+  await g.locator('.qf', { hasText: 'ส่วนสูง (เซนติเมตร)' }).locator('input').fill('160');
+  await expect(bmiBox).toHaveValue('23.4');
+  await g.locator('.qf', { hasText: 'น้ำหนัก (กิโลกรัม)' }).locator('input').fill('72');
+  await expect(bmiBox).toHaveValue('28.1');
+  await g.locator('.qf', { hasText: 'ส่วนสูง (เซนติเมตร)' }).locator('input').fill('');
+  await expect(bmiBox).toHaveValue('');
+  // a choice with "…" asks for the number; others do not
   await g.locator('label.opt', { hasText: 'ผอม' }).locator('input').check();
   await expect(g.locator('label.opt', { hasText: 'ผอม' }).locator('input')).toBeChecked();
+  await g.locator('label.opt', { hasText: 'ไม่สูบ' }).locator('input').check();
+  await expect(g.locator('.obx')).toHaveCount(0);
+  await g.locator('label.opt', { hasText: 'สูบวันละ … มวน' }).locator('input').check();
+  await expect(g.locator('.obx')).toContainText('พิมพ์จำนวน: สูบวันละ … มวน');
+  await g.locator('.obx input').pressSequentially('1a0');
+  await expect(g.locator('.obx input')).toHaveValue('10');
+  await g.locator('label.opt', { hasText: 'เลิกมาแล้ว … ปี' }).locator('input').check();
+  await expect(g.locator('.obx')).toContainText('พิมพ์จำนวน: เลิกมาแล้ว … ปี');
+  await expect(g.locator('.obx input')).toHaveValue('');
   await expect(pv.locator('.qg')).toHaveCount(8);
   await expect(pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' }).locator('input[type=checkbox]')).toHaveCount(8);
   await ctx.close();
