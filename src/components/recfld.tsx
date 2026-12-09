@@ -1,8 +1,8 @@
 'use client';
 // recFld(id, f, d): one field of the record form (also used by the form preview).
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Field } from '@/lib/domain/types';
-import { bmi, condMet, hasBlank, scoreBad, scoreBand, subConds } from '@/lib/domain/engine';
+import { ROW_MAX, bmi, condMet, hasBlank, rowCount, rowIds, scoreBad, scoreBand, splitBlank, subConds } from '@/lib/domain/engine';
 import { Btn, RQ, msg } from './ui';
 
 export type Vals = Record<string, string | boolean>;
@@ -15,6 +15,87 @@ export function numOnly(s: string): string {
   const i = t.indexOf('.');
   if (i >= 0) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '');
   return (neg ? '-' : '') + t;
+}
+
+// owner: "สูบวันละ … มวน" — once chosen, the number is typed right where the "…" is
+function Blank({ o, on, v, set, id }: { o: string; on: boolean; v: string; set: (v: string) => void; id: string }) {
+  const [a, z] = splitBlank(o);
+  return (
+    <>
+      {a}
+      {on ? (
+        <input
+          type="text"
+          inputMode="decimal"
+          className="obx"
+          id={id}
+          data-f="1"
+          aria-label={o}
+          value={v}
+          placeholder="…"
+          size={4}
+          style={{ width: '5em', display: 'inline-block', margin: '0 4px', padding: '2px 6px' }}
+          onChange={(e) => set(numOnly(e.target.value))}
+        />
+      ) : (
+        '…'
+      )}
+      {z}
+    </>
+  );
+}
+
+/** owner (ข้อ 4): one row per person — which disease (typed) + who (chosen) */
+function PersonRows({
+  id,
+  n,
+  people,
+  vals,
+  set,
+}: {
+  id: string;
+  n: number;
+  people: string[];
+  vals: Vals;
+  set: (id: string, v: string) => void;
+}) {
+  return (
+    <div className="prw">
+      {Array.from({ length: n }, (_, i) => {
+        const [d, p] = rowIds(id, i);
+        return (
+          <div className="ac prr" key={i} style={{ alignItems: 'center', margin: '6px 0', flexWrap: 'nowrap' }}>
+            <b style={{ minWidth: '2.2em' }}>{`${i + 1}.`}</b>
+            <input
+              type="text"
+              id={d}
+              data-f="1"
+              aria-label={`โรคของคนที่ ${i + 1}`}
+              placeholder="เป็นโรคอะไร"
+              value={String(vals[d] ?? '')}
+              onChange={(e) => set(d, e.target.value)}
+              style={{ flex: 1, minWidth: 0 }}
+            />
+            <select
+              id={p}
+              data-f="1"
+              aria-label={`คนที่ ${i + 1} คือใคร`}
+              value={String(vals[p] ?? '')}
+              onChange={(e) => set(p, e.target.value)}
+              style={{ flex: '0 0 9em' }}
+            >
+              <option value="">เลือกคนในบ้าน</option>
+              {people.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 // owner request: signing happens in a pop-up — tap the box first, sign, then ใช้ลายเซ็นนี้ (no stray strokes while scrolling)
@@ -122,6 +203,7 @@ export function RecFld({
   set,
   inv,
   onFile,
+  after,
 }: {
   id: string;
   f: Field;
@@ -129,6 +211,8 @@ export function RecFld({
   set: (id: string, v: string | boolean) => void;
   inv?: Record<string, boolean>;
   onFile?: (id: string, file: File | null) => void;
+  /** what to show right under a given option of a choice field (its conditional sub-fields) */
+  after?: Record<string, React.ReactNode>;
 }) {
   // owner request (IN HOME SSS): a main item with sub-fields — its heading, then each sub-field (`<id>_<si>`)
   if (f.sub && f.sub.length) {
@@ -145,17 +229,29 @@ export function RecFld({
         set(`${id}_${si}`, bmi(val(s.cb.w), val(s.cb.h)));
       });
     };
+    // owner: "ถ้ามี จะให้กรอก…" — a conditional sub-field appears only when its condition holds,
+    // right under the option it depends on (when that option belongs to a choice field), otherwise in its own place
+    const shownSub = (si: number) => subConds(sub, si, (i) => `${id}_${i}`).every(([k, v]) => condMet(vals[k], v));
+    const parentOf = (si: number) => {
+      const c = sub[si].sh;
+      const p = c && c.i !== si ? sub[c.i] : undefined;
+      return p && (p.k === 'one' || p.k === 'many') && !p.sub && (p.o || []).includes(c!.v) ? c! : null;
+    };
+    const node = (si: number): React.ReactNode => {
+      if (!shownSub(si)) return null;
+      const kids: Record<string, React.ReactNode[]> = {};
+      sub.forEach((_, j) => {
+        const c = parentOf(j);
+        if (c && c.i === si) (kids[c.v] = kids[c.v] || []).push(<React.Fragment key={j}>{node(j)}</React.Fragment>);
+      });
+      return <RecFld key={si} id={`${id}_${si}`} f={sub[si]} vals={vals} set={gset} inv={inv} onFile={onFile} after={kids} />;
+    };
     return (
       <div className="qf qg" id={'g_' + id} style={{ borderLeft: '3px solid var(--tl)', paddingLeft: 10 }}>
         <div className="ql">
           <b>{f.l}</b>
         </div>
-        {sub.map((s, si) =>
-          // owner: "ถ้ามี จะให้กรอก…" — a conditional sub-field appears only when its condition holds
-          !subConds(sub, si, (i) => `${id}_${i}`).every(([k, v]) => condMet(vals[k], v)) ? null : (
-            <RecFld key={si} id={`${id}_${si}`} f={s} vals={vals} set={gset} inv={inv} onFile={onFile} />
-          ),
-        )}
+        {sub.map((_, si) => (parentOf(si) ? null : node(si)))}
       </div>
     );
   }
@@ -219,6 +315,23 @@ export function RecFld({
       </>
     );
   }
+  // owner (ข้อ 4): how many people — one row per person appears as the number is typed
+  else if (f.k === 'num' && f.rw)
+    b = (
+      <>
+        <input
+          type="text"
+          inputMode="numeric"
+          placeholder="จำนวน"
+          id={id}
+          {...dat}
+          value={sv}
+          onChange={(e) => set(id, numOnly(e.target.value).replace(/[.-]/g, ''))}
+        />
+        {rowCount(sv) ? <PersonRows id={id} n={rowCount(sv)} people={f.rw} vals={vals} set={set} /> : null}
+        {Number(sv) > ROW_MAX ? <small className="ex">{`แสดงได้สูงสุด ${ROW_MAX} แถว`}</small> : null}
+      </>
+    );
   // owner: computed (BMI) — read-only, filled from the weight / height of the same item
   else if (f.k === 'num' && f.cb)
     b = (
@@ -289,38 +402,39 @@ export function RecFld({
     b = (
       <>
         {hid}
-        {(f.o || []).map((o) => (
-          <label className="opt" key={o}>
-            <input
-              className="hp"
-              type="radio"
-              name={'o_' + id}
-              value={o}
-              checked={sv === o}
-              onChange={(e) => {
-                set(id, e.target.value);
-                // a different choice starts its blank empty (owner: สูบวันละ … มวน / เลิกมาแล้ว … ปี)
-                if (vals[id + '_x']) set(id + '_x', '');
-              }}
-            />{' '}
-            {o}
-          </label>
-        ))}
-        {/* owner: a chosen option with a blank ("สูบวันละ … มวน") asks for the number */}
-        {hasBlank(sv) ? (
-          <label className="f obx">
-            {`พิมพ์จำนวน: ${sv}`}
-            <input
-              type="text"
-              inputMode="decimal"
-              id={id + '_x'}
-              data-f="1"
-              value={String(vals[id + '_x'] ?? '')}
-              placeholder="ตัวเลข"
-              onChange={(e) => set(id + '_x', numOnly(e.target.value))}
-            />
-          </label>
-        ) : null}
+        {(f.o || [])
+          .map((o) => (
+            <label className="opt" key={o}>
+              <input
+                className="hp"
+                type="radio"
+                name={'o_' + id}
+                value={o}
+                checked={sv === o}
+                onChange={(e) => {
+                  set(id, e.target.value);
+                  // a different choice starts its blank empty (owner: สูบวันละ … มวน / เลิกมาแล้ว … ปี)
+                  if (vals[id + '_x']) set(id + '_x', '');
+                }}
+              />{' '}
+              {hasBlank(o) ? (
+                <Blank o={o} on={sv === o} v={String(vals[id + '_x'] ?? '')} set={(x) => set(id + '_x', x)} id={id + '_x'} />
+              ) : (
+                o
+              )}
+            </label>
+          ))
+          .flatMap((lab, n) => {
+            const o = (f.o || [])[n];
+            return after?.[o]
+              ? [
+                  lab,
+                  <div className="oaf" key={'a' + o} style={{ marginLeft: 28 }}>
+                    {after[o]}
+                  </div>,
+                ]
+              : [lab];
+          })}
       </>
     );
   else if (f.k === 'many') {
@@ -328,22 +442,33 @@ export function RecFld({
     b = (
       <>
         {hid}
-        {(f.o || []).map((o) => (
-          <label className="opt" key={o}>
-            <input
-              className="hp"
-              type="checkbox"
-              name={'o_' + id}
-              value={o}
-              checked={s.includes(o)}
-              onChange={(e) => {
-                const cur = (f.o || []).filter((x) => (x === o ? e.target.checked : s.includes(x)));
-                set(id, cur.join(', '));
-              }}
-            />{' '}
-            {o}
-          </label>
-        ))}
+        {(f.o || []).flatMap((o) => {
+          const lab = (
+            <label className="opt" key={o}>
+              <input
+                className="hp"
+                type="checkbox"
+                name={'o_' + id}
+                value={o}
+                checked={s.includes(o)}
+                onChange={(e) => {
+                  const cur = (f.o || []).filter((x) => (x === o ? e.target.checked : s.includes(x)));
+                  set(id, cur.join(', '));
+                }}
+              />{' '}
+              {o}
+            </label>
+          );
+          // owner (ข้อ 9): the box that belongs to this tick appears right under it
+          return after?.[o]
+            ? [
+                lab,
+                <div className="oaf" key={'a' + o} style={{ marginLeft: 28 }}>
+                  {after[o]}
+                </div>,
+              ]
+            : [lab];
+        })}
       </>
     );
   } else b = <Sign id={id} v={sv} set={(i, x) => set(i, x)} />;

@@ -231,6 +231,32 @@ describe('permission matrix', () => {
     expect(yes.bad).toBe(0);
     expect(yes.r.filter((x) => x.t === t0.name).map((x) => x.v)).toEqual(['-', 'มี', '2 คน', 'พ่อ – เบาหวาน', '-']);
 
+    // owner (ข้อ 4, v2): the count opens one row per person — disease + who; all rows required; saved as one line
+    t0.fields = [
+      {
+        l: 'บุคคลอื่นที่เกี่ยวข้อง (Other people)',
+        k: 'text',
+        rq: 0,
+        sub: [
+          { l: 'สมาชิกในบ้านมีโรคประจำตัว', k: 'one', rq: 0, o: ['ไม่มี', 'มี'] },
+          { l: 'จำนวนคนที่มีโรคประจำตัว', k: 'num', rq: 1, u: 'คน', sh: { i: 0, v: 'มี' }, rw: ['พ่อ', 'แม่'] },
+        ],
+      },
+    ];
+    const E5 = new Engine(await loadWorld(R, hosp()));
+    const rows = (v: Record<string, string>) => ops.buildAnswers(E5, 'PT001', { ...fullValues, f_0_0_0: 'มี', ...v });
+    const two = rows({ f_0_0_1: '2', f_0_0_1_r0_d: 'เบาหวาน', f_0_0_1_r0_p: 'พ่อ', f_0_0_1_r1_d: 'ความดันสูง', f_0_0_1_r1_p: 'แม่' });
+    expect(two.bad).toBe(0);
+    expect(two.r.filter((x) => x.t === t0.name).map((x) => x.v)).toEqual(['มี', '2 คน: เบาหวาน (พ่อ), ความดันสูง (แม่)']);
+    expect(rows({ f_0_0_1: '2', f_0_0_1_r0_d: 'เบาหวาน', f_0_0_1_r0_p: 'พ่อ', f_0_0_1_r1_d: 'ความดันสูง' }).bad).toBe(1);
+    expect(rows({ f_0_0_1: '1.5', f_0_0_1_r0_d: 'x', f_0_0_1_r0_p: 'พ่อ' }).bad).toBe(1);
+    // rows beyond the count are ignored
+    expect(
+      rows({ f_0_0_1: '1', f_0_0_1_r0_d: 'หอบหืด', f_0_0_1_r0_p: 'แม่', f_0_0_1_r1_d: 'x' })
+        .r.filter((x) => x.t === t0.name)
+        .map((x) => x.v),
+    ).toEqual(['มี', '1 คน: หอบหืด (แม่)']);
+
     // owner (ข้อ 6): chained — บวม only with a แผล, its position only when บวม = มี; a stale "บวม = มี" is ignored
     t0.fields = [
       {

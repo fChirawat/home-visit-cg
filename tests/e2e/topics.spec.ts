@@ -33,7 +33,7 @@ const day = (page: Page, d: number) =>
 
 // Owner request (DECISIONS.md): the topic wizard has 4 steps —
 // 1 เลือกหัวข้อ (IN HOME SSS | เพิ่มหัวข้อใหม่) · 2 ข้อมูลที่ต้องกรอก · 3 ตั้งวันและเวลา (calendar only) · 4 ตรวจสอบแล้วบันทึก.
-// IN HOME SSS items (src/lib/domain/inhome.ts, from the owner's paper form): 9 main items + 2 footer items
+// IN HOME SSS items (src/lib/domain/inhome.ts, from the owner's paper form): 9 main items + 1 footer item
 const INHOME9 = [
   'การเคลื่อนไหวร่างกาย (Immobility impairment)',
   'ภาวะโภชนาการ (Nutrition)',
@@ -44,8 +44,7 @@ const INHOME9 = [
   'ความปลอดภัย (Safety)',
   'จิตวิญญาณ ความเชื่อ ทัศนคติ (Spiritual)',
   'ความช่วยเหลือ (Service)',
-  'ปัญหาของผู้ป่วย (ระบุ)',
-  'กิจกรรมที่ทำให้ (ระบุ)',
+  'ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้',
 ];
 const labels = (page: Page) =>
   dlg(page)
@@ -66,14 +65,14 @@ app('topic wizard: IN HOME SSS (paper-form items, editable), calendar-only days,
     await expect(dlg(page).getByRole('button', { name: b, exact: true })).toHaveCount(0);
   await click(dlg(page), 'ถัดไป');
   await expect(step(page)).toHaveText('ขั้นที่ 2 จาก 4 · ข้อมูลที่ต้องกรอก');
-  await expect(dlg(page)).toContainText('IN HOME SSS · 11 ข้อ');
+  await expect(dlg(page)).toContainText('IN HOME SSS · 10 ข้อ');
   expect(await labels(page)).toEqual(INHOME9);
   // editable: rename one, delete one, add one
   await dlg(page).locator('.fb:not(.fbs) > .fbh input').nth(0).fill('I – Immobility');
-  await dlg(page).locator('.fb:not(.fbs)').nth(10).getByRole('button', { name: 'ลบช่อง' }).click();
+  await dlg(page).locator('.fb:not(.fbs)').nth(9).getByRole('button', { name: 'ลบข้อนี้' }).click();
   await click(dlg(page), '+ เพิ่มช่องข้อมูล');
   await dlg(page).locator('.fb:not(.fbs) > .fbh input').last().fill('ข้อเพิ่มเติม');
-  await expect(dlg(page)).toContainText('IN HOME SSS · 11 ข้อ');
+  await expect(dlg(page)).toContainText('IN HOME SSS · 10 ข้อ');
   await click(dlg(page), 'ถัดไป');
   await expect(step(page)).toHaveText('ขั้นที่ 3 จาก 4 · ตั้งวันและเวลา');
   for (const b of ['ทุกวัน', 'เลือกวันประจำ', 'เลือกวันที่เองในปฏิทิน'])
@@ -109,7 +108,7 @@ app('topic wizard: IN HOME SSS (paper-form items, editable), calendar-only days,
   await expect(dlg(page).locator('h3')).toHaveText('แก้ไขหัวข้อการตรวจ');
   await expect(dlg(page).locator('button.tg.on')).toHaveText('IN HOME SSS');
   await click(dlg(page), 'ถัดไป');
-  expect(await labels(page)).toEqual(['I – Immobility', ...INHOME9.slice(1, 10), 'ข้อเพิ่มเติม']);
+  expect(await labels(page)).toEqual(['I – Immobility', ...INHOME9.slice(1, 9), 'ข้อเพิ่มเติม']);
   await click(dlg(page), 'ถัดไป');
   await expect(dlg(page).locator('button.tg.on')).toHaveText(['เช้า', 'เย็น']);
   await expect(dlg(page)).toContainText('รวม 18 วัน');
@@ -147,17 +146,17 @@ app('topic wizard: เพิ่มหัวข้อใหม่ (first field = 
   await click(dlg(page), 'IN HOME SSS');
   await click(dlg(page), 'ถัดไป');
   expect(await labels(page)).toEqual(INHOME9);
-  // numbered ข้อ 1..11; an added item becomes ข้อ 12; moving 5 → 3 renumbers the rest
+  // numbered ข้อ 1..10; an added item becomes ข้อ 11; moving 5 → 3 renumbers the rest
   await expect(dlg(page).locator('.fbn b')).toHaveText(INHOME9.map((_, i) => `ข้อ ${i + 1}`));
   await click(dlg(page), '+ เพิ่มช่องข้อมูล');
-  await expect(dlg(page).locator('.fbn b').last()).toHaveText('ข้อ 12');
+  await expect(dlg(page).locator('.fbn b').last()).toHaveText('ข้อ 11');
   await dlg(page).getByLabel('ย้ายข้อ 5', { exact: true }).selectOption({ label: '3' });
   const moved = [...INHOME9.slice(0, 2), INHOME9[4], INHOME9[2], INHOME9[3], ...INHOME9.slice(5), ''];
   expect(await labels(page)).toEqual(moved);
   await dlg(page).getByLabel('เลื่อนข้อ 3 ลง', { exact: true }).click();
   expect(await labels(page)).toEqual([...INHOME9.slice(0, 3), INHOME9[4], ...INHOME9.slice(3, 4), ...INHOME9.slice(5), '']);
   await expect(dlg(page).getByLabel('เลื่อนข้อ 1 ขึ้น', { exact: true })).toBeDisabled();
-  await expect(dlg(page).getByLabel('เลื่อนข้อ 12 ลง', { exact: true })).toBeDisabled();
+  await expect(dlg(page).getByLabel('เลื่อนข้อ 11 ลง', { exact: true })).toBeDisabled();
   await click(dlg(page), 'ย้อนกลับ');
   await click(dlg(page), 'เพิ่มหัวข้อใหม่');
   await click(dlg(page), 'ถัดไป');

@@ -64,11 +64,43 @@ export function leaves(fs: Field[], pre: string): Leaf[] {
 // ---- choices with a blank to type in (owner: "สูบวันละ … มวน", "เลิกมาแล้ว … ปี") ----
 const BLANK_RE = /…|\.{3,}/;
 export const hasBlank = (o: string) => BLANK_RE.test(o);
+/** the text before and after the blank of an option ("สูบวันละ … มวน" → ["สูบวันละ ", " มวน"]) */
+export const splitBlank = (o: string): [string, string] => {
+  const m = BLANK_RE.exec(o);
+  return m ? [o.slice(0, m.index), o.slice(m.index + m[0].length)] : [o, ''];
+};
 /** saved text of a choice: its blank replaced by what was typed */
 export const oneShown = (v: string, x: string) => (v && hasBlank(v) ? v.replace(BLANK_RE, String(x ?? '').trim() || '…') : v);
 /** a chosen option with a blank needs the blank filled in */
 export const blankBad = (v: string, x: string) => !!v && hasBlank(v) && !String(x ?? '').trim();
 export const blankMsg = (f: Field, v: string) => `เลือก “${v}” ใน “${f.l}” แล้ว ต้องพิมพ์ตัวเลขในช่องว่างด้วย`;
+
+// ---- per-person rows (owner, ข้อ 4: one row per family member with a disease) ----
+export const ROW_MAX = 20;
+/** how many rows a typed count opens (whole number, 0..ROW_MAX) */
+export const rowCount = (v: unknown) => {
+  const s = String(v ?? '').trim();
+  return /^\d+$/.test(s) ? Math.min(Number(s), ROW_MAX) : 0;
+};
+/** ids of row n (0-based): the disease (typed) and the person (chosen) */
+export const rowIds = (id: string, n: number): [string, string] => [`${id}_r${n}_d`, `${id}_r${n}_p`];
+/** every row id of a count field for its current value */
+export const allRowIds = (id: string, v: unknown) => Array.from({ length: rowCount(v) }, (_, n) => rowIds(id, n)).flat();
+/** each opened row needs both the disease and the person */
+export const rowsBad = (id: string, v: unknown, get: (k: string) => unknown) => allRowIds(id, v).some((k) => !String(get(k) ?? '').trim());
+/** saved text: "2 คน: เบาหวาน (พ่อ), ความดันสูง (แม่)" */
+export function rowsShown(f: Field, id: string, v: string, get: (k: string) => unknown) {
+  if (!v) return v;
+  const n = rowCount(v);
+  const head = v + (f.u ? ' ' + f.u : '');
+  if (!n) return head;
+  const rows = Array.from({ length: n }, (_, i) => {
+    const [d, p] = rowIds(id, i);
+    return `${String(get(d) ?? '').trim() || '-'} (${String(get(p) ?? '').trim() || '-'})`;
+  });
+  return `${head}: ${rows.join(', ')}`;
+}
+export const rowsMsg = (f: Field) => `กรอกโรคและเลือกคนในบ้านให้ครบทุกแถวของ “${f.l}”`;
 
 /** BMI = kg / m², 1 decimal; '' until both are valid positive numbers */
 export function bmi(w: string, h: string): string {

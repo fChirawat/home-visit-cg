@@ -67,7 +67,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await page.locator('button.li', { hasText: 'นางจันทร์ดี มีสุข' }).click();
   await click(topicsCard(page), 'เพิ่มหัวข้อ');
   await click(dlg(page), 'ถัดไป');
-  await expect(dlg(page)).toContainText('IN HOME SSS · 11 ข้อ');
+  await expect(dlg(page)).toContainText('IN HOME SSS · 10 ข้อ');
   const nut = dlg(page)
     .locator('.fbg')
     .filter({ has: page.locator('input[aria-label="ชื่อข้อ 2"]') });
@@ -99,12 +99,13 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await toast(page, 'ตั้งชื่อช่องให้ครบทุกช่อง');
   await nut.locator('.fbs').last().getByRole('button', { name: 'ลบช่องย่อย' }).click();
   await expect(nut).toContainText('ช่องย่อย 7 ช่อง');
-  // a plain item can be turned into a group
-  const last = dlg(page).locator('.fb:not(.fbs)').last();
-  await click(last, '+ เพิ่มช่องย่อย');
-  await expect(dlg(page).locator('.fbg').last()).toContainText('ช่องย่อย 1 ช่อง');
-  await dlg(page).locator('.fbg').last().getByRole('button', { name: 'ลบช่องย่อย' }).click();
-  await expect(dlg(page).locator('.fbg')).toHaveCount(8);
+  // a plain item can be turned into a group (and back)
+  await click(dlg(page).locator('.fb:not(.fbs)').first(), '+ เพิ่มช่องย่อย');
+  await expect(dlg(page).locator('.fbg').first()).toContainText('ช่องย่อย 1 ช่อง');
+  await dlg(page).locator('.fbg').first().getByRole('button', { name: 'ลบช่องย่อย' }).click();
+  await expect(dlg(page).locator('.fbg')).toHaveCount(9);
+  // ข้อ 4: the count field carries the list of family members to pick from (editable)
+  await expect(dlg(page).locator('.rwl textarea')).toHaveValue('พ่อ\nแม่\nปู่\nย่า\nตา\nยาย\nสามี\nภรรยา\nลูก\nหลาน\nพี่\nน้อง\nญาติอื่นๆ');
   await click(dlg(page), 'ถัดไป');
   await click(dlg(page), 'เช้า');
   await dlg(page).locator('.cal b.wk', { hasText: /^จ$/ }).click();
@@ -153,18 +154,22 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(bmiBox).toHaveValue('28.1');
   await g.locator('.qf', { hasText: 'ส่วนสูง (เซนติเมตร)' }).locator('input').fill('');
   await expect(bmiBox).toHaveValue('');
-  // a choice with "…" asks for the number; others do not
+  // a choice with "…" is typed in right where the "…" is, once chosen
   await g.locator('label.opt', { hasText: 'ผอม' }).locator('input').check();
   await expect(g.locator('label.opt', { hasText: 'ผอม' }).locator('input')).toBeChecked();
   await g.locator('label.opt', { hasText: 'ไม่สูบ' }).locator('input').check();
   await expect(g.locator('.obx')).toHaveCount(0);
-  await g.locator('label.opt', { hasText: 'สูบวันละ … มวน' }).locator('input').check();
-  await expect(g.locator('.obx')).toContainText('พิมพ์จำนวน: สูบวันละ … มวน');
-  await g.locator('.obx input').pressSequentially('1a0');
-  await expect(g.locator('.obx input')).toHaveValue('10');
-  await g.locator('label.opt', { hasText: 'เลิกมาแล้ว … ปี' }).locator('input').check();
-  await expect(g.locator('.obx')).toContainText('พิมพ์จำนวน: เลิกมาแล้ว … ปี');
-  await expect(g.locator('.obx input')).toHaveValue('');
+  await g.locator('label.opt', { hasText: 'สูบวันละ … มวน' }).locator('input[type=radio]').check();
+  const smoke = g.locator('label.opt', { has: page.locator('input[value="สูบวันละ … มวน"]') });
+  await expect(smoke.locator('input.obx')).toHaveCount(1);
+  await smoke.locator('input.obx').pressSequentially('1a0');
+  await expect(smoke.locator('input.obx')).toHaveValue('10');
+  await expect(g.locator('input.obx')).toHaveCount(1);
+  await g.locator('input[type=radio][value="เลิกมาแล้ว … ปี"]').check();
+  const quit = g.locator('label.opt', { has: page.locator('input[value="เลิกมาแล้ว … ปี"]') });
+  await expect(quit.locator('input.obx')).toHaveValue('');
+  await expect(smoke).toHaveText('สูบวันละ … มวน');
+  await expect(g.locator('input.obx')).toHaveCount(1);
   // ข้อ 3 (owner): inside / outside the house, each with cleanliness + pets
   const h = pv.locator('.qg', { hasText: 'สภาวะแวดล้อมทั่วไปของบ้าน (Housing)' });
   await expect(h.locator('.qf .ql')).toHaveText([
@@ -191,10 +196,40 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
     'สมาชิกครอบครัวจำนวน (คน)',
     'สมาชิกในบ้านมีโรคประจำตัว',
     'จำนวนคนที่มีโรคประจำตัว * (คน)',
-    'โรคที่เป็น และเป็นใคร (เช่น พ่อ – เบาหวาน, แม่ – ความดันสูง) *',
   ]);
+  // typing the number opens one row per person: disease (typed) + who (chosen)
+  const cnt = o4.locator('.qf', { has: page.locator('.ql', { hasText: 'จำนวนคนที่มีโรคประจำตัว' }) }).locator('input[data-k=num]');
+  await cnt.fill('2');
+  await expect(o4.locator('.prr')).toHaveCount(2);
+  await expect(o4.locator('.prr').first().locator('input')).toHaveAttribute('placeholder', 'เป็นโรคอะไร');
+  await expect(o4.locator('.prr').first().locator('select option')).toHaveText([
+    'เลือกคนในบ้าน',
+    'พ่อ',
+    'แม่',
+    'ปู่',
+    'ย่า',
+    'ตา',
+    'ยาย',
+    'สามี',
+    'ภรรยา',
+    'ลูก',
+    'หลาน',
+    'พี่',
+    'น้อง',
+    'ญาติอื่นๆ',
+  ]);
+  await o4.locator('.prr').nth(0).locator('input').fill('เบาหวาน');
+  await o4.locator('.prr').nth(0).locator('select').selectOption('พ่อ');
+  await o4.locator('.prr').nth(1).locator('select').selectOption('แม่');
+  await expect(o4.locator('.prr').nth(1).locator('select')).toHaveValue('แม่');
+  await cnt.fill('3');
+  await expect(o4.locator('.prr')).toHaveCount(3);
+  await expect(o4.locator('.prr').nth(0).locator('input')).toHaveValue('เบาหวาน');
+  await cnt.fill('1');
+  await expect(o4.locator('.prr')).toHaveCount(1);
   await o4.locator('input[type=radio][value="ไม่มี"]').check();
   await expect(o4.locator('.qf .ql')).toHaveCount(2);
+  await expect(o4.locator('.prr')).toHaveCount(0);
   // ข้อ 6 (owner): แผล มี → ตำแหน่ง + บวม; บวม มี → ตำแหน่ง; ความผิดปกติ มี → ระบุ (chained: no แผล hides บวม and its box)
   const ex = pv.locator('.qg', { hasText: 'การตรวจร่างกาย (Examination)' });
   const exl = ex.locator('.qf .ql');
@@ -209,8 +244,9 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(exl).toHaveText(base);
   const pick = (q: string, v: string) =>
     ex
-      .locator('.qf', { has: page.locator('.ql', { hasText: new RegExp('^' + q) }) })
-      .locator(`input[type=radio][value="${v}"]`)
+      .locator('.ql', { hasText: new RegExp('^' + q) })
+      .locator('xpath=..')
+      .locator(`> label.opt input[type=radio][value="${v}"]`)
       .check();
   await pick('แผล', 'มี');
   await expect(exl).toHaveText([...base.slice(0, 5), 'ตำแหน่งแผล *', 'บวม', base[5]]);
@@ -254,12 +290,15 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(sv.locator('.qf .ql')).toHaveCount(1);
   await sv.locator('input[value="ต้องการด้านอุปกรณ์"]').check();
   await expect(sv.locator('.qf .ql')).toHaveText(['ความช่วยเหลือของผู้ป่วยและญาติ (เลือกได้หลายข้อ)', 'ระบุอุปกรณ์ที่ต้องการ *']);
+  // the box sits right under the ticked option, not at the end of the item
+  await expect(sv.locator('label.opt:has(input[value="ต้องการด้านอุปกรณ์"]) + .oaf .ql')).toHaveText('ระบุอุปกรณ์ที่ต้องการ *');
   await sv.locator('input[value="ต้องการด้านอุปกรณ์"]').uncheck();
   await expect(sv.locator('.qf .ql')).toHaveCount(1);
-  // last items: free text
-  await expect(pv.locator('.qf:not(.qg) > .ql', { hasText: 'ปัญหาของผู้ป่วย (ระบุ)' })).toHaveCount(1);
-  await expect(pv.locator('.qf:not(.qg) > .ql', { hasText: 'กิจกรรมที่ทำให้ (ระบุ)' })).toHaveCount(1);
-  await expect(pv.locator('.qg')).toHaveCount(8);
+  // last item: both boxes under one heading
+  const last = pv.locator('.qg', { hasText: 'ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้' });
+  await expect(last.locator('> .ql')).toHaveText('ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้');
+  await expect(last.locator('.qf .ql')).toHaveText(['ปัญหาของผู้ป่วย (ระบุ)', 'กิจกรรมที่ทำให้ (ระบุ)']);
+  await expect(pv.locator('.qg')).toHaveCount(9);
   await expect(pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' }).locator('input[type=checkbox]')).toHaveCount(8);
   await ctx.close();
 });

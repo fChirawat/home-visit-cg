@@ -209,6 +209,7 @@ function FieldCard({
               if (k !== 'num') {
                 delete f.sc;
                 delete f.cb;
+                delete f.rw;
               }
               if ((k === 'one' || k === 'many') && !(f.o && f.o.length)) f.o = ['ตัวเลือก 1', 'ตัวเลือก 2'];
             })
@@ -235,6 +236,12 @@ function FieldCard({
         <p className="ex shn" style={{ margin: '6px 0' }}>
           {cond}
         </p>
+      ) : null}
+      {f.k === 'num' && f.rw ? (
+        <label className="f rwl">
+          พิมพ์จำนวนแล้วจะมีแถวให้กรอกโรค + เลือกคนในบ้าน · คนในบ้านที่ให้เลือก (บรรทัดละ 1)
+          <textarea rows={4} value={f.rw.join('\n')} onChange={(e) => up(() => (f.rw = e.target.value.split('\n')))} />
+        </label>
       ) : null}
       {f.k === 'num' && f.cb ? (
         <p className="ex cbn" style={{ margin: '6px 0' }}>
@@ -318,7 +325,12 @@ export function PmDialog() {
     const e = fieldErr(PM) || dayErr(PM);
     if (e) return msg(e);
     const n = pmName(PM),
-      clean = (z: Field): Field => ({ ...z, l: String(z.l).trim(), o: (z.o || []).map((s) => s.trim()).filter(Boolean) }),
+      clean = (z: Field): Field => ({
+        ...z,
+        l: String(z.l).trim(),
+        o: (z.o || []).map((s) => s.trim()).filter(Boolean),
+        ...(z.rw ? { rw: z.rw.map((s) => s.trim()).filter(Boolean) } : {}),
+      }),
       f = PM.f.map((z) => (z.sub && z.sub.length ? { ...clean(z), sub: z.sub.map(clean) } : clean(z)));
     const r = await upsertTopic(PM.id, { id: PM.topicId, n, s: PM.s, f, d: PM.d });
     if (!r.ok) return msg(r.error);

@@ -8,7 +8,19 @@ export type Score = { mn: number; mx: number; bd: [number, number, string][] };
 export type Calc = { k: 'bmi'; w: number; h: number };
 /** sh: a sub-field shown only when sibling sub-field `i` has the answer `v` (owner: "ถ้ามี จะให้กรอก…") */
 export type ShowIf = { i: number; v: string };
-export type Field = { l: string; k: FieldKind; rq: 0 | 1; u?: string; o?: string[]; sc?: Score; sub?: Field[]; cb?: Calc; sh?: ShowIf };
+/** rw: a count field that opens one row per person — "which disease" (typed) + "who" (chosen from rw) (owner, ข้อ 4) */
+export type Field = {
+  l: string;
+  k: FieldKind;
+  rq: 0 | 1;
+  u?: string;
+  o?: string[];
+  sc?: Score;
+  sub?: Field[];
+  cb?: Calc;
+  sh?: ShowIf;
+  rw?: string[];
+};
 export type Round = 'ช' | 'ก' | 'ย';
 
 /** Topic: `d` maps month offset (relative to today's month) -> day numbers. */

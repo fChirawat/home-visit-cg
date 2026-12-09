@@ -7,6 +7,8 @@ import {
   blankBad,
   bmi,
   leafOn,
+  rowsBad,
+  rowsShown,
   defF,
   leaves,
   numShown,
@@ -316,6 +318,7 @@ const LeafIn = z.object({
 const SubIn = LeafIn.extend({
   cb: z.object({ k: z.literal('bmi'), w: z.number().int().min(0), h: z.number().int().min(0) }).optional(),
   sh: z.object({ i: z.number().int().min(0), v: z.string() }).optional(),
+  rw: z.array(z.string()).optional(),
 });
 const FieldIn = LeafIn.extend({ sub: z.array(SubIn).optional() });
 export const TopicIn = z.object({
@@ -329,7 +332,12 @@ export async function upsertTopic(R: Repos, me0: ProfileRow | null, code: string
   const me = need(me0, 'hosp');
   const p = await ownPatient(R, me, code);
   const t = TopicIn.parse(raw);
-  const clean = <T extends Field>(z0: T): T => ({ ...z0, l: z0.l.trim(), o: (z0.o || []).map((s) => s.trim()).filter(Boolean) });
+  const clean = <T extends Field>(z0: T): T => ({
+    ...z0,
+    l: z0.l.trim(),
+    o: (z0.o || []).map((s) => s.trim()).filter(Boolean),
+    ...(z0.rw ? { rw: z0.rw.map((s) => s.trim()).filter(Boolean) } : {}),
+  });
   const f: Field[] = t.f.map((z0) => {
     const c = clean(z0);
     if (z0.sub) c.sub = z0.sub.map(clean);
@@ -400,9 +408,11 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
       if (!invalid && f.k === 'num' && v0 && !NUM_RE.test(String(v0))) invalid = true;
       if (!invalid && f.k === 'num' && scoreBad(f, String(v0))) invalid = true;
       if (!invalid && x && blankBad(String(v0), xv)) invalid = true;
+      // owner (ข้อ 4): a count with per-person rows — whole number, every row filled
+      if (!invalid && f.rw && v0 && (!/^\d+$/.test(String(v0)) || rowsBad(id, v0, (k) => values[k]))) invalid = true;
       if (invalid) bad++;
       let v = f.k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
-      if (f.k === 'num') v = numShown(f, v);
+      if (f.k === 'num') v = f.rw ? rowsShown(f, id, v, (k) => values[k]) : numShown(f, v);
       if (x) v = oneShown(v, xv);
       r.push({ t: o.t.n, l: lab, k: f.k, v: v || '-' });
       ids.push(id);

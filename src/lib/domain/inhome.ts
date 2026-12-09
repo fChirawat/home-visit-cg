@@ -11,6 +11,9 @@ const num = (l: string, u?: string): Field => ({ l, k: 'num', rq: 0, ...(u ? { u
 const text = (l: string): Field => ({ l, k: 'text', rq: 0 });
 const grp = (l: string, sub: Field[]): Field => ({ l, k: 'text', rq: 0, sub });
 
+/** family members to pick from (owner, ข้อ 4: "พ่อ แม่ ปู่ย่า อะไรแบบนี้") */
+export const FAMILY = ['พ่อ', 'แม่', 'ปู่', 'ย่า', 'ตา', 'ยาย', 'สามี', 'ภรรยา', 'ลูก', 'หลาน', 'พี่', 'น้อง', 'ญาติอื่นๆ'];
+
 /** ข้อ 1: ADL score 0–20 with its meaning per band (owner) */
 export const IMMOBILITY: Field = {
   l: 'การเคลื่อนไหวร่างกาย (Immobility impairment)',
@@ -53,9 +56,8 @@ export const INHOME_FIELDS: Field[] = [
   grp('บุคคลอื่นที่เกี่ยวข้อง (Other people)', [
     num('สมาชิกครอบครัวจำนวน', 'คน'),
     one('สมาชิกในบ้านมีโรคประจำตัว', ['ไม่มี', 'มี']),
-    // required only while shown (hidden fields are never checked)
-    { ...num('จำนวนคนที่มีโรคประจำตัว', 'คน'), rq: 1, sh: { i: 1, v: 'มี' } },
-    { ...text('โรคที่เป็น และเป็นใคร (เช่น พ่อ – เบาหวาน, แม่ – ความดันสูง)'), rq: 1, sh: { i: 1, v: 'มี' } },
+    // required only while shown; typing the number opens one row per person: disease (typed) + who (chosen)
+    { ...num('จำนวนคนที่มีโรคประจำตัว', 'คน'), rq: 1, sh: { i: 1, v: 'มี' }, rw: FAMILY },
   ]),
   grp('การใช้ยา (Medication)', [
     one('การใช้ยา', ['ถูกต้อง', 'ไม่ถูกต้อง', 'ลืมกินยา', 'ไม่กินยา']),
@@ -103,9 +105,8 @@ export const INHOME_FIELDS: Field[] = [
     ]),
     { ...text('ระบุอุปกรณ์ที่ต้องการ'), rq: 1, sh: { i: 0, v: 'ต้องการด้านอุปกรณ์' } },
   ]),
-  // owner (last items): free text
-  text('ปัญหาของผู้ป่วย (ระบุ)'),
-  text('กิจกรรมที่ทำให้ (ระบุ)'),
+  // owner (last item): both boxes under one heading
+  grp('ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้', [text('ปัญหาของผู้ป่วย (ระบุ)'), text('กิจกรรมที่ทำให้ (ระบุ)')]),
 ];
 
 /** a fresh deep copy for a new topic */

@@ -1,7 +1,21 @@
 'use client';
 // cg.rec / hosp.rec — topic-driven record form with draft-then-send (drafts persist in sessionStorage, §14.5).
 import { useEffect, useRef, useState } from 'react';
-import { NUM_RE, blankBad, blankMsg, leafOn, leaves, numShown, oneShown, scoreBad, scoreMsg } from '@/lib/domain/engine';
+import {
+  NUM_RE,
+  allRowIds,
+  blankBad,
+  blankMsg,
+  leafOn,
+  leaves,
+  rowsBad,
+  rowsMsg,
+  rowsShown,
+  numShown,
+  oneShown,
+  scoreBad,
+  scoreMsg,
+} from '@/lib/domain/engine';
 import { RN } from '@/lib/format/thai';
 import type { Field } from '@/lib/domain/types';
 import { submitVisit, uploadVisitFile } from '@/app/actions';
@@ -41,6 +55,7 @@ export function RecordPage() {
     leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f, x }) => {
       ids.push({ id, k: f.k });
       if (x) ids.push({ id: x, k: 'text' }); // typed-in blank of a choice (owner)
+      if (f.rw) allRowIds(id, vals[id]).forEach((r) => ids.push({ id: r, k: 'text' })); // per-person rows (owner)
     }),
   );
   const cur = (id: string, k: string) => (vals[id] == null ? (k === 'check' ? false : '') : vals[id]);
@@ -81,6 +96,11 @@ export function RecordPage() {
           bd = true;
           scoreErr = scoreErr || blankMsg(f, String(v));
         }
+        // owner (ข้อ 4): every per-person row needs the disease and the person
+        if (!bd && f.rw && v && rowsBad(id, v, (k) => vals[k])) {
+          bd = true;
+          scoreErr = scoreErr || rowsMsg(f);
+        }
         iv[id] = bd;
         if (bd) bad++;
       }),
@@ -88,9 +108,9 @@ export function RecordPage() {
     setInv(iv);
     if (bad) return msg(scoreErr || 'กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
     // owner: the confirm dialog lists what was filled in, grouped by topic (same wording as the saved visit)
-    const shown = (f: Field, raw: string | boolean, x?: string) => {
+    const shown = (f: Field, raw: string | boolean, x?: string, id = '') => {
       let v = f.k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
-      if (f.k === 'num') v = numShown(f, v);
+      if (f.k === 'num') v = f.rw ? rowsShown(f, id, v, (k) => vals[k]) : numShown(f, v);
       if (x) v = oneShown(v, String(cur(x, 'text')));
       return v || '-';
     };
@@ -100,7 +120,7 @@ export function RecordPage() {
         {leaves(o.t.f || [], 'f_' + o.ti)
           .filter((lf) => leafOn(lf, (k) => vals[k]))
           .map(({ id, f, lab, x }) => {
-            const v = shown(f, cur(id, f.k), x);
+            const v = shown(f, cur(id, f.k), x, id);
             return (
               <div key={id}>
                 <b>{lab}</b>
