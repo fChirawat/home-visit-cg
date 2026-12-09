@@ -1,0 +1,85 @@
+/* Owner request: "พิมพ์ PDF" of a visit record — A4 landscape, laid out like the paper IN HOME SSS form.
+   The sheet (.prt, rendered into <body>) is hidden on screen; when printing only the sheet is shown. */
+.prt {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm 10mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  body > *:not(.prt) {
+    display: none !important;
+  }
+  .prt {
+    display: block;
+    color: #000;
+    font-family: 'Noto Sans Thai', system-ui, sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.35;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .prt .pt1 {
+    text-align: center;
+    font-weight: 700;
+    font-size: 12.5pt;
+  }
+  .prt .pt2 {
+    text-align: center;
+    margin: 1mm 0 2mm;
+  }
+  .prt .pin {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 6mm;
+    row-gap: 0.5mm;
+    margin-bottom: 2mm;
+  }
+  .prt .pin .pv,
+  .prt .pr .pv {
+    border-bottom: 1px dotted #000;
+    padding: 0 1.5mm;
+  }
+  .prt .pbx {
+    border: 1px solid #000;
+    padding: 2mm 3mm;
+    column-count: 2;
+    column-gap: 6mm;
+    column-rule: 1px solid #000;
+  }
+  .prt .pi {
+    break-inside: avoid;
+    padding: 1mm 0 1.5mm;
+    border-bottom: 1px solid #000;
+    margin-bottom: 1mm;
+  }
+  .prt .ph {
+    font-weight: 700;
+  }
+  .prt .pr {
+    padding-left: 4mm;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 2mm;
+  }
+  /* choices wrap inside the column instead of running past it */
+  .prt .po {
+    display: inline-flex;
+    flex-wrap: wrap;
+    column-gap: 3.5mm;
+    min-width: 0;
+  }
+  .prt .po span {
+    white-space: nowrap;
+  }
+  .prt .po .pon {
+    font-weight: 700;
+  }
+}

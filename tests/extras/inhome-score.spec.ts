@@ -486,3 +486,37 @@ test('patient calendar: nothing from the page paints over the day pop-up (owner-
   expect(outside).toEqual([]);
   await ctx.close();
 });
+
+test('visit record: "พิมพ์ PDF" beside กลับ prints an A4-landscape sheet (owner request)', async ({ browser, baseURL }) => {
+  const { ctx, page } = await start(browser, baseURL!, 'app', 1100, { extras: true });
+  await login(page, 'hosp');
+  await nav(page, 'ปฏิทิน');
+  await page.locator('.hcal button.today').click();
+  await click(page.locator('#ov .dlg'), 'ดูบันทึก');
+  await expect(page.locator('.top')).toContainText('รายละเอียดบันทึก');
+  const head = page.locator('.body .hd').first();
+  await expect(head.getByRole('button')).toHaveText(['กลับ', 'พิมพ์ PDF', 'ข้อมูลผู้ป่วย']);
+  // the sheet is hidden on screen
+  await expect(page.locator('.prt')).toBeHidden();
+  // clicking prints (stubbed) with a file name of the patient + date
+  await page.evaluate(() => {
+    (window as unknown as { printed: string[] }).printed = [];
+    window.print = () => (window as unknown as { printed: string[] }).printed.push(document.title);
+  });
+  await click(page, 'พิมพ์ PDF');
+  const printed = await page.evaluate(() => (window as unknown as { printed: string[] }).printed);
+  expect(printed).toHaveLength(1);
+  expect(printed[0]).toMatch(/^บันทึกการเยี่ยม .+ \d+ .+ \d{4} \d\d:\d\d$/);
+  // print view: only the sheet, A4 landscape
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.prt')).toBeVisible();
+  await expect(page.locator('.app')).toBeHidden();
+  await expect(page.locator('.prt .pt1')).toHaveText('บันทึกการเยี่ยมบ้าน');
+  await expect(page.locator('.prt .pin')).toContainText('ชื่อ-สกุล');
+  await expect(page.locator('.prt .pbx')).toContainText('สัญญาณชีพ');
+  const pdf = await page.pdf({ preferCSSPageSize: true });
+  const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf.toString('latin1'))!;
+  expect(Number(box[1])).toBeGreaterThan(Number(box[2])); // landscape
+  expect(Math.round(Number(box[1]))).toBe(842); // A4 long side (pt)
+  await ctx.close();
+});

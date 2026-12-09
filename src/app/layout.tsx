@@ -5,6 +5,7 @@ import '@/styles/notify.css';
 import '@/styles/mobile.css';
 import '@/styles/sign.css';
 import '@/styles/overlay.css';
+import '@/styles/print.css';
 import { LoadingBar } from '@/components/LoadingBar';
 import { LinkForward } from '@/components/SetPassword';
 

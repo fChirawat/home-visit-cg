@@ -10,6 +10,7 @@ import { PatientDetail } from './patient';
 import { HCalendar } from './calendar';
 import { AssignPage } from './assign';
 import { RecordPage } from './record';
+import { PrintVisit, printVisit } from './printvisit';
 import { TodayCheck, roundCode } from './todaycheck';
 
 const ST: [string, string][] = [
@@ -1060,11 +1061,16 @@ function HospRvd() {
         b={
           <>
             <Btn l="กลับ" on={() => bk('rv')} s />
+            {/* owner: print / save as PDF, A4 landscape like the paper form */}
+            <button className="btn s" data-extra="" onClick={() => printVisit(v, E.pn(v.p))}>
+              พิมพ์ PDF
+            </button>
             <Btn l="ข้อมูลผู้ป่วย" on={() => go('ptd', v.p)} s />
           </>
         }
       />
       <VisitView v={v} />
+      <PrintVisit v={v} />
     </>
   );
 }
