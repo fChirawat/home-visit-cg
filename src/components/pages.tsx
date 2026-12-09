@@ -2,6 +2,7 @@
 import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import { shortDate } from '@/lib/format/thai';
 import type { Visit } from '@/lib/domain/types';
+import { groupNumbered, numbered } from '@/lib/domain/engine';
 import { changeCaretaker, createCg, createFacility, createPatient, sendCgPasswordLink, setCgPassword, updateCg } from '@/app/actions';
 import { useApp } from './App';
 import { $v, Btn, Chip, ChipL, Fl, Head, Li, PwFields, RQ, St, Ta, Tbl, fn, msg } from './ui';
@@ -299,7 +300,8 @@ function HospCg() {
         if (!$v('ecnp')) return again('เลือกคำนำหน้าก่อน');
         if (!EMAIL_OK(typed.email)) return again('รูปแบบอีเมลไม่ถูกต้อง');
         if (!PHONE_OK(typed.phone)) return again(PHONE_BAD);
-        if (typed.name === g.n && typed.email.toLowerCase() === g.e.toLowerCase() && typed.phone === (g.ph || '')) return msg('ไม่มีการเปลี่ยนแปลง');
+        if (typed.name === g.n && typed.email.toLowerCase() === g.e.toLowerCase() && typed.phone === (g.ph || ''))
+          return msg('ไม่มีการเปลี่ยนแปลง');
         const r = await updateCg(g.c, typed);
         if (!r.ok) return again(r.error);
         msg('บันทึกข้อมูล CG แล้ว');
@@ -381,7 +383,11 @@ function HospCg() {
                       <Btn l="แก้ไขข้อมูล" on={() => editCg(g)} s />
                       <Btn l="รีเซ็ตรหัสผ่าน" on={() => resetPw(g)} s />
                       <Btn l="ส่งลิงก์ตั้งรหัสทางอีเมล" on={() => sendLink(g)} s />
-                      <Btn l="จัดการผู้ป่วยที่ดูแล" on={() => cf('ผู้ป่วยที่ CG ดูแล', <CgPatients code={g.c} />, 'ปิด', () => {}, true)} s />
+                      <Btn
+                        l="จัดการผู้ป่วยที่ดูแล"
+                        on={() => cf('ผู้ป่วยที่ CG ดูแล', <CgPatients code={g.c} />, 'ปิด', () => {}, true)}
+                        s
+                      />
                     </span>
                   </>
                 }
@@ -545,7 +551,13 @@ function CgAddWizard({ code, close }: { code: string; close: () => void }) {
     st === 1 ? (
       <>
         <b>{`เลือกผู้ป่วยที่จะให้ CG: ${g.n} ดูแล (เลือกได้หลายคน)`}</b>
-        <input className="cgpq" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาชื่อหรือเบอร์โทร" aria-label="ค้นหาผู้ป่วย" />
+        <input
+          className="cgpq"
+          value={q}
+          onChange={(ev) => setQ(ev.target.value)}
+          placeholder="ค้นหาชื่อหรือเบอร์โทร"
+          aria-label="ค้นหาผู้ป่วย"
+        />
         {found.length ? (
           <div className="cgpk">
             {found.map((p) => (
@@ -658,7 +670,10 @@ function CgMoveWizard({ code, pid, close }: { code: string; pid: string; close: 
   const T = ['เลือกผู้ดูแลใหม่', 'ตรวจสอบแล้วบันทึก'];
   const who = (c: string) => (!c ? 'ยังไม่มีผู้ดูแล' : c === 'HOSP' ? W.hospName : 'CG: ' + E.cn(c));
   const hasDays = p.tk.some((t) => Object.values(t.d).some((ds) => ds.length));
-  const opts = [{ c: 'HOSP', n: 'รพ.สต. (ดูแลเอง)', s: 'เจ้าหน้าที่ รพ.สต. บันทึกผลเอง' }, ...W.CGS.filter((g) => g.c !== code).map((g) => ({ c: g.c, n: g.n, s: g.c }))];
+  const opts = [
+    { c: 'HOSP', n: 'รพ.สต. (ดูแลเอง)', s: 'เจ้าหน้าที่ รพ.สต. บันทึกผลเอง' },
+    ...W.CGS.filter((g) => g.c !== code).map((g) => ({ c: g.c, n: g.n, s: g.c })),
+  ];
   const save = async () => {
     if (busy) return;
     setBusy(true);
@@ -909,6 +924,44 @@ function HospPta() {
 }
 
 // ---------------- visit detail ----------------
+type Ans = NonNullable<Visit['r']>[number];
+
+/** owner: an IN HOME SSS visit reads item by item — the item name once, its sub-fields beneath as name | value */
+function InhomeAnswers({ t, rows }: { t: string; rows: Ans[] }) {
+  const items = groupNumbered(rows);
+  return (
+    <div className="dt vin">
+      <small>{t}</small>
+      {items.map((it) => (
+        <div className="vit" key={it.h} style={{ marginTop: 12 }}>
+          <b className="vih" style={{ display: 'block', color: 'var(--tl)' }}>
+            {it.h}
+          </b>
+          <div
+            className="vig"
+            style={{ display: 'grid', gridTemplateColumns: 'minmax(8em, 38%) 1fr', columnGap: 14, rowGap: 4, padding: '4px 0 0 14px' }}
+          >
+            {it.r.map((r, i) =>
+              r.l ? (
+                <Fragment key={i}>
+                  <span className="vil" style={{ color: 'var(--mu)' }}>
+                    {r.l}
+                  </span>
+                  <span className="viv">{r.v}</span>
+                </Fragment>
+              ) : (
+                <span className="viv" key={i} style={{ gridColumn: '1 / -1' }}>
+                  {r.v}
+                </span>
+              ),
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function VisitView({ v }: { v: Visit }) {
   const { E } = useApp();
   if (!v.r)
@@ -962,28 +1015,32 @@ export function VisitView({ v }: { v: Visit }) {
         {v.d}
       </div>
       {ks.length ? (
-        ks.map((t) => (
-          <div className="dt" key={t}>
-            <small>{t}</small>
-            {g[t].map((a, i) => (
-              <div key={i}>
-                <b>{a.l}</b>
-                {a.k === 'sign' && a.v !== '-' ? (
-                  <>
-                    {': '}
-                    <img
-                      alt="ลายเซ็น"
-                      src={a.url || a.v}
-                      style={{ display: 'block', maxWidth: 240, background: '#fff', border: '1px solid var(--bd)', borderRadius: 8 }}
-                    />
-                  </>
-                ) : (
-                  ': ' + a.v
-                )}
-              </div>
-            ))}
-          </div>
-        ))
+        ks.map((t) =>
+          numbered(g[t]) ? (
+            <InhomeAnswers key={t} t={t} rows={g[t]} />
+          ) : (
+            <div className="dt" key={t}>
+              <small>{t}</small>
+              {g[t].map((a, i) => (
+                <div key={i}>
+                  <b>{a.l}</b>
+                  {a.k === 'sign' && a.v !== '-' ? (
+                    <>
+                      {': '}
+                      <img
+                        alt="ลายเซ็น"
+                        src={a.url || a.v}
+                        style={{ display: 'block', maxWidth: 240, background: '#fff', border: '1px solid var(--bd)', borderRadius: 8 }}
+                      />
+                    </>
+                  ) : (
+                    ': ' + a.v
+                  )}
+                </div>
+              ))}
+            </div>
+          ),
+        )
       ) : (
         <div className="dt">ไม่มีช่องบันทึก</div>
       )}

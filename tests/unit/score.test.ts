@@ -1,7 +1,20 @@
 import { inhomeFields } from '@/lib/domain/inhome';
 // Owner-requested score fields (IN HOME SSS ข้อ 1): range check, band meaning, saved value.
 import { describe, expect, it } from 'vitest';
-import { blankBad, bmi, condMet, leaves, hasBlank, numShown, oneShown, scoreBad, scoreBand, scoreMsg } from '@/lib/domain/engine';
+import {
+  blankBad,
+  bmi,
+  condMet,
+  groupNumbered,
+  leaves,
+  numbered,
+  hasBlank,
+  numShown,
+  oneShown,
+  scoreBad,
+  scoreBand,
+  scoreMsg,
+} from '@/lib/domain/engine';
 import type { Field } from '@/lib/domain/types';
 
 const F: Field = {
@@ -101,5 +114,31 @@ describe('IN HOME SSS: every field required (owner)', () => {
     const fs = inhomeFields();
     const all = fs.flatMap((f) => (f.sub ? f.sub : [f]));
     expect(all.filter((f) => !f.rq).map((f) => f.l)).toEqual(['ค่าดัชนีมวลกาย']);
+  });
+});
+
+describe('IN HOME SSS visit detail grouping (owner)', () => {
+  it('one heading per ข้อ, sub-fields beneath in order', () => {
+    const rows = [
+      { l: 'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment)', v: '12 คะแนน' },
+      { l: 'ข้อ 2. ภาวะโภชนาการ (Nutrition) · น้ำหนัก', v: '55 กิโลกรัม' },
+      { l: 'ข้อ 2. ภาวะโภชนาการ (Nutrition) · บุหรี่', v: 'สูบวันละ 5 มวน' },
+      { l: 'ข้อ 3. สภาวะแวดล้อมทั่วไปของบ้าน (Housing) · ภายในบ้าน · ความสะอาด', v: 'สะอาด' },
+      { l: 'ข้อ 7. ความปลอดภัย (Safety) · สิ่งใดต่อไปนี้อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วย (เลือกได้หลายข้อ)', v: 'ธรณีประตู' },
+    ];
+    expect(numbered(rows)).toBe(true);
+    expect(numbered([{ l: 'ชีพจร' }])).toBe(false);
+    expect(groupNumbered(rows)).toEqual([
+      { h: 'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment)', r: [{ l: '', v: '12 คะแนน' }] },
+      {
+        h: 'ข้อ 2. ภาวะโภชนาการ (Nutrition)',
+        r: [
+          { l: 'น้ำหนัก', v: '55 กิโลกรัม' },
+          { l: 'บุหรี่', v: 'สูบวันละ 5 มวน' },
+        ],
+      },
+      { h: 'ข้อ 3. สภาวะแวดล้อมทั่วไปของบ้าน (Housing)', r: [{ l: 'ภายในบ้าน · ความสะอาด', v: 'สะอาด' }] },
+      { h: 'ข้อ 7. ความปลอดภัย (Safety)', r: [{ l: 'สิ่งใดต่อไปนี้อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วย', v: 'ธรณีประตู' }] },
+    ]);
   });
 });

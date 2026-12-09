@@ -462,3 +462,19 @@ export class Engine {
 }
 
 export type Appt = { d: number; p: Patient; c: string; t?: string; done: boolean; v: Visit | null };
+
+/** owner (IN HOME SSS visit detail): answers labelled "ข้อ N. <item> · <sub-field>" */
+export const numbered = (rows: { l: string }[]) => rows.length > 0 && rows.every((a) => /^ข้อ \d+\. /.test(a.l));
+/** group them item by item, in order: the item name once, its sub-fields (" (เลือกได้หลายข้อ)" dropped) beneath */
+export function groupNumbered(rows: { l: string; v: string }[]) {
+  const items: { h: string; r: { l: string; v: string }[] }[] = [];
+  rows.forEach((a) => {
+    const m = /^(ข้อ \d+\. [^·]+?)(?: · (.+))?$/.exec(a.l);
+    const h = m ? m[1] : a.l,
+      l = m && m[2] ? m[2].replace(/ \(เลือกได้หลายข้อ\)$/, '') : '';
+    let it = items[items.length - 1];
+    if (!it || it.h !== h) items.push((it = { h, r: [] }));
+    it.r.push({ l, v: a.v });
+  });
+  return items;
+}
