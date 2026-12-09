@@ -1,3 +1,4 @@
+import { inhomeFields } from '@/lib/domain/inhome';
 // Owner-requested score fields (IN HOME SSS ข้อ 1): range check, band meaning, saved value.
 import { describe, expect, it } from 'vitest';
 import { blankBad, bmi, condMet, leaves, hasBlank, numShown, oneShown, scoreBad, scoreBand, scoreMsg } from '@/lib/domain/engine';
@@ -92,5 +93,13 @@ describe('numbered IN HOME SSS labels (owner)', () => {
       ['f_0_1_0', 'ข้อ 2. ภาวะโภชนาการ · น้ำหนัก'],
     ]);
     expect(leaves(fs, 'f_0').map((x) => x.lab)).toEqual(['การเคลื่อนไหวร่างกาย', 'ภาวะโภชนาการ · น้ำหนัก']);
+  });
+});
+
+describe('IN HOME SSS: every field required (owner)', () => {
+  it('all fields and sub-fields are บังคับกรอก except the computed BMI', () => {
+    const fs = inhomeFields();
+    const all = fs.flatMap((f) => (f.sub ? f.sub : [f]));
+    expect(all.filter((f) => !f.rq).map((f) => f.l)).toEqual(['ค่าดัชนีมวลกาย']);
   });
 });

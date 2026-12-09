@@ -37,7 +37,7 @@ test('IN HOME SSS ข้อ 1: score 0–20 with automatic meaning', async ({ br
   await expect(pv.locator('button.tg.on')).toHaveText('เช้า');
   const q = pv.locator('.qf', { hasText: 'การเคลื่อนไหวร่างกาย (Immobility impairment)' });
   // owner: every item says its number
-  await expect(q.locator('.ql')).toHaveText('ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment)');
+  await expect(q.locator('.ql')).toHaveText('ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment) *');
   // owner: the criteria are always shown (no click needed)
   await expect(q.locator('.scr li')).toHaveCount(5);
   await expect(q.locator('.scr li').first()).toBeVisible();
@@ -52,7 +52,7 @@ test('IN HOME SSS ข้อ 1: score 0–20 with automatic meaning', async ({ br
       ),
     ),
   ).toEqual([
-    'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment)',
+    'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment) *',
     'ใส่คะแนน 0–20',
     'เกณฑ์คะแนน',
     '0–4 คะแนน: ไม่สามารถทำกิจวัตรประจำวันได้เอง ต้องการความช่วยเหลือมากที่สุด',
@@ -155,7 +155,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(g.locator('> .ql')).toHaveText('ข้อ 2. ภาวะโภชนาการ (Nutrition)');
   // every item heading carries its number
   await expect(pv.locator('fieldset').last().locator('> .qf > .ql')).toHaveText([
-    'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment)',
+    'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment) *',
     'ข้อ 2. ภาวะโภชนาการ (Nutrition)',
     'ข้อ 3. สภาวะแวดล้อมทั่วไปของบ้าน (Housing)',
     'ข้อ 4. บุคคลอื่นที่เกี่ยวข้อง (Other people)',
@@ -167,13 +167,13 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
     'ข้อ 10. ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้',
   ]);
   await expect(g.locator('.qf .ql')).toHaveText([
-    'น้ำหนัก (กิโลกรัม)',
-    'ส่วนสูง (เซนติเมตร)',
+    'น้ำหนัก * (กิโลกรัม)',
+    'ส่วนสูง * (เซนติเมตร)',
     'ค่าดัชนีมวลกาย',
-    'รูปร่าง',
-    'อาหารที่รับประทาน',
-    'สุรา',
-    'บุหรี่',
+    'รูปร่าง *',
+    'อาหารที่รับประทาน *',
+    'สุรา *',
+    'บุหรี่ *',
   ]);
   await expect(g.locator('label.opt')).toHaveText([
     'อ้วน',
@@ -194,7 +194,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   // BMI is computed while typing (read-only); it clears when a value is missing
   // owner: weight, height and BMI on one line
   const row = g.locator('.qrow');
-  await expect(row.locator('.qf .ql')).toHaveText(['น้ำหนัก (กิโลกรัม)', 'ส่วนสูง (เซนติเมตร)', 'ค่าดัชนีมวลกาย']);
+  await expect(row.locator('.qf .ql')).toHaveText(['น้ำหนัก * (กิโลกรัม)', 'ส่วนสูง * (เซนติเมตร)', 'ค่าดัชนีมวลกาย']);
   const ys = await row.locator('input').evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
   expect(new Set(ys).size).toBe(1);
   // also on a phone (390px): still one line, each box at least 80px wide
@@ -209,7 +209,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   // owner: the answers of รูปร่าง / อาหาร / สุรา / บุหรี่ (and every choice item) sit side by side
   for (const q of ['รูปร่าง', 'อาหารที่รับประทาน', 'สุรา']) {
     const tops = await g
-      .locator('.qf', { has: page.locator('.ql', { hasText: new RegExp('^' + q + '$') }) })
+      .locator('.qf', { has: page.locator('.ql', { hasText: new RegExp('^' + q + ' \\*$') }) })
       .locator('.orow > label.opt')
       .evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
     expect(tops.length).toBeGreaterThan(2);
@@ -217,20 +217,20 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   }
   // บุหรี่ is too long for one line in this 780px pop-up: side by side, wrapping only when full (2 lines at most)
   const smk = await g
-    .locator('.qf', { has: page.locator('.ql', { hasText: /^บุหรี่$/ }) })
+    .locator('.qf', { has: page.locator('.ql', { hasText: /^บุหรี่ \*$/ }) })
     .locator('.orow > label.opt')
     .evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
   expect(smk[0]).toBe(smk[1]);
   expect(new Set(smk).size).toBeLessThanOrEqual(2);
   const bmiBox = g.locator('input[data-calc=bmi]');
   await expect(bmiBox).toHaveAttribute('readonly', '');
-  await g.locator('.qf', { hasText: 'น้ำหนัก (กิโลกรัม)' }).locator('input').fill('60');
+  await g.locator('.qf', { hasText: 'น้ำหนัก * (กิโลกรัม)' }).locator('input').fill('60');
   await expect(bmiBox).toHaveValue('');
-  await g.locator('.qf', { hasText: 'ส่วนสูง (เซนติเมตร)' }).locator('input').fill('160');
+  await g.locator('.qf', { hasText: 'ส่วนสูง * (เซนติเมตร)' }).locator('input').fill('160');
   await expect(bmiBox).toHaveValue('23.4');
-  await g.locator('.qf', { hasText: 'น้ำหนัก (กิโลกรัม)' }).locator('input').fill('72');
+  await g.locator('.qf', { hasText: 'น้ำหนัก * (กิโลกรัม)' }).locator('input').fill('72');
   await expect(bmiBox).toHaveValue('28.1');
-  await g.locator('.qf', { hasText: 'ส่วนสูง (เซนติเมตร)' }).locator('input').fill('');
+  await g.locator('.qf', { hasText: 'ส่วนสูง * (เซนติเมตร)' }).locator('input').fill('');
   await expect(bmiBox).toHaveValue('');
   // a choice with "…" is typed in right where the "…" is, once chosen
   await g.locator('label.opt', { hasText: 'ผอม' }).locator('input').check();
@@ -251,10 +251,10 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   // ข้อ 3 (owner): inside / outside the house, each with cleanliness + pets
   const h = pv.locator('.qg', { hasText: 'สภาวะแวดล้อมทั่วไปของบ้าน (Housing)' });
   await expect(h.locator('.qf .ql')).toHaveText([
-    'ภายในบ้าน · ความสะอาด',
-    'ภายในบ้าน · สัตว์เลี้ยง',
-    'ภายนอกบ้าน · ความสะอาด',
-    'ภายนอกบ้าน · สัตว์เลี้ยง',
+    'ภายในบ้าน · ความสะอาด *',
+    'ภายในบ้าน · สัตว์เลี้ยง *',
+    'ภายนอกบ้าน · ความสะอาด *',
+    'ภายนอกบ้าน · สัตว์เลี้ยง *',
   ]);
   await expect(h.locator('label.opt')).toHaveText([
     'สะอาด/ระเบียบ',
@@ -268,11 +268,11 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   ]);
   // ข้อ 4 (owner): the disease boxes appear only when "มี" is chosen
   const o4 = pv.locator('.qg', { hasText: 'บุคคลอื่นที่เกี่ยวข้อง (Other people)' });
-  await expect(o4.locator('.qf .ql')).toHaveText(['สมาชิกครอบครัวจำนวน (คน)', 'สมาชิกในบ้านมีโรคประจำตัว']);
+  await expect(o4.locator('.qf .ql')).toHaveText(['สมาชิกครอบครัวจำนวน * (คน)', 'สมาชิกในบ้านมีโรคประจำตัว *']);
   await o4.locator('input[type=radio][value="มี"]').check();
   await expect(o4.locator('.qf .ql')).toHaveText([
-    'สมาชิกครอบครัวจำนวน (คน)',
-    'สมาชิกในบ้านมีโรคประจำตัว',
+    'สมาชิกครอบครัวจำนวน * (คน)',
+    'สมาชิกในบ้านมีโรคประจำตัว *',
     'จำนวนคนที่มีโรคประจำตัว * (คน)',
   ]);
   // typing the number opens one row per person: disease (typed) + who (chosen)
@@ -312,13 +312,13 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   const ex = pv.locator('.qg', { hasText: 'การตรวจร่างกาย (Examination)' });
   const exl = ex.locator('.qf .ql');
   const base = [
-    'อุณหภูมิ (°C)',
-    'ชีพจร (ครั้ง/นาที)',
-    'หายใจ (ครั้ง/นาที)',
-    'ความดันโลหิต ตัวบน (mmHg)',
-    'ความดันโลหิต ตัวล่าง (mmHg)',
-    'แผล',
-    'ความผิดปกติของร่างกาย (เช่น แขนชา ผิดรูป ตาบอด)',
+    'อุณหภูมิ * (°C)',
+    'ชีพจร * (ครั้ง/นาที)',
+    'หายใจ * (ครั้ง/นาที)',
+    'ความดันโลหิต ตัวบน * (mmHg)',
+    'ความดันโลหิต ตัวล่าง * (mmHg)',
+    'แผล *',
+    'ความผิดปกติของร่างกาย (เช่น แขนชา ผิดรูป ตาบอด) *',
   ];
   await expect(exl).toHaveText(base);
   // owner: อุณหภูมิ ชีพจร หายใจ on one line, the two blood-pressure values on the next
@@ -341,16 +341,16 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
       .locator(`> .orow > label.opt input[type=radio][value="${v}"]`)
       .check();
   await pick('แผล', 'มี');
-  await expect(exl).toHaveText([...base.slice(0, 6), 'ตำแหน่งแผล *', 'บวม', base[6]]);
+  await expect(exl).toHaveText([...base.slice(0, 6), 'ตำแหน่งแผล *', 'บวม *', base[6]]);
   await pick('บวม', 'มี');
-  await expect(exl).toHaveText([...base.slice(0, 6), 'ตำแหน่งแผล *', 'บวม', 'ตำแหน่งที่บวม *', base[6]]);
+  await expect(exl).toHaveText([...base.slice(0, 6), 'ตำแหน่งแผล *', 'บวม *', 'ตำแหน่งที่บวม *', base[6]]);
   await pick('แผล', 'ไม่มี');
   await expect(exl).toHaveText(base);
   await pick('ความผิดปกติ', 'มี');
   await expect(exl).toHaveText([...base, 'ระบุว่าเป็นอะไร *']);
   // ข้อ 7 (owner): 8 choices, any number
   const sf = pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' });
-  await expect(sf.locator('.qf .ql')).toHaveText(['สิ่งใดต่อไปนี้อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วย (เลือกได้หลายข้อ)']);
+  await expect(sf.locator('.qf .ql')).toHaveText(['สิ่งใดต่อไปนี้อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วย (เลือกได้หลายข้อ) *']);
   await expect(sf.locator('label.opt')).toHaveText([
     'ข้าวของวางเกะกะ',
     'พื้นต่างระดับ',
@@ -366,7 +366,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(sf.locator('input:checked')).toHaveCount(2);
   // ข้อ 8 (owner): any number of other treatments
   const sp = pv.locator('.qg', { hasText: 'จิตวิญญาณ ความเชื่อ ทัศนคติ (Spiritual)' });
-  await expect(sp.locator('.qf .ql')).toHaveText(['การรักษาอื่นร่วมด้วย (เลือกได้หลายข้อ)']);
+  await expect(sp.locator('.qf .ql')).toHaveText(['การรักษาอื่นร่วมด้วย (เลือกได้หลายข้อ) *']);
   await expect(sp.locator('label.opt')).toHaveText(['หมอนวด', 'หมอน้ำมัน', 'พระ', 'ทางไสยศาสตร์', 'หมอดู', 'อื่นๆ']);
   await expect(sp.locator('input[type=checkbox]')).toHaveCount(6);
   // ข้อ 9 (owner): ticking ต้องการด้านอุปกรณ์ asks which equipment (required)
@@ -377,11 +377,11 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
     'ต้องการความช่วยเหลือเรื่องที่อยู่อาศัย',
     'ต้องการทุนทรัพย์',
   ]);
-  await expect(sv.locator('.qf .ql')).toHaveText(['ความช่วยเหลือของผู้ป่วยและญาติ (เลือกได้หลายข้อ)']);
+  await expect(sv.locator('.qf .ql')).toHaveText(['ความช่วยเหลือของผู้ป่วยและญาติ (เลือกได้หลายข้อ) *']);
   await sv.locator('input[value="ต้องการทุนทรัพย์"]').check();
   await expect(sv.locator('.qf .ql')).toHaveCount(1);
   await sv.locator('input[value="ต้องการด้านอุปกรณ์"]').check();
-  await expect(sv.locator('.qf .ql')).toHaveText(['ความช่วยเหลือของผู้ป่วยและญาติ (เลือกได้หลายข้อ)', 'ระบุอุปกรณ์ที่ต้องการ *']);
+  await expect(sv.locator('.qf .ql')).toHaveText(['ความช่วยเหลือของผู้ป่วยและญาติ (เลือกได้หลายข้อ) *', 'ระบุอุปกรณ์ที่ต้องการ *']);
   // the box sits right under the ticked option, not at the end of the item
   await expect(sv.locator('label.opt:has(input[value="ต้องการด้านอุปกรณ์"]) + .oaf .ql')).toHaveText('ระบุอุปกรณ์ที่ต้องการ *');
   await sv.locator('input[value="ต้องการด้านอุปกรณ์"]').uncheck();
@@ -389,7 +389,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   // last item: both boxes under one heading
   const last = pv.locator('.qg', { hasText: 'ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้' });
   await expect(last.locator('> .ql')).toHaveText('ข้อ 10. ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้');
-  await expect(last.locator('.qf .ql')).toHaveText(['ปัญหาของผู้ป่วย (ระบุ)', 'กิจกรรมที่ทำให้ (ระบุ)']);
+  await expect(last.locator('.qf .ql')).toHaveText(['ปัญหาของผู้ป่วย (ระบุ) *', 'กิจกรรมที่ทำให้ (ระบุ) *']);
   await expect(pv.locator('.qg')).toHaveCount(9);
   await expect(pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' }).locator('input[type=checkbox]')).toHaveCount(8);
   await ctx.close();

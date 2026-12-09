@@ -5,10 +5,11 @@ import type { Field } from './types';
 
 export const INHOME = 'IN HOME SSS';
 
-const one = (l: string, o: string[]): Field => ({ l, k: 'one', rq: 0, o });
-const many = (l: string, o: string[]): Field => ({ l, k: 'many', rq: 0, o });
-const num = (l: string, u?: string): Field => ({ l, k: 'num', rq: 0, ...(u ? { u } : {}) });
-const text = (l: string): Field => ({ l, k: 'text', rq: 0 });
+// owner: every field of IN HOME SSS must be filled (conditional ones only while shown; BMI is computed)
+const one = (l: string, o: string[]): Field => ({ l, k: 'one', rq: 1, o });
+const many = (l: string, o: string[]): Field => ({ l, k: 'many', rq: 1, o });
+const num = (l: string, u?: string): Field => ({ l, k: 'num', rq: 1, ...(u ? { u } : {}) });
+const text = (l: string): Field => ({ l, k: 'text', rq: 1 });
 const grp = (l: string, sub: Field[]): Field => ({ l, k: 'text', rq: 0, sub });
 
 /** family members to pick from (owner, ข้อ 4: "พ่อ แม่ ปู่ย่า อะไรแบบนี้") */
@@ -18,7 +19,7 @@ export const FAMILY = ['พ่อ', 'แม่', 'ปู่', 'ย่า', 'ต�
 export const IMMOBILITY: Field = {
   l: 'การเคลื่อนไหวร่างกาย (Immobility impairment)',
   k: 'num',
-  rq: 0,
+  rq: 1,
   u: 'คะแนน',
   sc: {
     mn: 0,

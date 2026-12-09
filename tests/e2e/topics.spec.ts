@@ -98,7 +98,7 @@ app('topic wizard: IN HOME SSS (paper-form items, editable), calendar-only days,
   await click(dlg(page), 'ถัดไป');
   await expect(step(page)).toHaveText('ขั้นที่ 4 จาก 4 · ตรวจสอบแล้วบันทึก');
   await expect(dlg(page)).toContainText('IN HOME SSS — เลือกเอง 18 วัน — เช้าและเย็น');
-  await expect(dlg(page)).toContainText('ช่องที่ CG ต้องกรอกI – Immobility, ภาวะโภชนาการ (Nutrition)');
+  await expect(dlg(page)).toContainText('ช่องที่ CG ต้องกรอกI – Immobility *, ภาวะโภชนาการ (Nutrition)');
   await click(dlg(page), 'บันทึก');
   await toast(page, 'บันทึกหัวข้อแล้ว');
   await expect(page.locator('.mod')).toHaveCount(0);
