@@ -24,7 +24,12 @@ export const NUM_RE = /^-?\d+(\.\d+)?$/;
 /** when: every [field id, answer] that must hold for the field to be shown (its own condition + its source's, chained) */
 export type Leaf = { id: string; f: Field; lab: string; x?: string; calc?: [string, string]; when?: [string, string][] };
 /** a conditional sub-field is in play only while its condition holds (hidden ones are not validated nor saved) */
-export const leafOn = (lf: Leaf, val: (id: string) => unknown) => !lf.when || lf.when.every(([k, v]) => String(val(k) ?? '') === v);
+export const leafOn = (lf: Leaf, val: (id: string) => unknown) => !lf.when || lf.when.every(([k, v]) => condMet(val(k), v));
+/** a condition holds when the answer is v, or v is one of the ticks of a เลือกหลายข้อ answer ("a, b") */
+export const condMet = (ans: unknown, v: string) => {
+  const s = String(ans ?? '');
+  return s === v || s.split(', ').includes(v);
+};
 /** conditions of sub-field si of a group (chained through the sub-fields it depends on) */
 export function subConds(sub: Field[], si: number, idOf: (i: number) => string): [string, string][] {
   const r: [string, string][] = [];

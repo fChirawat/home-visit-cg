@@ -1,6 +1,6 @@
 // Owner-requested score fields (IN HOME SSS ข้อ 1): range check, band meaning, saved value.
 import { describe, expect, it } from 'vitest';
-import { blankBad, bmi, hasBlank, numShown, oneShown, scoreBad, scoreBand, scoreMsg } from '@/lib/domain/engine';
+import { blankBad, bmi, condMet, hasBlank, numShown, oneShown, scoreBad, scoreBand, scoreMsg } from '@/lib/domain/engine';
 import type { Field } from '@/lib/domain/types';
 
 const F: Field = {
@@ -68,5 +68,15 @@ describe('BMI and choices with a blank (owner, IN HOME SSS ข้อ 2)', () => 
     expect(blankBad('เลิกมาแล้ว … ปี', '')).toBe(true);
     expect(blankBad('เลิกมาแล้ว … ปี', '2')).toBe(false);
     expect(blankBad('', '')).toBe(false);
+  });
+});
+
+describe('show-conditions (owner, IN HOME SSS)', () => {
+  it('match a single answer or one tick of a multi-choice answer', () => {
+    expect(condMet('มี', 'มี')).toBe(true);
+    expect(condMet('ไม่มี', 'มี')).toBe(false);
+    expect(condMet('ต้องการทุนทรัพย์, ต้องการด้านอุปกรณ์', 'ต้องการด้านอุปกรณ์')).toBe(true);
+    expect(condMet('ต้องการทุนทรัพย์', 'ต้องการด้านอุปกรณ์')).toBe(false);
+    expect(condMet(undefined, 'มี')).toBe(false);
   });
 });
