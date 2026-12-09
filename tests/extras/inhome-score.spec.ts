@@ -442,3 +442,24 @@ test('a number field set up in the web opens one row per unit typed (owner reque
   await expect(c2.locator('.rwb')).toHaveCount(0);
   await ctx.close();
 });
+
+test('patient calendar: the calendar stays visible behind the day pop-up (owner request)', async ({ browser, baseURL }) => {
+  const { ctx, page } = await start(browser, baseURL!, 'app', 1100, { extras: true });
+  await login(page, 'hosp');
+  await nav(page, 'ข้อมูลผู้ป่วย');
+  await page.locator('button.li', { hasText: 'นางสมพร ใจดี' }).click();
+  const day = page.locator('.ccw .cal button:not([disabled])').first();
+  await day.click();
+  const mod = page.locator('.mod.ppm');
+  await expect(mod).toBeVisible();
+  // light backdrop (alpha ≤ 0.2) instead of the dark one
+  const bg = await mod.evaluate((e) => getComputedStyle(e).backgroundColor);
+  const a = Number((bg.match(/rgba\([^)]*,\s*([\d.]+)\)/) || [])[1] ?? 1);
+  expect(a).toBeLessThanOrEqual(0.2);
+  // the tapped day is marked
+  await expect(page.locator('.ccw .cal button[aria-current=date]')).toHaveCount(1);
+  await expect(day).toHaveAttribute('aria-current', 'date');
+  await click(mod, 'ปิด');
+  await expect(mod).toHaveCount(0);
+  await ctx.close();
+});
