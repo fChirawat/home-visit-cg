@@ -3,7 +3,8 @@
 export type FieldKind = 'text' | 'num' | 'check' | 'photo' | 'one' | 'many' | 'gps' | 'sign';
 /** Score scale for a num field (owner request, IN HOME SSS): whole numbers mn..mx; bd = [from, to, meaning]. */
 export type Score = { mn: number; mx: number; bd: [number, number, string][] };
-export type Field = { l: string; k: FieldKind; rq: 0 | 1; u?: string; o?: string[]; sc?: Score };
+/** sub: a main item made of several sub-fields (owner request, IN HOME SSS); its own k is then ignored. */
+export type Field = { l: string; k: FieldKind; rq: 0 | 1; u?: string; o?: string[]; sc?: Score; sub?: Field[] };
 export type Round = 'ช' | 'ก' | 'ย';
 
 /** Topic: `d` maps month offset (relative to today's month) -> day numbers. */

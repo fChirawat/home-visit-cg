@@ -4,7 +4,7 @@ import { numShown, scoreBad, scoreBand, scoreMsg } from '@/lib/domain/engine';
 import type { Field } from '@/lib/domain/types';
 
 const F: Field = {
-  l: 'I – Immobility (การเคลื่อนไหวร่างกาย)',
+  l: 'การเคลื่อนไหวร่างกาย (Immobility impairment)',
   k: 'num',
   rq: 0,
   u: 'คะแนน',
@@ -41,7 +41,7 @@ describe('score fields', () => {
   it('range / whole-number check; empty is left to the required rule', () => {
     expect(['0', '20', ''].map((v) => scoreBad(F, v))).toEqual([false, false, false]);
     expect(['21', '-1', '4.5', 'x'].map((v) => scoreBad(F, v))).toEqual([true, true, true, true]);
-    expect(scoreMsg(F)).toBe('คะแนน “I – Immobility (การเคลื่อนไหวร่างกาย)” ต้องเป็นเลขจำนวนเต็ม 0–20');
+    expect(scoreMsg(F)).toBe('คะแนน “การเคลื่อนไหวร่างกาย (Immobility impairment)” ต้องเป็นเลขจำนวนเต็ม 0–20');
   });
   it('saved value = score + unit + (meaning); plain num fields unchanged', () => {
     expect(numShown(F, '12')).toBe('12 คะแนน (ปานกลาง)');

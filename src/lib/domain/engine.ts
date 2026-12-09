@@ -19,6 +19,18 @@ export const KN: Record<string, string> = {
 };
 export const NUM_RE = /^-?\d+(\.\d+)?$/;
 
+// ---- grouped items (owner request: IN HOME SSS) ----
+export type Leaf = { id: string; f: Field; lab: string };
+/** every fillable field of a topic: plain field → `<pre>_<fi>`, sub-field of a group → `<pre>_<fi>_<si>` (label "item · sub") */
+export function leaves(fs: Field[], pre: string): Leaf[] {
+  const r: Leaf[] = [];
+  fs.forEach((f, fi) => {
+    if (f.sub && f.sub.length) f.sub.forEach((s, si) => r.push({ id: `${pre}_${fi}_${si}`, f: s, lab: `${f.l} · ${s.l}` }));
+    else r.push({ id: `${pre}_${fi}`, f, lab: f.l });
+  });
+  return r;
+}
+
 // ---- score fields (owner request: IN HOME SSS) ----
 /** meaning of a score value, '' when empty or outside every band */
 export function scoreBand(f: Field, v: string): string {

@@ -1,7 +1,7 @@
 'use client';
 // cg.rec / hosp.rec — topic-driven record form with draft-then-send (drafts persist in sessionStorage, §14.5).
 import { useEffect, useRef, useState } from 'react';
-import { NUM_RE, numShown, scoreBad, scoreMsg } from '@/lib/domain/engine';
+import { NUM_RE, leaves, numShown, scoreBad, scoreMsg } from '@/lib/domain/engine';
 import { RN } from '@/lib/format/thai';
 import type { Field } from '@/lib/domain/types';
 import { submitVisit, uploadVisitFile } from '@/app/actions';
@@ -37,7 +37,7 @@ export function RecordPage() {
   if (!p) return null;
   const sp = E.recSpec(p);
   const ids: { id: string; k: string }[] = [];
-  sp.T.forEach((o) => (o.t.f || []).forEach((f, fi) => ids.push({ id: 'f_' + o.ti + '_' + fi, k: f.k })));
+  sp.T.forEach((o) => leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f }) => ids.push({ id, k: f.k })));
   const cur = (id: string, k: string) => (vals[id] == null ? (k === 'check' ? false : '') : vals[id]);
   const ok = !!drf && ids.every(({ id, k }) => (drf[id] == null ? (k === 'check' ? false : '') : drf[id]) === cur(id, k));
   const set = (id: string, v: string | boolean) => setVals((o) => ({ ...o, [id]: v }));
@@ -59,8 +59,7 @@ export function RecordPage() {
     let scoreErr = '';
     const iv: Record<string, boolean> = {};
     sp.T.forEach((o) =>
-      (o.t.f || []).forEach((f, fi) => {
-        const id = 'f_' + o.ti + '_' + fi;
+      leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f }) => {
         const raw = cur(id, f.k);
         const v = f.k === 'check' ? raw : String(raw).trim();
         let bd = !!f.rq && !v;
@@ -85,11 +84,11 @@ export function RecordPage() {
     const filled = sp.T.filter((o) => (o.t.f || []).length).map((o) => (
       <div className="dt cfa" data-extra key={'a' + o.ti}>
         <small>{o.t.n}</small>
-        {(o.t.f || []).map((f, fi) => {
-          const v = shown(f, cur('f_' + o.ti + '_' + fi, f.k));
+        {leaves(o.t.f || [], 'f_' + o.ti).map(({ id, f, lab }) => {
+          const v = shown(f, cur(id, f.k));
           return (
-            <div key={fi}>
-              <b>{f.l}</b>
+            <div key={id}>
+              <b>{lab}</b>
               {f.k === 'sign' && v !== '-' ? (
                 <>
                   {': '}

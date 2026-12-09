@@ -3,7 +3,7 @@
 // and how the fields of the record form look (fully interactive, never saved). Not part of the prototype.
 import { useState } from 'react';
 import { PRN } from '@/lib/format/thai';
-import { RND } from '@/lib/domain/engine';
+import { RND, leaves } from '@/lib/domain/engine';
 import { useApp } from './App';
 import { Btn } from './ui';
 import { RecFld, type Vals } from './recfld';
@@ -20,8 +20,8 @@ export function TodayCheck({ pid, c0, close }: { pid: string; c0: string; close:
   const tabs = rows.map((a) => ({ k: roundCode(a.lab), v: a.v })).filter((o) => o.k);
   const cur = tabs.find((o) => o.k === c);
   const T = E.todayTopics(p, c);
-  const nF = T.reduce((n, t) => n + (t.f || []).length, 0);
-  const nR = T.reduce((n, t) => n + (t.f || []).filter((f) => f.rq).length, 0);
+  const nF = T.reduce((n, t) => n + leaves(t.f || [], '').length, 0);
+  const nR = T.reduce((n, t) => n + leaves(t.f || [], '').filter(({ f }) => f.rq).length, 0);
   return (
     <div className="mod tdc" role="dialog" aria-modal="true" aria-label="สิ่งที่ต้องตรวจวันนี้">
       <div className="dlg" style={{ width: '100%', maxWidth: 780, maxHeight: '92vh', overflow: 'auto' }}>

@@ -1,7 +1,7 @@
 // Mutations: (1) session profile given, (2) permission matrix checked in code, (3) zod validation,
 // (4) repository call. Server actions in src/app/actions.ts are thin wrappers (+ revalidatePath).
 import { z } from 'zod';
-import { Engine, NUM_RE, defF, numShown, scoreBad, nextCgCode, nextPatientCode, tdays } from '@/lib/domain/engine';
+import { Engine, NUM_RE, defF, leaves, numShown, scoreBad, nextCgCode, nextPatientCode, tdays } from '@/lib/domain/engine';
 import type { Answer, Field } from '@/lib/domain/types';
 import { todayParts } from '@/lib/format/thai';
 import type { Repos } from '@/lib/data/repos';
@@ -290,7 +290,7 @@ async function scheduleChanged(R: Repos, p: PatientRow) {
 }
 
 // ---------- hosp: topics ----------
-const FieldIn = z.object({
+const LeafIn = z.object({
   l: z.string().trim().min(1),
   k: z.enum(['text', 'num', 'check', 'photo', 'one', 'many', 'gps', 'sign']),
   rq: z.union([z.literal(0), z.literal(1)]),
@@ -298,6 +298,8 @@ const FieldIn = z.object({
   o: z.array(z.string()).optional(),
   sc: z.object({ mn: z.number().int(), mx: z.number().int(), bd: z.array(z.tuple([z.number(), z.number(), z.string()])) }).optional(),
 });
+// owner request (IN HOME SSS): a main item may hold sub-fields (one level only)
+const FieldIn = LeafIn.extend({ sub: z.array(LeafIn).optional() });
 export const TopicIn = z.object({
   id: z.string().optional(),
   n: z.string().trim().min(1),
@@ -309,8 +311,14 @@ export async function upsertTopic(R: Repos, me0: ProfileRow | null, code: string
   const me = need(me0, 'hosp');
   const p = await ownPatient(R, me, code);
   const t = TopicIn.parse(raw);
-  const f: Field[] = t.f.map((z0) => ({ ...z0, l: z0.l.trim(), o: (z0.o || []).map((s) => s.trim()).filter(Boolean) }));
-  if (f.some((x) => (x.k === 'one' || x.k === 'many') && (x.o || []).length < 2))
+  const clean = <T extends Field>(z0: T): T => ({ ...z0, l: z0.l.trim(), o: (z0.o || []).map((s) => s.trim()).filter(Boolean) });
+  const f: Field[] = t.f.map((z0) => {
+    const c = clean(z0);
+    if (z0.sub) c.sub = z0.sub.map(clean);
+    return c;
+  });
+  const flat = f.flatMap((x) => (x.sub && x.sub.length ? x.sub : [x]));
+  if (flat.some((x) => (x.k === 'one' || x.k === 'many') && (x.o || []).length < 2))
     throw new Invalid('ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก');
   const s = [...'ชกย'].filter((c) => t.s.includes(c)).join('');
   const { TY, TM } = todayParts();
@@ -361,8 +369,7 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
   const r: Answer[] = [];
   let bad = 0;
   sp.T.forEach((o) =>
-    (o.t.f || []).forEach((f, fi) => {
-      const id = 'f_' + o.ti + '_' + fi;
+    leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f, lab }) => {
       const raw = values[id];
       const v0 = f.k === 'check' ? !!raw : String(raw ?? '').trim();
       let invalid = !!f.rq && !v0;
@@ -371,7 +378,7 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
       if (invalid) bad++;
       let v = f.k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
       if (f.k === 'num') v = numShown(f, v);
-      r.push({ t: o.t.n, l: f.l, k: f.k, v: v || '-' });
+      r.push({ t: o.t.n, l: lab, k: f.k, v: v || '-' });
     }),
   );
   return { sp, r, bad };
@@ -396,9 +403,8 @@ export async function submitVisit(
   // evidence files: photos were uploaded beforehand (paths), signatures are uploaded here
   let k = 0;
   for (const o of sp.T)
-    for (let fi = 0; fi < (o.t.f || []).length; fi++) {
-      const a = r[k++],
-        id = 'f_' + o.ti + '_' + fi;
+    for (const { id } of leaves(o.t.f || [], 'f_' + o.ti)) {
+      const a = r[k++];
       if (a.k === 'photo' && i.paths[id]) a.path = i.paths[id];
       if (a.k === 'sign' && a.v !== '-' && a.v.startsWith('data:image/png')) {
         a.path = await storeSign(p.id, a.v);

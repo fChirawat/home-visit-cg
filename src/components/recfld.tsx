@@ -130,6 +130,18 @@ export function RecFld({
   inv?: Record<string, boolean>;
   onFile?: (id: string, file: File | null) => void;
 }) {
+  // owner request (IN HOME SSS): a main item with sub-fields — its heading, then each sub-field (`<id>_<si>`)
+  if (f.sub && f.sub.length)
+    return (
+      <div className="qf qg" id={'g_' + id} style={{ borderLeft: '3px solid var(--tl)', paddingLeft: 10 }}>
+        <div className="ql">
+          <b>{f.l}</b>
+        </div>
+        {f.sub.map((s, si) => (
+          <RecFld key={si} id={`${id}_${si}`} f={s} vals={vals} set={set} inv={inv} onFile={onFile} />
+        ))}
+      </div>
+    );
   const v = vals[id] == null ? '' : vals[id];
   const sv = String(v);
   const unit = f.k === 'num' && f.u ? ' (' + f.u + ')' : '';

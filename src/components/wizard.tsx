@@ -3,6 +3,7 @@
 import { DAYF, ROUND_BTNS, esc } from '@/lib/format/thai';
 import { KN, nd, pmDayTxt as pmDayTxtE, pmTmTxt } from '@/lib/domain/engine';
 import type { Field, FieldKind } from '@/lib/domain/types';
+import { INHOME, inhomeFields } from '@/lib/domain/inhome';
 import { upsertTopic } from '@/app/actions';
 import { useApp } from './App';
 import type { PMState } from './store';
@@ -16,44 +17,10 @@ const dget = (PM: PMState, i: number) => (PM.d[i] = PM.d[i] || []);
 
 // Owner request (4 steps): 1 เลือกหัวข้อ (IN HOME SSS | เพิ่มหัวข้อใหม่) → 2 ข้อมูลที่ต้องกรอก → 3 ตั้งวันและเวลา (calendar
 // only; a new topic starts with no days) → 4 ตรวจสอบแล้วบันทึก.
-export const INHOME = 'IN HOME SSS';
 const NEW = 'อื่นๆ'; // internal key of "เพิ่มหัวข้อใหม่"
 const CHOICES = [INHOME, NEW];
-// The 9 main items of IN HOME SSS, pre-filled for the user (editable; their details come later from the owner).
-export const INHOME_ITEMS = [
-  'I – Immobility (การเคลื่อนไหวร่างกาย)',
-  'N – Nutrition (โภชนาการ)',
-  'H – Housing (ที่อยู่อาศัย / สิ่งแวดล้อม)',
-  'O – Other people (ผู้ดูแล / คนในครอบครัว)',
-  'M – Medication (การใช้ยา)',
-  'E – Examination (การตรวจร่างกาย)',
-  'S – Safety (ความปลอดภัย)',
-  'S – Spiritual health (สุขภาพจิตวิญญาณ)',
-  'S – Services (การเข้าถึงบริการสุขภาพ)',
-];
-// owner (ข้อ 1): ADL score 0–20 with its meaning per band
-export const IMMOBILITY: Field = {
-  l: INHOME_ITEMS[0],
-  k: 'num',
-  rq: 0,
-  u: 'คะแนน',
-  sc: {
-    mn: 0,
-    mx: 20,
-    bd: [
-      [0, 4, 'ไม่สามารถทำกิจวัตรประจำวันได้เอง ต้องการความช่วยเหลือมากที่สุด'],
-      [5, 9, 'ไม่สามารถทำกิจวัตรประจำวันได้เอง ต้องการความช่วยเหลือมาก'],
-      [10, 14, 'สามารถทำกิจวัตรประจำวันได้เอง ในระดับปานกลาง'],
-      [15, 19, 'สามารถทำกิจวัตรประจำวันได้เอง ในระดับมาก'],
-      [20, 20, 'สามารถทำกิจวัตรประจำวันได้ตามปกติหรือทำได้มากที่สุด'],
-    ],
-  },
-};
-const seedF = (v: string): Field[] =>
-  v === INHOME
-    ? [JSON.parse(JSON.stringify(IMMOBILITY)), ...INHOME_ITEMS.slice(1).map((l): Field => ({ l, k: 'text', rq: 0 }))]
-    : [{ l: '', k: 'text', rq: 0 }];
-
+// IN HOME SSS: the items of the paper form, pre-filled (editable) — see src/lib/domain/inhome.ts
+const seedF = (v: string): Field[] => (v === INHOME ? inhomeFields() : [{ l: '', k: 'text', rq: 0 }]);
 export function pmOpen(A: A, id: string, ti: number) {
   const { G, W } = A;
   const t = W.PT.find((p) => p.id === id)!.tk[ti],
@@ -93,8 +60,11 @@ function fieldErr(PM: PMState) {
   const f = PM.f;
   if (!f.length) return 'เพิ่มช่องข้อมูลอย่างน้อย 1 ช่อง';
   if (!pmName(PM)) return 'ตั้งชื่อช่องก่อน';
-  if (f.some((z) => !String(z.l || '').trim())) return 'ตั้งชื่อช่องให้ครบทุกช่อง';
-  if (f.some((z) => (z.k === 'one' || z.k === 'many') && (z.o || []).map((s) => s.trim()).filter(Boolean).length < 2))
+  // items and their sub-fields (IN HOME SSS groups)
+  const all = f.flatMap((z) => [z, ...(z.sub || [])]),
+    fill = f.flatMap((z) => (z.sub && z.sub.length ? z.sub : [z]));
+  if (all.some((z) => !String(z.l || '').trim())) return 'ตั้งชื่อช่องให้ครบทุกช่อง';
+  if (fill.some((z) => (z.k === 'one' || z.k === 'many') && (z.o || []).map((s) => s.trim()).filter(Boolean).length < 2))
     return 'ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก';
   return '';
 }
@@ -128,81 +98,129 @@ function PmFields({ c, num }: { c?: boolean; num?: boolean }) {
         </p>
       )}
       {PM.f.length ? null : <p className="ex">{`ยังไม่มีช่อง กด “${c ? '+ เพิ่มช่องข้อมูล' : '+ เพิ่มช่อง'}”`}</p>}
-      {PM.f.map((f: Field, i: number) => (
-        <div className="fb" key={i}>
-          {num ? (
-            <div className="ac fbn" style={{ margin: '0 0 8px', alignItems: 'center' }}>
-              <b style={{ marginRight: 'auto' }}>{`ข้อ ${i + 1}`}</b>
-              <label className="ex" style={{ margin: 0 }}>
-                {'ย้ายไปข้อ '}
-                <select value={i} aria-label={`ย้ายข้อ ${i + 1}`} onChange={(e) => mv(i, Number(e.target.value))}>
-                  {PM.f.map((_, j) => (
-                    <option key={j} value={j}>
-                      {j + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className="btn s" disabled={i === 0} aria-label={`เลื่อนข้อ ${i + 1} ขึ้น`} onClick={() => mv(i, i - 1)}>
-                ▲
-              </button>
-              <button className="btn s" disabled={i === PM.f.length - 1} aria-label={`เลื่อนข้อ ${i + 1} ลง`} onClick={() => mv(i, i + 1)}>
-                ▼
-              </button>
+      {PM.f.map((f: Field, i: number) =>
+        f.sub && f.sub.length ? (
+          <div className="fb fbg" key={i}>
+            {num ? <NumBar i={i} n={PM.f.length} mv={mv} /> : null}
+            <div className="fbh">
+              <input value={f.l} onChange={(e) => up(() => (f.l = e.target.value))} placeholder="ชื่อข้อ" aria-label={`ชื่อข้อ ${i + 1}`} />
             </div>
-          ) : null}
-          <div className="fbh">
-            <input value={f.l} onChange={(e) => up(() => (PM.f[i].l = e.target.value))} placeholder="ชื่อช่อง เช่น ความดันตัวบน" />
-            <select
-              value={f.k}
-              onChange={(e) =>
-                up(() => {
-                  const k = e.target.value as FieldKind;
-                  f.k = k;
-                  if (k !== 'num') delete f.sc;
-                  if ((k === 'one' || k === 'many') && !(f.o && f.o.length)) f.o = ['ตัวเลือก 1', 'ตัวเลือก 2'];
-                })
-              }
-            >
-              {Object.entries(KN).map(([k, n]) => (
-                <option key={k} value={k}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
-          {f.k === 'num' && f.sc ? (
-            <div className="scl" style={{ margin: '8px 0' }}>
-              <small className="ex">{`ให้คะแนน ${f.sc.mn}–${f.sc.mx} · ระบบบอกความหมายให้อัตโนมัติ`}</small>
-              <ul className="ex" style={{ margin: '4px 0 0', paddingLeft: 20 }}>
-                {f.sc.bd.map(([a, z, t]) => (
-                  <li key={a}>{`${a === z ? a : a + '–' + z} คะแนน: ${t}`}</li>
-                ))}
-              </ul>
+            <p className="ex" style={{ margin: '6px 0' }}>{`ช่องย่อย ${f.sub.length} ช่อง`}</p>
+            {f.sub.map((s, si) => (
+              <div className="fb fbs" key={si} style={{ marginLeft: 12 }}>
+                <FieldCard
+                  f={s}
+                  up={up}
+                  del={() =>
+                    up(() => {
+                      f.sub!.splice(si, 1);
+                      if (!f.sub!.length) delete f.sub;
+                    })
+                  }
+                  delLabel="ลบช่องย่อย"
+                />
+              </div>
+            ))}
+            <div className="ac">
+              <Btn l="+ เพิ่มช่องย่อย" on={() => up(() => f.sub!.push({ l: '', k: 'text', rq: 0 }))} s />
+              <Btn l="ลบข้อนี้" on={() => up(() => PM.f.splice(i, 1))} s />
             </div>
-          ) : null}
-          {f.k === 'num' ? (
-            <label className="f">
-              หน่วย (ไม่บังคับ)
-              <input value={f.u ?? ''} onChange={(e) => up(() => (PM.f[i].u = e.target.value))} placeholder="เช่น mmHg" />
-            </label>
-          ) : null}
-          {f.k === 'one' || f.k === 'many' ? (
-            <label className="f">
-              ตัวเลือก (บรรทัดละ 1 ตัวเลือก)
-              <textarea rows={3} value={(f.o || []).join('\n')} onChange={(e) => up(() => (PM.f[i].o = e.target.value.split('\n')))} />
-            </label>
-          ) : null}
-          <div className="ac">
-            <label className="ckl" style={{ margin: 0 }}>
-              <input type="checkbox" checked={!!f.rq} onChange={(e) => up(() => (PM.f[i].rq = e.target.checked ? 1 : 0))} /> บังคับกรอก
-            </label>
-            <Btn l="ลบช่อง" on={() => up(() => PM.f.splice(i, 1))} s />
           </div>
-        </div>
-      ))}
+        ) : (
+          <div className="fb" key={i}>
+            {num ? <NumBar i={i} n={PM.f.length} mv={mv} /> : null}
+            <FieldCard f={f} up={up} del={() => up(() => PM.f.splice(i, 1))} delLabel="ลบช่อง" />
+            {num ? (
+              <div className="ac">
+                <Btn l="+ เพิ่มช่องย่อย" on={() => up(() => (f.sub = [{ l: '', k: 'text', rq: 0 }]))} s />
+              </div>
+            ) : null}
+          </div>
+        ),
+      )}
       <div className="ac">
         <Btn l={c ? '+ เพิ่มช่องข้อมูล' : '+ เพิ่มช่อง'} on={() => up(() => PM.f.push({ l: '', k: 'text', rq: 0 }))} s />
+      </div>
+    </>
+  );
+}
+
+/** owner request (IN HOME SSS): "ข้อ N" + move controls */
+function NumBar({ i, n, mv }: { i: number; n: number; mv: (i: number, j: number) => void }) {
+  return (
+    <div className="ac fbn" style={{ margin: '0 0 8px', alignItems: 'center' }}>
+      <b style={{ marginRight: 'auto' }}>{`ข้อ ${i + 1}`}</b>
+      <label className="ex" style={{ margin: 0 }}>
+        {'ย้ายไปข้อ '}
+        <select value={i} aria-label={`ย้ายข้อ ${i + 1}`} onChange={(e) => mv(i, Number(e.target.value))}>
+          {Array.from({ length: n }, (_, j) => (
+            <option key={j} value={j}>
+              {j + 1}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button className="btn s" disabled={i === 0} aria-label={`เลื่อนข้อ ${i + 1} ขึ้น`} onClick={() => mv(i, i - 1)}>
+        ▲
+      </button>
+      <button className="btn s" disabled={i === n - 1} aria-label={`เลื่อนข้อ ${i + 1} ลง`} onClick={() => mv(i, i + 1)}>
+        ▼
+      </button>
+    </div>
+  );
+}
+
+/** one field: name, kind, score criteria, unit, options, บังคับกรอก, delete */
+function FieldCard({ f, up, del, delLabel }: { f: Field; up: (fn: () => void) => void; del: () => void; delLabel: string }) {
+  return (
+    <>
+      <div className="fbh">
+        <input value={f.l} onChange={(e) => up(() => (f.l = e.target.value))} placeholder="ชื่อช่อง เช่น ความดันตัวบน" />
+        <select
+          value={f.k}
+          onChange={(e) =>
+            up(() => {
+              const k = e.target.value as FieldKind;
+              f.k = k;
+              if (k !== 'num') delete f.sc;
+              if ((k === 'one' || k === 'many') && !(f.o && f.o.length)) f.o = ['ตัวเลือก 1', 'ตัวเลือก 2'];
+            })
+          }
+        >
+          {Object.entries(KN).map(([k, n]) => (
+            <option key={k} value={k}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </div>
+      {f.k === 'num' && f.sc ? (
+        <div className="scl" style={{ margin: '8px 0' }}>
+          <small className="ex">{`ให้คะแนน ${f.sc.mn}–${f.sc.mx} · ระบบบอกความหมายให้อัตโนมัติ`}</small>
+          <ul className="ex" style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+            {f.sc.bd.map(([a, z, t]) => (
+              <li key={a}>{`${a === z ? a : a + '–' + z} คะแนน: ${t}`}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {f.k === 'num' ? (
+        <label className="f">
+          หน่วย (ไม่บังคับ)
+          <input value={f.u ?? ''} onChange={(e) => up(() => (f.u = e.target.value))} placeholder="เช่น mmHg" />
+        </label>
+      ) : null}
+      {f.k === 'one' || f.k === 'many' ? (
+        <label className="f">
+          ตัวเลือก (บรรทัดละ 1 ตัวเลือก)
+          <textarea rows={3} value={(f.o || []).join('\n')} onChange={(e) => up(() => (f.o = e.target.value.split('\n')))} />
+        </label>
+      ) : null}
+      <div className="ac">
+        <label className="ckl" style={{ margin: 0 }}>
+          <input type="checkbox" checked={!!f.rq} onChange={(e) => up(() => (f.rq = e.target.checked ? 1 : 0))} /> บังคับกรอก
+        </label>
+        <Btn l={delLabel} on={del} s />
       </div>
     </>
   );
@@ -262,7 +280,8 @@ export function PmDialog() {
     const e = fieldErr(PM) || dayErr(PM);
     if (e) return msg(e);
     const n = pmName(PM),
-      f = PM.f.map((z) => ({ ...z, l: String(z.l).trim(), o: (z.o || []).map((s) => s.trim()).filter(Boolean) }));
+      clean = (z: Field): Field => ({ ...z, l: String(z.l).trim(), o: (z.o || []).map((s) => s.trim()).filter(Boolean) }),
+      f = PM.f.map((z) => (z.sub && z.sub.length ? { ...clean(z), sub: z.sub.map(clean) } : clean(z)));
     const r = await upsertTopic(PM.id, { id: PM.topicId, n, s: PM.s, f, d: PM.d });
     if (!r.ok) return msg(r.error);
     G.PM = null;
@@ -290,7 +309,9 @@ export function PmDialog() {
           ))}
         </div>
         <p className="ex" style={{ margin: '10px 0 0' }}>
-          {PM.name === INHOME ? 'แบบประเมิน IN HOME SSS · ระบบใส่ 9 ข้อใหญ่ให้ในขั้นถัดไป' : 'สร้างหัวข้อและช่องที่ต้องกรอกเองในขั้นถัดไป'}
+          {PM.name === INHOME
+            ? 'แบบประเมิน IN HOME SSS · ระบบใส่ข้อต่างๆ ตามแบบฟอร์มให้ในขั้นถัดไป'
+            : 'สร้างหัวข้อและช่องที่ต้องกรอกเองในขั้นถัดไป'}
         </p>
       </>
     );
@@ -300,7 +321,7 @@ export function PmDialog() {
         <b>{PM.name === INHOME ? `IN HOME SSS · ${PM.f.length} ข้อ` : 'ข้อมูลที่ CG ต้องกรอก'}</b>
         <p className="ex" style={{ margin: '4px 0 8px' }}>
           {PM.name === INHOME
-            ? 'ระบบใส่ 9 ข้อใหญ่ให้แล้ว แก้ชื่อ เปลี่ยนชนิดช่อง ลบ หรือเพิ่มข้อได้ · CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม'
+            ? 'ระบบใส่ข้อตามแบบฟอร์มให้แล้ว แก้ชื่อ เปลี่ยนชนิดช่อง ลบ เพิ่มข้อ หรือเพิ่มช่องย่อยได้ · CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม'
             : 'CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม' + (!(PM.ti >= 0 && PM.other.trim()) ? ' · ชื่อช่องแรกจะใช้เป็นชื่อหัวข้อ' : '')}
         </p>
         <PmFields c num={PM.name === INHOME} />

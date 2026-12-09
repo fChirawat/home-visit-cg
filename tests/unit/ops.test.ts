@@ -32,8 +32,12 @@ describe('permission matrix', () => {
   });
 
   it('hosp/cg cannot create facilities; unauthenticated is rejected everywhere', async () => {
-    await expect(ops.createFacility(R, hosp(), { name: 'a', code: '', email: 'e', password: '' }, async () => 'x')).rejects.toBeInstanceOf(ops.Forbidden);
-    await expect(ops.createFacility(R, cg1(), { name: 'a', code: '', email: 'e', password: '' }, async () => 'x')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.createFacility(R, hosp(), { name: 'a', code: '', email: 'e', password: '' }, async () => 'x')).rejects.toBeInstanceOf(
+      ops.Forbidden,
+    );
+    await expect(ops.createFacility(R, cg1(), { name: 'a', code: '', email: 'e', password: '' }, async () => 'x')).rejects.toBeInstanceOf(
+      ops.Forbidden,
+    );
     await expect(ops.createPatient(R, null, { name: 'x', phone: '1', address: 'a' })).rejects.toBeInstanceOf(ops.Forbidden);
     await expect(ops.submitVisit(R, null, { code: 'PT001', round: 'ย', values: {} }, at, noSign)).rejects.toBeInstanceOf(ops.Forbidden);
   });
@@ -47,17 +51,23 @@ describe('permission matrix', () => {
     await expect(ops.deleteTopic(R, cg1(), t.id)).rejects.toBeInstanceOf(ops.Forbidden);
     await expect(ops.changeCaretaker(R, cg1(), 'PT001', 'HOSP')).rejects.toBeInstanceOf(ops.Forbidden);
     await expect(ops.assignCaretaker(R, cg1(), ['PT001'], 'HOSP')).rejects.toBeInstanceOf(ops.Forbidden);
-    await expect(ops.createCg(R, cg1(), { name: 'x', email: 'y', password: 'Start123' }, async () => 'z', '6911')).rejects.toBeInstanceOf(ops.Forbidden);
+    await expect(ops.createCg(R, cg1(), { name: 'x', email: 'y', password: 'Start123' }, async () => 'z', '6911')).rejects.toBeInstanceOf(
+      ops.Forbidden,
+    );
     await expect(ops.saveVisitComment(R, cg1(), memStore().visits[0].id, 'x')).rejects.toBeInstanceOf(ops.Forbidden);
   });
 
   it('cg: may record only own patients, next round, valid values', async () => {
     // PT002 belongs to CG6911002
-    await expect(ops.submitVisit(R, cg1(), { code: 'PT002', round: 'ย', values: fullValues }, at, noSign)).rejects.toThrow(/not your patient/);
+    await expect(ops.submitVisit(R, cg1(), { code: 'PT002', round: 'ย', values: fullValues }, at, noSign)).rejects.toThrow(
+      /not your patient/,
+    );
     // PT001 today: rounds ชย, 1 visit -> current round is ย (sequential); claiming ช is rejected
     await expect(ops.submitVisit(R, cg1(), { code: 'PT001', round: 'ช', values: fullValues }, at, noSign)).rejects.toThrow(/out-of-order/);
     // required / numeric validation on the server
-    await expect(ops.submitVisit(R, cg1(), { code: 'PT001', round: 'ย', values: { ...fullValues, f_0_3: 'abc' } }, at, noSign)).rejects.toThrow(/ตัวเลข/);
+    await expect(
+      ops.submitVisit(R, cg1(), { code: 'PT001', round: 'ย', values: { ...fullValues, f_0_3: 'abc' } }, at, noSign),
+    ).rejects.toThrow(/ตัวเลข/);
     await expect(ops.submitVisit(R, cg1(), { code: 'PT001', round: 'ย', values: {} }, at, noSign)).rejects.toThrow(/ให้ครบ/);
     const v = await ops.submitVisit(R, cg1(), { code: 'PT001', round: 'ย', values: fullValues }, at, noSign);
     expect(v.answers!.map((a) => `${a.t}|${a.l}|${a.v}`)).toEqual([
@@ -72,7 +82,9 @@ describe('permission matrix', () => {
   });
 
   it('hosp: records only HOSP-assigned patients', async () => {
-    await expect(ops.submitVisit(R, hosp(), { code: 'PT002', round: 'ย', values: fullValues }, at, noSign)).rejects.toThrow(/HOSP-assigned/);
+    await expect(ops.submitVisit(R, hosp(), { code: 'PT002', round: 'ย', values: fullValues }, at, noSign)).rejects.toThrow(
+      /HOSP-assigned/,
+    );
     await ops.changeCaretaker(R, hosp(), 'PT002', 'HOSP');
     const v = await ops.submitVisit(R, hosp(), { code: 'PT002', round: 'ย', values: fullValues }, at, noSign);
     expect(v.recorded_by_type).toBe('hosp');
@@ -81,7 +93,13 @@ describe('permission matrix', () => {
   });
 
   it('hosp: cannot touch another facility; cg list is facility-scoped', async () => {
-    const other = await R.patients.create({ ...memStore().patients[0], code: 'PT900', facility_id: memStore().facilities[1].id, assignee_type: null, assigned_cg_id: null });
+    const other = await R.patients.create({
+      ...memStore().patients[0],
+      code: 'PT900',
+      facility_id: memStore().facilities[1].id,
+      assignee_type: null,
+      assigned_cg_id: null,
+    });
     await expect(ops.updateSymptom(R, hosp(), other.code, 'x')).rejects.toThrow(/other facility/);
     await expect(ops.changeCaretaker(R, hosp(), 'PT001', 'CG9999999')).rejects.toBeInstanceOf(ops.Forbidden);
   });
@@ -95,9 +113,16 @@ describe('permission matrix', () => {
   it('createPatient / createCg codes, assignment requires topics with days', async () => {
     const p = await ops.createPatient(R, hosp(), { name: 'นายทดสอบ', phone: '1', address: 'a' });
     expect(p.code).toBe('PT007');
-    expect(await ops.createCg(R, hosp(), { name: 'นางสาวใหม่', email: 'n@x', password: 'Start123' }, async () => 'uid-cg', '6911')).toBe('CG6911004');
+    expect(await ops.createCg(R, hosp(), { name: 'นางสาวใหม่', email: 'n@x', password: 'Start123' }, async () => 'uid-cg', '6911')).toBe(
+      'CG6911004',
+    );
     await expect(ops.assignCaretaker(R, hosp(), ['PT007'], 'CG6911001')).rejects.toThrow(/ผู้ป่วยทุกคนต้องมีหัวข้อ/);
-    await ops.upsertTopic(R, hosp(), 'PT007', { n: 'วัดชีพจร', s: 'ยช', f: [{ l: 'ชีพจร', k: 'num', rq: 1, u: 'ครั้ง/นาที' }], d: { 0: [2, 3], 1: [5] } });
+    await ops.upsertTopic(R, hosp(), 'PT007', {
+      n: 'วัดชีพจร',
+      s: 'ยช',
+      f: [{ l: 'ชีพจร', k: 'num', rq: 1, u: 'ครั้ง/นาที' }],
+      d: { 0: [2, 3], 1: [5] },
+    });
     const t = (await R.topics.listByPatients([p.id]))[0];
     expect(t.rounds).toBe('ชย');
     expect(t.days).toEqual(['2026-12-02', '2026-12-03', '2027-01-05']);
@@ -106,6 +131,48 @@ describe('permission matrix', () => {
     await expect(
       ops.upsertTopic(R, hosp(), 'PT007', { n: 'x', s: 'ช', f: [{ l: 'a', k: 'one', rq: 0, o: ['only'] }], d: { 0: [4] } }),
     ).rejects.toThrow(/2 ตัวเลือก/);
+  });
+
+  it('IN HOME SSS groups (owner): sub-fields are saved, validated and answered as "item · sub"', async () => {
+    await ops.createPatient(R, hosp(), { name: 'นายทดสอบ', phone: '1', address: 'a' });
+    const grp = {
+      l: 'ภาวะโภชนาการ (Nutrition)',
+      k: 'text' as const,
+      rq: 0 as const,
+      sub: [
+        { l: 'น้ำหนัก', k: 'num' as const, rq: 1 as const, u: 'กิโลกรัม' },
+        { l: 'รูปร่าง', k: 'one' as const, rq: 0 as const, o: [' อ้วน ', 'ผอม', ''] },
+      ],
+    };
+    await ops.upsertTopic(R, hosp(), 'PT007', { n: 'IN HOME SSS', s: 'ช', f: [grp], d: { 0: [2] } });
+    const saved = memStore().topics.find((t) => t.name === 'IN HOME SSS')!;
+    expect(saved.fields[0].sub).toEqual([
+      { l: 'น้ำหนัก', k: 'num', rq: 1, u: 'กิโลกรัม', o: [] },
+      { l: 'รูปร่าง', k: 'one', rq: 0, o: ['อ้วน', 'ผอม'] },
+    ]);
+    // a sub-field with fewer than 2 options is rejected
+    await expect(
+      ops.upsertTopic(R, hosp(), 'PT007', {
+        n: 'IN HOME SSS',
+        s: 'ช',
+        f: [{ ...grp, sub: [{ l: 'a', k: 'one', rq: 0, o: ['x'] }] }],
+        d: { 0: [3] },
+      }),
+    ).rejects.toThrow(/2 ตัวเลือก/);
+    // answers: PT001's first topic (scheduled today) becomes a group
+    const s = memStore();
+    const p1 = s.patients.find((x) => x.code === 'PT001')!;
+    const t0 = s.topics.filter((t) => t.patient_id === p1.id).sort((a, b) => a.position - b.position)[0];
+    t0.fields = [grp];
+    const E = new Engine(await loadWorld(R, hosp()));
+    const ok = ops.buildAnswers(E, 'PT001', { ...fullValues, f_0_0_0: '55', f_0_0_1: 'ผอม' });
+    expect(ok.bad).toBe(0);
+    expect(ok.r.filter((a) => a.t === t0.name)).toEqual([
+      { t: t0.name, l: 'ภาวะโภชนาการ (Nutrition) · น้ำหนัก', k: 'num', v: '55 กิโลกรัม' },
+      { t: t0.name, l: 'ภาวะโภชนาการ (Nutrition) · รูปร่าง', k: 'one', v: 'ผอม' },
+    ]);
+    // required sub-field left empty → invalid
+    expect(ops.buildAnswers(E, 'PT001', { ...fullValues, f_0_0_1: 'ผอม' }).bad).toBe(1);
   });
 });
 
@@ -240,7 +307,9 @@ describe('CG account management (owner-requested)', () => {
   });
   it('edit: validation, e-mail already used, permissions', async () => {
     const a = auth();
-    await expect(ops.updateCg(R, hosp(), 'CG6911001', { name: 'a', email: 'aree@example.com', phone: '' }, a)).rejects.toThrow('อีเมลนี้ถูกใช้แล้ว');
+    await expect(ops.updateCg(R, hosp(), 'CG6911001', { name: 'a', email: 'aree@example.com', phone: '' }, a)).rejects.toThrow(
+      'อีเมลนี้ถูกใช้แล้ว',
+    );
     await expect(ops.updateCg(R, hosp(), 'CG6911001', { name: 'a', email: 'not-an-email', phone: '' }, a)).rejects.toThrow();
     await expect(ops.updateCg(R, hosp(), 'CG6911001', { name: '', email: 'a@b.co', phone: '' }, a)).rejects.toThrow();
     await expect(ops.updateCg(R, hosp(), 'CG6911001', { name: 'a', email: 'a@b.co', phone: 'abc' }, a)).rejects.toThrow();
@@ -263,16 +332,32 @@ describe('CG account management (owner-requested)', () => {
   });
   it('createCg: typed initial password + phone', async () => {
     const made: string[] = [];
-    const code = await ops.createCg(R, hosp(), { name: 'นายทดสอบ', email: 't@example.com', phone: '089 111 2222', password: 'Start123' }, async (e, pw) => (made.push(`${e}:${pw}`), 'uid-cg-new'), '6911');
+    const code = await ops.createCg(
+      R,
+      hosp(),
+      { name: 'นายทดสอบ', email: 't@example.com', phone: '089 111 2222', password: 'Start123' },
+      async (e, pw) => (made.push(`${e}:${pw}`), 'uid-cg-new'),
+      '6911',
+    );
     expect(made).toEqual(['t@example.com:Start123']); // account created with the typed initial password
     expect(prof('t@example.com').phone).toBe('089 111 2222');
     expect(code).toBe('CG6911004');
-    await expect(ops.createCg(R, hosp(), { name: 'x', email: 'x@example.com', phone: 'no', password: 'Start123' }, async () => 'uid-x', '6911')).rejects.toThrow();
-    await expect(ops.createCg(R, hosp(), { name: 'x', email: 'x@example.com', password: '12345' }, async () => 'uid-x', '6911')).rejects.toThrow(); // too short
+    await expect(
+      ops.createCg(R, hosp(), { name: 'x', email: 'x@example.com', phone: 'no', password: 'Start123' }, async () => 'uid-x', '6911'),
+    ).rejects.toThrow();
+    await expect(
+      ops.createCg(R, hosp(), { name: 'x', email: 'x@example.com', password: '12345' }, async () => 'uid-x', '6911'),
+    ).rejects.toThrow(); // too short
   });
   it('createCg without a password = invitation e-mail (createUser gets no password)', async () => {
     const made: string[] = [];
-    const code = await ops.createCg(R, hosp(), { name: 'นายเชิญ', email: 'inv@example.com' }, async (e, pw) => (made.push(`${e}:${pw ?? 'INVITE'}`), 'uid-inv'), '6911');
+    const code = await ops.createCg(
+      R,
+      hosp(),
+      { name: 'นายเชิญ', email: 'inv@example.com' },
+      async (e, pw) => (made.push(`${e}:${pw ?? 'INVITE'}`), 'uid-inv'),
+      '6911',
+    );
     expect(made).toEqual(['inv@example.com:INVITE']);
     expect(code).toBe('CG6911004');
     expect(prof('inv@example.com').role).toBe('cg');
