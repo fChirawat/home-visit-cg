@@ -348,10 +348,18 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(exl).toHaveText(base);
   await pick('ความผิดปกติ', 'มี');
   await expect(exl).toHaveText([...base, 'ระบุว่าเป็นอะไร *']);
-  // ข้อ 7 (owner): 8 choices, any number
+  // ข้อ 7 (owner): ไม่มี ends it; มี opens the 8-choice checklist right under "มี"
   const sf = pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' });
-  await expect(sf.locator('.qf .ql')).toHaveText(['สิ่งใดต่อไปนี้อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วย (เลือกได้หลายข้อ) *']);
-  await expect(sf.locator('label.opt')).toHaveText([
+  const q7 = 'มีสิ่งที่อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วยไหม *';
+  const l7 = 'สิ่งใดต่อไปนี้อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วย (เลือกได้หลายข้อ) *';
+  await expect(sf.locator('.qf .ql')).toHaveText([q7]);
+  await sf.locator('input[type=radio][value="ไม่มี"]').check();
+  await expect(sf.locator('.qf .ql')).toHaveText([q7]);
+  await sf.locator('input[type=radio][value="มี"]').check();
+  await expect(sf.locator('.qf .ql')).toHaveText([q7, l7]);
+  await expect(sf.locator('label.opt:has(input[value="มี"]) + .oaf .ql')).toHaveText(l7);
+  await expect(sf.locator('input[type=checkbox]')).toHaveCount(8);
+  await expect(sf.locator('.oaf label.opt')).toHaveText([
     'ข้าวของวางเกะกะ',
     'พื้นต่างระดับ',
     'ธรณีประตู',
@@ -363,12 +371,21 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   ]);
   await sf.locator('input[value="ธรณีประตู"]').check();
   await sf.locator('input[value="เตาหุงข้าว"]').check();
-  await expect(sf.locator('input:checked')).toHaveCount(2);
-  // ข้อ 8 (owner): any number of other treatments
+  await expect(sf.locator('input[type=checkbox]:checked')).toHaveCount(2);
+  await sf.locator('input[type=radio][value="ไม่มี"]').check();
+  await expect(sf.locator('input[type=checkbox]')).toHaveCount(0);
+  // ข้อ 8 (owner): ไม่มี ends it; มี opens the list; อื่นๆ asks what it is
   const sp = pv.locator('.qg', { hasText: 'จิตวิญญาณ ความเชื่อ ทัศนคติ (Spiritual)' });
-  await expect(sp.locator('.qf .ql')).toHaveText(['การรักษาอื่นร่วมด้วย (เลือกได้หลายข้อ) *']);
-  await expect(sp.locator('label.opt')).toHaveText(['หมอนวด', 'หมอน้ำมัน', 'พระ', 'ทางไสยศาสตร์', 'หมอดู', 'อื่นๆ']);
-  await expect(sp.locator('input[type=checkbox]')).toHaveCount(6);
+  await expect(sp.locator('.qf .ql')).toHaveText(['การรักษาอื่นร่วมด้วย *']);
+  await sp.locator('input[type=radio][value="มี"]').check();
+  await expect(sp.locator('.qf .ql')).toHaveText(['การรักษาอื่นร่วมด้วย *', 'การรักษาที่ใช้ร่วมด้วย (เลือกได้หลายข้อ) *']);
+  await expect(sp.locator('.oaf label.opt')).toHaveText(['หมอนวด', 'หมอน้ำมัน', 'พระ', 'ทางไสยศาสตร์', 'หมอดู', 'อื่นๆ']);
+  await sp.locator('input[type=checkbox][value="อื่นๆ"]').check();
+  await expect(sp.locator('label.opt:has(input[value="อื่นๆ"]) + .oaf .ql')).toHaveText('ระบุการรักษาอื่นๆ *');
+  await sp.locator('input[type=checkbox][value="อื่นๆ"]').uncheck();
+  await expect(sp.locator('.qf .ql')).toHaveCount(2);
+  await sp.locator('input[type=radio][value="ไม่มี"]').check();
+  await expect(sp.locator('.qf .ql')).toHaveText(['การรักษาอื่นร่วมด้วย *']);
   // ข้อ 9 (owner): ticking ต้องการด้านอุปกรณ์ asks which equipment (required)
   const sv = pv.locator('.qg', { hasText: 'ความช่วยเหลือ (Service)' });
   await expect(sv.locator('label.opt')).toHaveText([
@@ -391,7 +408,6 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(last.locator('> .ql')).toHaveText('ข้อ 10. ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้');
   await expect(last.locator('.qf .ql')).toHaveText(['ปัญหาของผู้ป่วย (ระบุ) *', 'กิจกรรมที่ทำให้ (ระบุ) *']);
   await expect(pv.locator('.qg')).toHaveCount(9);
-  await expect(pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' }).locator('input[type=checkbox]')).toHaveCount(8);
   await ctx.close();
 });
 
