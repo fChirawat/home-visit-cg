@@ -1,0 +1,9 @@
+/* Owner-reported bug: on desktop the calendar's faded (disabled, opacity) day cells were painted over the
+   day pop-up, because the pop-up (.mod, no z-index) comes before the page content in the DOM.
+   Same layers as the phone layout in mobile.css: pop-ups above the page, toasts above pop-ups. */
+:root:not([data-noextra]) .mod {
+  z-index: 60;
+}
+:root:not([data-noextra]) .toast {
+  z-index: 70;
+}

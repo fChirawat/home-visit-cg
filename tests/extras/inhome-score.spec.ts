@@ -458,3 +458,31 @@ test('a number field set up in the web opens one row per unit typed (owner reque
   await expect(c2.locator('.rwb')).toHaveCount(0);
   await ctx.close();
 });
+
+test('patient calendar: nothing from the page paints over the day pop-up (owner-reported bug)', async ({ browser, baseURL }) => {
+  const { ctx, page } = await start(browser, baseURL!, 'app', 1100, { extras: true });
+  await login(page, 'hosp');
+  await nav(page, 'ข้อมูลผู้ป่วย');
+  await page.locator('button.li', { hasText: 'นางสมพร ใจดี' }).click();
+  await page.locator('.ccw .cal button:not([disabled])').first().click();
+  const d = page.locator('.mod .dlg').last();
+  await expect(d).toBeVisible();
+  // the live calendar has faded (disabled, opacity .35) days under the pop-up: make every day such a cell
+  await page.evaluate(() => document.querySelectorAll('.ccw .cal button').forEach((x) => x.setAttribute('disabled', '')));
+  const b = (await d.boundingBox())!;
+  // every sampled point inside the pop-up belongs to the pop-up (not a calendar cell behind it)
+  const outside = await page.evaluate(
+    ({ x, y, w, h }) => {
+      const bad: string[] = [];
+      for (let i = 1; i < 10; i++)
+        for (let j = 1; j < 6; j++) {
+          const e = document.elementFromPoint(x + (w * i) / 10, y + (h * j) / 6);
+          if (!e || !e.closest('.mod')) bad.push(e ? e.tagName + ':' + (e.textContent || '').trim().slice(0, 10) : 'none');
+        }
+      return bad;
+    },
+    { x: b.x, y: b.y, w: b.width, h: b.height },
+  );
+  expect(outside).toEqual([]);
+  await ctx.close();
+});
