@@ -230,6 +230,32 @@ describe('permission matrix', () => {
     const yes = fam({ f_0_0_1: 'มี', f_0_0_2: '2', f_0_0_3: 'พ่อ – เบาหวาน' });
     expect(yes.bad).toBe(0);
     expect(yes.r.filter((x) => x.t === t0.name).map((x) => x.v)).toEqual(['-', 'มี', '2 คน', 'พ่อ – เบาหวาน', '-']);
+
+    // owner (ข้อ 6): chained — บวม only with a แผล, its position only when บวม = มี; a stale "บวม = มี" is ignored
+    t0.fields = [
+      {
+        l: 'การตรวจร่างกาย (Examination)',
+        k: 'text',
+        rq: 0,
+        sub: [
+          { l: 'แผล', k: 'one', rq: 0, o: ['ไม่มี', 'มี'] },
+          { l: 'ตำแหน่งแผล', k: 'text', rq: 1, sh: { i: 0, v: 'มี' } },
+          { l: 'บวม', k: 'one', rq: 0, o: ['ไม่มี', 'มี'], sh: { i: 0, v: 'มี' } },
+          { l: 'ตำแหน่งที่บวม', k: 'text', rq: 1, sh: { i: 2, v: 'มี' } },
+        ],
+      },
+    ];
+    const E4 = new Engine(await loadWorld(R, hosp()));
+    const exam = (v: Record<string, string>) => ops.buildAnswers(E4, 'PT001', { ...fullValues, ...v });
+    const stale = exam({ f_0_0_0: 'ไม่มี', f_0_0_2: 'มี' });
+    expect(stale.bad).toBe(0);
+    expect(stale.r.filter((x) => x.t === t0.name).map((x) => x.v)).toEqual(['ไม่มี']);
+    expect(exam({ f_0_0_0: 'มี', f_0_0_1: 'แขน', f_0_0_2: 'มี' }).bad).toBe(1);
+    expect(
+      exam({ f_0_0_0: 'มี', f_0_0_1: 'แขน', f_0_0_2: 'มี', f_0_0_3: 'ขา' })
+        .r.filter((x) => x.t === t0.name)
+        .map((x) => x.v),
+    ).toEqual(['มี', 'แขน', 'มี', 'ขา']);
   });
 });
 

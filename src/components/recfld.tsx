@@ -2,7 +2,7 @@
 // recFld(id, f, d): one field of the record form (also used by the form preview).
 import { useEffect, useRef, useState } from 'react';
 import type { Field } from '@/lib/domain/types';
-import { bmi, hasBlank, scoreBad, scoreBand } from '@/lib/domain/engine';
+import { bmi, hasBlank, scoreBad, scoreBand, subConds } from '@/lib/domain/engine';
 import { Btn, RQ, msg } from './ui';
 
 export type Vals = Record<string, string | boolean>;
@@ -152,7 +152,7 @@ export function RecFld({
         </div>
         {sub.map((s, si) =>
           // owner: "ถ้ามี จะให้กรอก…" — a conditional sub-field appears only when its condition holds
-          s.sh && sub[s.sh.i] && String(vals[`${id}_${s.sh.i}`] ?? '') !== s.sh.v ? null : (
+          !subConds(sub, si, (i) => `${id}_${i}`).every(([k, v]) => String(vals[k] ?? '') === v) ? null : (
             <RecFld key={si} id={`${id}_${si}`} f={s} vals={vals} set={gset} inv={inv} onFile={onFile} />
           ),
         )}

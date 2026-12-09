@@ -195,6 +195,47 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   ]);
   await o4.locator('input[type=radio][value="ไม่มี"]').check();
   await expect(o4.locator('.qf .ql')).toHaveCount(2);
+  // ข้อ 6 (owner): แผล มี → ตำแหน่ง + บวม; บวม มี → ตำแหน่ง; ความผิดปกติ มี → ระบุ (chained: no แผล hides บวม and its box)
+  const ex = pv.locator('.qg', { hasText: 'การตรวจร่างกาย (Examination)' });
+  const exl = ex.locator('.qf .ql');
+  const base = [
+    'อุณหภูมิ (°C)',
+    'ชีพจร (ครั้ง/นาที)',
+    'หายใจ (ครั้ง/นาที)',
+    'ความดันโลหิต (mmHg)',
+    'แผล',
+    'ความผิดปกติของร่างกาย (เช่น แขนชา ผิดรูป ตาบอด)',
+  ];
+  await expect(exl).toHaveText(base);
+  const pick = (q: string, v: string) =>
+    ex
+      .locator('.qf', { has: page.locator('.ql', { hasText: new RegExp('^' + q) }) })
+      .locator(`input[type=radio][value="${v}"]`)
+      .check();
+  await pick('แผล', 'มี');
+  await expect(exl).toHaveText([...base.slice(0, 5), 'ตำแหน่งแผล *', 'บวม', base[5]]);
+  await pick('บวม', 'มี');
+  await expect(exl).toHaveText([...base.slice(0, 5), 'ตำแหน่งแผล *', 'บวม', 'ตำแหน่งที่บวม *', base[5]]);
+  await pick('แผล', 'ไม่มี');
+  await expect(exl).toHaveText(base);
+  await pick('ความผิดปกติ', 'มี');
+  await expect(exl).toHaveText([...base, 'ระบุว่าเป็นอะไร *']);
+  // ข้อ 7 (owner): 8 choices, any number
+  const sf = pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' });
+  await expect(sf.locator('.qf .ql')).toHaveText(['สิ่งใดต่อไปนี้อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วย (เลือกได้หลายข้อ)']);
+  await expect(sf.locator('label.opt')).toHaveText([
+    'ข้าวของวางเกะกะ',
+    'พื้นต่างระดับ',
+    'ธรณีประตู',
+    'พื้นห้องน้ำลื่น',
+    'บันไดไม่มีราว',
+    'ห้องครัว',
+    'เตาหุงข้าว',
+    'เครื่องใช้ไฟฟ้า',
+  ]);
+  await sf.locator('input[value="ธรณีประตู"]').check();
+  await sf.locator('input[value="เตาหุงข้าว"]').check();
+  await expect(sf.locator('input:checked')).toHaveCount(2);
   await expect(pv.locator('.qg')).toHaveCount(8);
   await expect(pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' }).locator('input[type=checkbox]')).toHaveCount(8);
   await ctx.close();
