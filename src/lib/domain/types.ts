@@ -20,6 +20,8 @@ export type Field = {
   cb?: Calc;
   sh?: ShowIf;
   rw?: string[];
+  /** owner (IN HOME SSS): a sub-field shown on the same line as the sub-field before it */
+  ln?: 0 | 1;
 };
 export type Round = 'ช' | 'ก' | 'ย';
 

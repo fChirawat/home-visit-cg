@@ -129,6 +129,7 @@ function PmFields({ c, num }: { c?: boolean; num?: boolean }) {
                     })
                   }
                   delLabel="ลบช่องย่อย"
+                  lnOk={si > 0}
                   cond={s.sh && f.sub![s.sh.i] ? `แสดงเมื่อเลือก “${s.sh.v}” ใน “${f.sub![s.sh.i].l}”` : ''}
                 />
               </div>
@@ -189,7 +190,10 @@ function FieldCard({
   del,
   delLabel,
   cond,
+  lnOk,
 }: {
+  /** a sub-field after the first: may sit on the same line as the one before it */
+  lnOk?: boolean;
   f: Field;
   up: (fn: () => void) => void;
   del: () => void;
@@ -265,6 +269,12 @@ function FieldCard({
         <label className="ckl" style={{ margin: 0 }}>
           <input type="checkbox" checked={!!f.rq} onChange={(e) => up(() => (f.rq = e.target.checked ? 1 : 0))} /> บังคับกรอก
         </label>
+        {lnOk && !f.sh ? (
+          <label className="ckl lnk" style={{ margin: 0 }}>
+            <input type="checkbox" checked={!!f.ln} onChange={(e) => up(() => (e.target.checked ? (f.ln = 1) : delete f.ln))} />{' '}
+            อยู่แถวเดียวกับช่องก่อนหน้า
+          </label>
+        ) : null}
         <Btn l={delLabel} on={del} s />
       </div>
     </>

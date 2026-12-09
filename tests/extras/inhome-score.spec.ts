@@ -103,6 +103,10 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(nut.locator('input[aria-label="ชื่อข้อ 2"]')).toHaveValue('ภาวะโภชนาการ (Nutrition)');
   // owner (ข้อ 2, 5 parts): weight, height, BMI (computed), รูปร่าง, อาหาร, สุรา, บุหรี่
   await expect(nut).toContainText('ช่องย่อย 7 ช่อง');
+  // height and BMI sit on the same line as weight (editable tick)
+  expect(
+    await nut.locator('.fbs').evaluateAll((e) => e.map((x) => (x.querySelector('.lnk input') as HTMLInputElement | null)?.checked ?? null)),
+  ).toEqual([null, true, true, false, false, false, false]);
   const subs = nut.locator('.fbs > .fbh input');
   await expect(subs).toHaveCount(7);
   expect(await subs.evaluateAll((e) => e.map((x) => (x as HTMLInputElement).value))).toEqual([
@@ -311,11 +315,25 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
     'อุณหภูมิ (°C)',
     'ชีพจร (ครั้ง/นาที)',
     'หายใจ (ครั้ง/นาที)',
-    'ความดันโลหิต (mmHg)',
+    'ความดันโลหิต ตัวบน (mmHg)',
+    'ความดันโลหิต ตัวล่าง (mmHg)',
     'แผล',
     'ความผิดปกติของร่างกาย (เช่น แขนชา ผิดรูป ตาบอด)',
   ];
   await expect(exl).toHaveText(base);
+  // owner: อุณหภูมิ ชีพจร หายใจ on one line, the two blood-pressure values on the next
+  await expect(ex.locator('.qrow')).toHaveCount(2);
+  await expect(ex.locator('.qrow').nth(0).locator('.ql')).toHaveText(base.slice(0, 3));
+  await expect(ex.locator('.qrow').nth(1).locator('.ql')).toHaveText(base.slice(3, 5));
+  for (const r of [0, 1]) {
+    const ys = await ex
+      .locator('.qrow')
+      .nth(r)
+      .locator('input')
+      .evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
+    expect(new Set(ys).size).toBe(1);
+  }
+  await expect(ex.locator('.qrow').nth(1).locator('input').first()).toHaveAttribute('data-k', 'num');
   const pick = (q: string, v: string) =>
     ex
       .locator('.ql', { hasText: new RegExp('^' + q) })
@@ -323,9 +341,9 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
       .locator(`> .orow > label.opt input[type=radio][value="${v}"]`)
       .check();
   await pick('แผล', 'มี');
-  await expect(exl).toHaveText([...base.slice(0, 5), 'ตำแหน่งแผล *', 'บวม', base[5]]);
+  await expect(exl).toHaveText([...base.slice(0, 6), 'ตำแหน่งแผล *', 'บวม', base[6]]);
   await pick('บวม', 'มี');
-  await expect(exl).toHaveText([...base.slice(0, 5), 'ตำแหน่งแผล *', 'บวม', 'ตำแหน่งที่บวม *', base[5]]);
+  await expect(exl).toHaveText([...base.slice(0, 6), 'ตำแหน่งแผล *', 'บวม', 'ตำแหน่งที่บวม *', base[6]]);
   await pick('แผล', 'ไม่มี');
   await expect(exl).toHaveText(base);
   await pick('ความผิดปกติ', 'มี');

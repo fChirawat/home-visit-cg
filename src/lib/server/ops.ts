@@ -320,6 +320,7 @@ const SubIn = LeafIn.extend({
   cb: z.object({ k: z.literal('bmi'), w: z.number().int().min(0), h: z.number().int().min(0) }).optional(),
   sh: z.object({ i: z.number().int().min(0), v: z.string() }).optional(),
   rw: z.array(z.string()).optional(),
+  ln: z.union([z.literal(0), z.literal(1)]).optional(),
 });
 const FieldIn = LeafIn.extend({ sub: z.array(SubIn).optional() });
 export const TopicIn = z.object({

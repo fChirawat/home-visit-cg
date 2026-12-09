@@ -263,7 +263,18 @@ export function RecFld({
       return <RecFld key={si} id={`${id}_${si}`} f={sub[si]} vals={vals} set={gset} inv={inv} onFile={onFile} after={kids} inline={il} />;
     };
     // a computed field (BMI) and its inputs (weight, height) share one line, in that order
+    const free = (j: number) => !!sub[j] && !sub[j].sh && !parentOf(j);
     const rowOf = (si: number): number[] | null => {
+      // owner: sub-fields marked "same line as the one before" join it (ข้อ 2 weight/height/BMI, ข้อ 6 vitals, blood pressure)
+      if (sub.some((z) => z.ln)) {
+        if (!free(si)) return null;
+        let a = si;
+        while (a > 0 && sub[a].ln && free(a - 1)) a--;
+        let z = si;
+        while (z + 1 < sub.length && sub[z + 1].ln && free(z + 1)) z++;
+        return z > a ? Array.from({ length: z - a + 1 }, (_, k) => a + k) : null;
+      }
+      // topics saved before "same line" existed: a computed field (BMI) with its two inputs
       for (let c = 0; c < sub.length; c++) {
         const cb = sub[c].cb;
         if (!cb) continue;
