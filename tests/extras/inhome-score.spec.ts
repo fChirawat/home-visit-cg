@@ -37,13 +37,31 @@ test('IN HOME SSS ข้อ 1: score 0–20 with automatic meaning', async ({ br
   await expect(pv.locator('button.tg.on')).toHaveText('เช้า');
   const q = pv.locator('.qf', { hasText: 'การเคลื่อนไหวร่างกาย (Immobility impairment)' });
   // owner: every item says its number
-  await expect(q.locator('.ql')).toHaveText('ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment) (คะแนน)');
+  await expect(q.locator('.ql')).toHaveText('ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment)');
   // owner: the criteria are always shown (no click needed)
   await expect(q.locator('.scr li')).toHaveCount(5);
   await expect(q.locator('.scr li').first()).toBeVisible();
   const inp = q.locator('input[data-k=num]');
   const band = q.locator('.scb');
-  await expect(band).toHaveText('ใส่คะแนน 0–20');
+  await expect(band).toHaveText('');
+  // owner order: heading → ใส่คะแนน 0–20 → เกณฑ์คะแนน (5 lines) → the score box
+  expect(
+    await q.evaluate((el) =>
+      [...el.querySelectorAll('.ql, .sch, .scr > small, .scr li, input[data-k=num]')].map((x) =>
+        x.tagName === 'INPUT' ? '[ช่องใส่คะแนน]' : (x as HTMLElement).innerText.trim(),
+      ),
+    ),
+  ).toEqual([
+    'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment)',
+    'ใส่คะแนน 0–20',
+    'เกณฑ์คะแนน',
+    '0–4 คะแนน: ไม่สามารถทำกิจวัตรประจำวันได้เอง ต้องการความช่วยเหลือมากที่สุด',
+    '5–9 คะแนน: ไม่สามารถทำกิจวัตรประจำวันได้เอง ต้องการความช่วยเหลือมาก',
+    '10–14 คะแนน: สามารถทำกิจวัตรประจำวันได้เอง ในระดับปานกลาง',
+    '15–19 คะแนน: สามารถทำกิจวัตรประจำวันได้เอง ในระดับมาก',
+    '20 คะแนน: สามารถทำกิจวัตรประจำวันได้ตามปกติหรือทำได้มากที่สุด',
+    '[ช่องใส่คะแนน]',
+  ]);
   for (const [v, t] of [
     ['0', '0 คะแนน · ไม่สามารถทำกิจวัตรประจำวันได้เอง ต้องการความช่วยเหลือมากที่สุด'],
     ['9', '9 คะแนน · ไม่สามารถทำกิจวัตรประจำวันได้เอง ต้องการความช่วยเหลือมาก'],
@@ -131,7 +149,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(g.locator('> .ql')).toHaveText('ข้อ 2. ภาวะโภชนาการ (Nutrition)');
   // every item heading carries its number
   await expect(pv.locator('fieldset').last().locator('> .qf > .ql')).toHaveText([
-    'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment) (คะแนน)',
+    'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment)',
     'ข้อ 2. ภาวะโภชนาการ (Nutrition)',
     'ข้อ 3. สภาวะแวดล้อมทั่วไปของบ้าน (Housing)',
     'ข้อ 4. บุคคลอื่นที่เกี่ยวข้อง (Other people)',

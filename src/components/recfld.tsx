@@ -260,7 +260,8 @@ export function RecFld({
   }
   const v = vals[id] == null ? '' : vals[id];
   const sv = String(v);
-  const unit = f.k === 'num' && f.u ? ' (' + f.u + ')' : '';
+  // a score item reads its range on the next line instead of a unit (owner: ข้อ 1)
+  const unit = f.k === 'num' && f.u && !f.sc ? ' (' + f.u + ')' : '';
   const fl = (no ? `ข้อ ${no}. ` : '') + f.l;
   const lb = f.rq ? (
     <>
@@ -290,6 +291,22 @@ export function RecFld({
       out = scoreBad(f, sv);
     b = (
       <>
+        {/* owner order: heading → ใส่คะแนน 0–20 → เกณฑ์คะแนน → the score box */}
+        <div className="sch" style={{ fontWeight: 600 }}>{`ใส่คะแนน ${sc.mn}–${sc.mx}`}</div>
+        {/* owner: the criteria are always shown; the band of the typed score is highlighted */}
+        <div className="scr" style={{ margin: '4px 0 8px' }}>
+          <small className="ex">เกณฑ์คะแนน</small>
+          <ul className="ex" style={{ margin: '2px 0 0', paddingLeft: 20 }}>
+            {sc.bd.map(([a, z, t]) => {
+              const hit = !!sv && !out && Number(sv) >= a && Number(sv) <= z;
+              return (
+                <li key={a} className={hit ? 'on' : ''} style={hit ? { fontWeight: 700, color: 'var(--tl)' } : undefined}>
+                  {`${a === z ? a : a + '–' + z} คะแนน: ${t}`}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
         <input
           type="text"
           inputMode="numeric"
@@ -308,22 +325,8 @@ export function RecFld({
           id={'b_' + id}
           style={{ display: 'block', marginTop: 4, fontWeight: 600, color: out ? '#b00020' : undefined }}
         >
-          {out ? `ต้องเป็นคะแนน ${sc.mn}–${sc.mx}` : band ? `${sv} คะแนน · ${band}` : `ใส่คะแนน ${sc.mn}–${sc.mx}`}
+          {out ? `ต้องเป็นคะแนน ${sc.mn}–${sc.mx}` : band ? `${sv} คะแนน · ${band}` : ''}
         </small>
-        {/* owner: the criteria are always shown; the band of the typed score is highlighted */}
-        <div className="scr" style={{ marginTop: 6 }}>
-          <small className="ex">เกณฑ์คะแนน</small>
-          <ul className="ex" style={{ margin: '2px 0 0', paddingLeft: 20 }}>
-            {sc.bd.map(([a, z, t]) => {
-              const hit = !!sv && !out && Number(sv) >= a && Number(sv) <= z;
-              return (
-                <li key={a} className={hit ? 'on' : ''} style={hit ? { fontWeight: 700, color: 'var(--tl)' } : undefined}>
-                  {`${a === z ? a : a + '–' + z} คะแนน: ${t}`}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
       </>
     );
   }
