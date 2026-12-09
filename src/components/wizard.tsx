@@ -84,7 +84,7 @@ function dayErr(PM: PMState) {
   return '';
 }
 
-function PmFields({ c }: { c?: boolean }) {
+function PmFields({ c, num }: { c?: boolean; num?: boolean }) {
   const { G, render } = useApp();
   const PM = G.PM!;
   const up = (fn: () => void) => {
@@ -92,6 +92,13 @@ function PmFields({ c }: { c?: boolean }) {
     PM.fx = 1;
     render();
   };
+  // owner request (IN HOME SSS): items are numbered 1..N by position; moving one renumbers the rest
+  const mv = (i: number, j: number) =>
+    up(() => {
+      if (j < 0 || j >= PM.f.length || j === i) return;
+      const [x] = PM.f.splice(i, 1);
+      PM.f.splice(j, 0, x);
+    });
   return (
     <>
       {c ? null : (
@@ -102,6 +109,27 @@ function PmFields({ c }: { c?: boolean }) {
       {PM.f.length ? null : <p className="ex">{`ยังไม่มีช่อง กด “${c ? '+ เพิ่มช่องข้อมูล' : '+ เพิ่มช่อง'}”`}</p>}
       {PM.f.map((f: Field, i: number) => (
         <div className="fb" key={i}>
+          {num ? (
+            <div className="ac fbn" style={{ margin: '0 0 8px', alignItems: 'center' }}>
+              <b style={{ marginRight: 'auto' }}>{`ข้อ ${i + 1}`}</b>
+              <label className="ex" style={{ margin: 0 }}>
+                {'ย้ายไปข้อ '}
+                <select value={i} aria-label={`ย้ายข้อ ${i + 1}`} onChange={(e) => mv(i, Number(e.target.value))}>
+                  {PM.f.map((_, j) => (
+                    <option key={j} value={j}>
+                      {j + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="btn s" disabled={i === 0} aria-label={`เลื่อนข้อ ${i + 1} ขึ้น`} onClick={() => mv(i, i - 1)}>
+                ▲
+              </button>
+              <button className="btn s" disabled={i === PM.f.length - 1} aria-label={`เลื่อนข้อ ${i + 1} ลง`} onClick={() => mv(i, i + 1)}>
+                ▼
+              </button>
+            </div>
+          ) : null}
           <div className="fbh">
             <input value={f.l} onChange={(e) => up(() => (PM.f[i].l = e.target.value))} placeholder="ชื่อช่อง เช่น ความดันตัวบน" />
             <select
@@ -243,7 +271,7 @@ export function PmDialog() {
             ? 'ระบบใส่ 9 ข้อใหญ่ให้แล้ว แก้ชื่อ เปลี่ยนชนิดช่อง ลบ หรือเพิ่มข้อได้ · CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม'
             : 'CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม' + (!(PM.ti >= 0 && PM.other.trim()) ? ' · ชื่อช่องแรกจะใช้เป็นชื่อหัวข้อ' : '')}
         </p>
-        <PmFields c />
+        <PmFields c num={PM.name === INHOME} />
       </>
     );
   else if (st === 3)

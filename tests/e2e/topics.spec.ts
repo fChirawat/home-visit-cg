@@ -144,6 +144,25 @@ app('topic wizard: เพิ่มหัวข้อใหม่ (first field = 
   await click(dlg(page), 'IN HOME SSS');
   await click(dlg(page), 'ถัดไป');
   expect(await labels(page)).toEqual(INHOME9);
+  // numbered ข้อ 1..9; an added item becomes ข้อ 10; moving 5 → 3 renumbers the rest
+  await expect(dlg(page).locator('.fbn b')).toHaveText(INHOME9.map((_, i) => `ข้อ ${i + 1}`));
+  await click(dlg(page), '+ เพิ่มช่องข้อมูล');
+  await expect(dlg(page).locator('.fbn b').last()).toHaveText('ข้อ 10');
+  await dlg(page).getByLabel('ย้ายข้อ 5', { exact: true }).selectOption({ label: '3' });
+  const moved = [...INHOME9.slice(0, 2), INHOME9[4], INHOME9[2], INHOME9[3], ...INHOME9.slice(5), ''];
+  expect(await labels(page)).toEqual(moved);
+  await dlg(page).getByLabel('เลื่อนข้อ 3 ลง', { exact: true }).click();
+  expect(await labels(page)).toEqual([...INHOME9.slice(0, 3), INHOME9[4], ...INHOME9.slice(3, 4), ...INHOME9.slice(5), '']);
+  await expect(dlg(page).getByLabel('เลื่อนข้อ 1 ขึ้น', { exact: true })).toBeDisabled();
+  await expect(dlg(page).getByLabel('เลื่อนข้อ 10 ลง', { exact: true })).toBeDisabled();
+  await click(dlg(page), 'ย้อนกลับ');
+  await click(dlg(page), 'เพิ่มหัวข้อใหม่');
+  await click(dlg(page), 'ถัดไป');
+  await expect(dlg(page).locator('.fbn')).toHaveCount(0);
+  await click(dlg(page), 'ย้อนกลับ');
+  await click(dlg(page), 'IN HOME SSS');
+  await click(dlg(page), 'ถัดไป');
+  expect(await labels(page)).toEqual(INHOME9);
   await click(dlg(page), 'ย้อนกลับ');
   await click(dlg(page), 'เพิ่มหัวข้อใหม่');
   await click(dlg(page), 'ถัดไป');
