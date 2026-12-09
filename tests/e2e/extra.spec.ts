@@ -50,6 +50,8 @@ async function addGpsTopic(page: Page, t: string) {
   await page.locator('button.li', { hasText: 'นางจันทร์ดี มีสุข' }).click();
   await click(topicsCard(page), 'เพิ่มหัวข้อ');
   await click(dlg(page), 'เพิ่มหัวข้อใหม่');
+  // app (owner request): the fields are on step 2 of 4
+  if (t === 'app') await click(dlg(page), 'ถัดไป');
   await dlg(page).locator('.fbh input').first().fill('พิกัดบ้าน');
   await dlg(page).locator('.fbh select').first().selectOption('gps');
   await click(dlg(page), 'ถัดไป');

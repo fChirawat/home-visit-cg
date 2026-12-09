@@ -1,7 +1,7 @@
 'use client';
 // Add/Edit-topic wizard (Reference pmOpen / pmHtml / pmFields / pmCheck / pmSave — final versions).
 import { DAYF, ROUND_BTNS, esc } from '@/lib/format/thai';
-import { KN, PRESET, defF, nd, pmDayTxt as pmDayTxtE, pmSec, pmTmTxt } from '@/lib/domain/engine';
+import { KN, nd, pmDayTxt as pmDayTxtE, pmTmTxt } from '@/lib/domain/engine';
 import type { Field, FieldKind } from '@/lib/domain/types';
 import { upsertTopic } from '@/app/actions';
 import { useApp } from './App';
@@ -14,14 +14,32 @@ type A = ReturnType<typeof useApp>;
 const cpd = (d: Record<number, number[]>) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, [...v]])) as Record<number, number[]>;
 const dget = (PM: PMState, i: number) => (PM.d[i] = PM.d[i] || []);
 
-// owner request: step 2 picks days only on the calendar (no ทุกวัน / เลือกวันประจำ buttons); a new topic starts with no days.
+// Owner request (4 steps): 1 เลือกหัวข้อ (IN HOME SSS | เพิ่มหัวข้อใหม่) → 2 ข้อมูลที่ต้องกรอก → 3 ตั้งวันและเวลา (calendar
+// only; a new topic starts with no days) → 4 ตรวจสอบแล้วบันทึก.
+export const INHOME = 'IN HOME SSS';
+const NEW = 'อื่นๆ'; // internal key of "เพิ่มหัวข้อใหม่"
+const CHOICES = [INHOME, NEW];
+// The 9 main items of IN HOME SSS, pre-filled for the user (editable; their details come later from the owner).
+export const INHOME_ITEMS = [
+  'I – Immobility (การเคลื่อนไหว / ความสามารถในการทำกิจวัตรประจำวัน)',
+  'N – Nutrition (โภชนาการ)',
+  'H – Housing (ที่อยู่อาศัย / สิ่งแวดล้อม)',
+  'O – Other people (ผู้ดูแล / คนในครอบครัว)',
+  'M – Medication (การใช้ยา)',
+  'E – Examination (การตรวจร่างกาย)',
+  'S – Safety (ความปลอดภัย)',
+  'S – Spiritual health (สุขภาพจิตวิญญาณ)',
+  'S – Services (การเข้าถึงบริการสุขภาพ)',
+];
+const seedF = (v: string): Field[] => (v === INHOME ? INHOME_ITEMS.map((l) => ({ l, k: 'text', rq: 0 })) : [{ l: '', k: 'text', rq: 0 }]);
+
 export function pmOpen(A: A, id: string, ti: number) {
   const { G, W } = A;
   const t = W.PT.find((p) => p.id === id)!.tk[ti],
-    k = t && PRESET.includes(t.n);
+    k = t && t.n === INHOME;
   G.MI = 0;
   if (!t) {
-    G.PM = { id, ti: -1, name: PRESET[0], other: '', s: '', d: {}, f: defF(PRESET[0]), fx: 0, step: 1, dm: 'cus', wd: [], adv: 0 };
+    G.PM = { id, ti: -1, name: INHOME, other: '', s: '', d: {}, f: seedF(INHOME), fx: 0, step: 1, dm: 'cus', wd: [], adv: 0 };
   } else {
     const d = cpd(t.d),
       dm: PMState['dm'] = 'cus',
@@ -30,7 +48,7 @@ export function pmOpen(A: A, id: string, ti: number) {
       id,
       ti,
       topicId: t.id,
-      name: k ? t.n : 'อื่นๆ',
+      name: k ? t.n : NEW,
       other: k ? '' : t.n,
       s: t.s || '',
       d,
@@ -46,21 +64,23 @@ export function pmOpen(A: A, id: string, ti: number) {
 }
 
 const pmName = (PM: PMState) =>
-  PM.name !== 'อื่นๆ' ? PM.name : PM.ti >= 0 && PM.other.trim() ? PM.other.trim() : String((PM.f[0] && PM.f[0].l) || '').trim();
-const pmNx = (PM: PMState) => !!pmName(PM) && (!pmSec(PM.name) || PM.f.length > 0);
+  PM.name !== NEW ? PM.name : PM.ti >= 0 && PM.other.trim() ? PM.other.trim() : String((PM.f[0] && PM.f[0].l) || '').trim();
+const pmNx = (PM: PMState) => !!pmName(PM) && PM.f.length > 0;
 
-function pmCheck(PM: PMState, n: number) {
+/** step 2 (ข้อมูลที่ต้องกรอก) */
+function fieldErr(PM: PMState) {
   const f = PM.f;
-  if (pmSec(PM.name) && !f.length) return 'เพิ่มช่องข้อมูลอย่างน้อย 1 ช่อง';
+  if (!f.length) return 'เพิ่มช่องข้อมูลอย่างน้อย 1 ช่อง';
   if (!pmName(PM)) return 'ตั้งชื่อช่องก่อน';
-  if (f.some((z) => !String(z.l || '').trim())) return 'ตั้งชื่อช่องให้ครบทุกช่อง (ในตั้งค่าขั้นสูง)';
+  if (f.some((z) => !String(z.l || '').trim())) return 'ตั้งชื่อช่องให้ครบทุกช่อง';
   if (f.some((z) => (z.k === 'one' || z.k === 'many') && (z.o || []).map((s) => s.trim()).filter(Boolean).length < 2))
-    return 'ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก (ในตั้งค่าขั้นสูง)';
-  if (n >= 2) {
-    if (!PM.s) return 'เลือกช่วงเวลาที่ตรวจอย่างน้อย 1 ช่วง';
-    if (PM.dm === 'wk' && !PM.wd.length) return 'เลือกวันประจำอย่างน้อย 1 วัน';
-    if (!nd(PM)) return 'เลือกวันที่ต้องตรวจอย่างน้อย 1 วัน';
-  }
+    return 'ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก';
+  return '';
+}
+/** step 3 (ตั้งวันและเวลา) */
+function dayErr(PM: PMState) {
+  if (!PM.s) return 'เลือกช่วงเวลาที่ตรวจอย่างน้อย 1 ช่วง';
+  if (!nd(PM)) return 'เลือกวันที่ต้องตรวจอย่างน้อย 1 วัน';
   return '';
 }
 
@@ -133,7 +153,7 @@ export function PmDialog() {
   const { E, G, W, render } = A;
   const PM = G.PM!;
   const st = PM.step,
-    T = ['เลือกหัวข้อ', 'ตั้งวันและเวลา', 'ตรวจสอบแล้วบันทึก'],
+    T = ['เลือกหัวข้อ', 'ข้อมูลที่ต้องกรอก', 'ตั้งวันและเวลา', 'ตรวจสอบแล้วบันทึก'],
     nm = pmName(PM),
     MI = G.MI,
     M = E.mon(MI),
@@ -141,14 +161,14 @@ export function PmDialog() {
     first = E.first(MI),
     p = W.PT.find((x) => x.id === PM.id)!;
   const R_ = () => render();
+  // a NEW topic re-seeds its fields when the choice changes (IN HOME SSS → its 9 items, เพิ่มหัวข้อใหม่ → one empty field);
+  // editing an existing topic never wipes its fields.
   const pmNm = (v: string) => {
-    const ws = pmSec(PM.name),
-      ns = pmSec(v);
-    PM.name = v;
-    if (PM.ti < 0 && (ws !== ns || !PM.fx)) {
-      PM.f = ns ? [{ l: v === 'อื่นๆ' ? '' : v, k: 'text', rq: 0 }] : defF(v);
+    if (v !== PM.name && PM.ti < 0) {
+      PM.f = seedF(v);
       PM.fx = 0;
     }
+    PM.name = v;
     R_();
   };
   const pmTm = (k: string) => {
@@ -169,7 +189,7 @@ export function PmDialog() {
     R_();
   };
   const pmNext = () => {
-    const e = pmCheck(PM, PM.step);
+    const e = PM.step === 2 ? fieldErr(PM) : PM.step === 3 ? dayErr(PM) : '';
     if (e) return msg(e);
     PM.step++;
     R_();
@@ -179,7 +199,7 @@ export function PmDialog() {
     R_();
   };
   const pmSave = async () => {
-    const e = pmCheck(PM, 2);
+    const e = fieldErr(PM) || dayErr(PM);
     if (e) return msg(e);
     const n = pmName(PM),
       f = PM.f.map((z) => ({ ...z, l: String(z.l).trim(), o: (z.o || []).map((s) => s.trim()).filter(Boolean) }));
@@ -203,38 +223,30 @@ export function PmDialog() {
           แตะเพื่อเลือกหัวข้อ
         </p>
         <div className="ac">
-          {PRESET.map((n) => (
+          {CHOICES.map((n) => (
             <button key={n} className={'tg ' + (n === PM.name ? 'on' : '')} onClick={() => pmNm(n)}>
-              {n === 'อื่นๆ' ? 'เพิ่มหัวข้อใหม่' : n}
+              {n === NEW ? 'เพิ่มหัวข้อใหม่' : n}
             </button>
           ))}
         </div>
-        {pmSec(PM.name) ? (
-          <div style={{ marginTop: 16 }}>
-            <b>ข้อมูลที่ CG ต้องกรอก</b>
-            <p className="ex" style={{ margin: '4px 0 8px' }}>
-              {'CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม' +
-                (PM.name === 'อื่นๆ' && !(PM.ti >= 0 && PM.other.trim()) ? ' · ชื่อช่องแรกจะใช้เป็นชื่อหัวข้อ' : '')}
-            </p>
-            <PmFields c />
-          </div>
-        ) : (
-          <details
-            style={{ marginTop: 16 }}
-            open={!!PM.adv}
-            onToggle={(e) => {
-              PM.adv = (e.target as HTMLDetailsElement).open ? 1 : 0;
-            }}
-          >
-            <summary
-              style={{ cursor: 'pointer', fontWeight: 600 }}
-            >{`ตั้งค่าขั้นสูง · ช่องที่ต้องกรอก (${PM.f.length} ช่อง ระบบตั้งให้แล้ว)`}</summary>
-            <PmFields />
-          </details>
-        )}
+        <p className="ex" style={{ margin: '10px 0 0' }}>
+          {PM.name === INHOME ? 'แบบประเมิน IN HOME SSS · ระบบใส่ 9 ข้อใหญ่ให้ในขั้นถัดไป' : 'สร้างหัวข้อและช่องที่ต้องกรอกเองในขั้นถัดไป'}
+        </p>
       </>
     );
   else if (st === 2)
+    b = (
+      <>
+        <b>{PM.name === INHOME ? `IN HOME SSS · ${PM.f.length} ข้อ` : 'ข้อมูลที่ CG ต้องกรอก'}</b>
+        <p className="ex" style={{ margin: '4px 0 8px' }}>
+          {PM.name === INHOME
+            ? 'ระบบใส่ 9 ข้อใหญ่ให้แล้ว แก้ชื่อ เปลี่ยนชนิดช่อง ลบ หรือเพิ่มข้อได้ · CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม'
+            : 'CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม' + (!(PM.ti >= 0 && PM.other.trim()) ? ' · ชื่อช่องแรกจะใช้เป็นชื่อหัวข้อ' : '')}
+        </p>
+        <PmFields c />
+      </>
+    );
+  else if (st === 3)
     b = (
       <>
         <p className="ex" style={{ margin: '0 0 8px' }}>
@@ -311,11 +323,16 @@ export function PmDialog() {
     st === 1 ? (
       <>
         <Btn l="ยกเลิก" on={cancel} s />
+        <Btn l="ถัดไป" on={pmNext} />
+      </>
+    ) : st === 2 ? (
+      <>
+        <Btn l="ย้อนกลับ" on={pmPrev} s />
         <button className="btn " id="pmnext" disabled={!pmNx(PM)} onClick={pmNext}>
           ถัดไป
         </button>
       </>
-    ) : st === 2 ? (
+    ) : st === 3 ? (
       <>
         <Btn l="ย้อนกลับ" on={pmPrev} s />
         <Btn l="ถัดไป" on={pmNext} />
@@ -337,7 +354,7 @@ export function PmDialog() {
           ))}
         </div>
         <p className="ex" style={{ margin: '8px 0 14px' }}>
-          <b>{`ขั้นที่ ${st} จาก 3 · ${T[st - 1]}`}</b>
+          <b>{`ขั้นที่ ${st} จาก ${T.length} · ${T[st - 1]}`}</b>
         </p>
         {b}
         <div className="ac" style={{ marginTop: 18, justifyContent: 'space-between' }}>

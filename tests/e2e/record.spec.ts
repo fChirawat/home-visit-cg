@@ -14,12 +14,14 @@ if (!fs.existsSync(PHOTO))
 const topicsCard = (page: Page) => page.locator('.card', { has: page.locator('h2', { hasText: '3. หัวข้อในการตรวจ' }) });
 
 /** hosp adds all 8 field kinds to PT003's 'ดูแลการรับประทานยา' topic (scheduled today, round เช้า) */
-async function addAllKinds(page: Page) {
+async function addAllKinds(page: Page, t: string) {
   await login(page, 'hosp');
   await nav(page, 'ข้อมูลผู้ป่วย');
   await page.locator('button.li', { hasText: 'นางบัวคำ แสงดี' }).click();
   await topicsCard(page).locator('.dt').nth(1).getByRole('button', { name: 'แก้ไข', exact: true }).click();
   const D = dlg(page);
+  // app (owner request): the topic wizard has 4 steps; the fields are on step 2
+  if (t === 'app') await click(D, 'ถัดไป');
   const kinds: [string, string, string?, boolean?][] = [
     ['บันทึกข้อความ', 'text', undefined, true],
     ['น้ำหนัก', 'num', 'กก.', true],
@@ -49,7 +51,7 @@ async function addAllKinds(page: Page) {
 }
 
 both('CG recording: all 8 field kinds, validation, draft-then-send, counters, visit detail, sequential rule', async (page, t, log) => {
-  await addAllKinds(page);
+  await addAllKinds(page, t);
   await login(page, 'cg');
   await expect(page.locator('.st')).toHaveText(/ผู้ป่วยที่ได้รับมอบหมาย\s*2\s*รอตรวจวันนี้ \(ครั้ง\)\s*3\s*ตรวจแล้ววันนี้ \(ครั้ง\)\s*1/);
   log(await txt(body(page)));

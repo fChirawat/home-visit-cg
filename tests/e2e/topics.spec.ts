@@ -31,23 +31,50 @@ const day = (page: Page, d: number) =>
     .locator('.cal button', { hasText: new RegExp('^' + d + '$') })
     .click();
 
-app('topic wizard: measurement preset, calendar-only days, summary, edit keeps days', async (page) => {
+// Owner request (DECISIONS.md): the topic wizard has 4 steps —
+// 1 เลือกหัวข้อ (IN HOME SSS | เพิ่มหัวข้อใหม่) · 2 ข้อมูลที่ต้องกรอก · 3 ตั้งวันและเวลา (calendar only) · 4 ตรวจสอบแล้วบันทึก.
+const INHOME9 = [
+  'I – Immobility (การเคลื่อนไหว / ความสามารถในการทำกิจวัตรประจำวัน)',
+  'N – Nutrition (โภชนาการ)',
+  'H – Housing (ที่อยู่อาศัย / สิ่งแวดล้อม)',
+  'O – Other people (ผู้ดูแล / คนในครอบครัว)',
+  'M – Medication (การใช้ยา)',
+  'E – Examination (การตรวจร่างกาย)',
+  'S – Safety (ความปลอดภัย)',
+  'S – Spiritual health (สุขภาพจิตวิญญาณ)',
+  'S – Services (การเข้าถึงบริการสุขภาพ)',
+];
+const labels = (page: Page) =>
+  dlg(page)
+    .locator('.fbh input')
+    .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+
+app('topic wizard: IN HOME SSS (9 items, editable), calendar-only days, summary, edit keeps fields + days', async (page) => {
   await login(page, 'hosp');
   await openPatient(page, 'นางจันทร์ดี มีสุข');
   await click(topicsCard(page), 'เพิ่มหัวข้อ');
   await expect(dlg(page).locator('h3')).toHaveText('เพิ่มหัวข้อการตรวจ');
-  await expect(step(page)).toHaveText('ขั้นที่ 1 จาก 3 · เลือกหัวข้อ');
-  await expect(dlg(page).locator('summary')).toHaveText('ตั้งค่าขั้นสูง · ช่องที่ต้องกรอก (2 ช่อง ระบบตั้งให้แล้ว)');
-  await click(dlg(page), 'วัดชีพจร');
-  await expect(dlg(page).locator('summary')).toHaveText('ตั้งค่าขั้นสูง · ช่องที่ต้องกรอก (1 ช่อง ระบบตั้งให้แล้ว)');
-  await click(dlg(page), 'วัดความดันโลหิต');
+  await expect(step(page)).toHaveText('ขั้นที่ 1 จาก 4 · เลือกหัวข้อ');
+  await expect(dlg(page).locator('.stp i')).toHaveCount(4);
+  // only 2 choices; IN HOME SSS is picked by default
+  await expect(dlg(page).locator('button.tg')).toHaveText(['IN HOME SSS', 'เพิ่มหัวข้อใหม่']);
+  await expect(dlg(page).locator('button.tg.on')).toHaveText('IN HOME SSS');
+  for (const b of ['วัดความดันโลหิต', 'วัดชีพจร', 'วัดอุณหภูมิ', 'ดูแลการรับประทานยา', 'ฝึกการทรงตัวและกายภาพ'])
+    await expect(dlg(page).getByRole('button', { name: b, exact: true })).toHaveCount(0);
   await click(dlg(page), 'ถัดไป');
-  await expect(step(page)).toHaveText('ขั้นที่ 2 จาก 3 · ตั้งวันและเวลา');
-  // only the calendar: no ทุกวัน / เลือกวันประจำ / ตัวเลือกเพิ่มเติม, nothing ticked yet
+  await expect(step(page)).toHaveText('ขั้นที่ 2 จาก 4 · ข้อมูลที่ต้องกรอก');
+  await expect(dlg(page)).toContainText('IN HOME SSS · 9 ข้อ');
+  expect(await labels(page)).toEqual(INHOME9);
+  // editable: rename one, delete one, add one
+  await dlg(page).locator('.fbh input').nth(0).fill('I – Immobility');
+  await dlg(page).locator('.fb').nth(8).getByRole('button', { name: 'ลบช่อง' }).click();
+  await click(dlg(page), '+ เพิ่มช่องข้อมูล');
+  await dlg(page).locator('.fbh input').last().fill('ข้อเพิ่มเติม');
+  await expect(dlg(page)).toContainText('IN HOME SSS · 9 ข้อ');
+  await click(dlg(page), 'ถัดไป');
+  await expect(step(page)).toHaveText('ขั้นที่ 3 จาก 4 · ตั้งวันและเวลา');
   for (const b of ['ทุกวัน', 'เลือกวันประจำ', 'เลือกวันที่เองในปฏิทิน'])
     await expect(dlg(page).getByRole('button', { name: b, exact: true })).toHaveCount(0);
-  await expect(dlg(page).locator('summary')).toHaveCount(0);
-  await expect(dlg(page).locator('.cal')).toBeVisible();
   await expect(dlg(page)).toContainText('ยังไม่ได้เลือกวัน');
   await click(dlg(page), 'ถัดไป');
   await toast(page, 'เลือกช่วงเวลาที่ตรวจอย่างน้อย 1 ช่วง');
@@ -67,24 +94,32 @@ app('topic wizard: measurement preset, calendar-only days, summary, edit keeps d
   await day(page, 10);
   await expect(dlg(page)).toContainText('รวม 18 วัน');
   await click(dlg(page), 'ถัดไป');
-  await expect(dlg(page)).toContainText('วัดความดันโลหิต — เลือกเอง 18 วัน — เช้าและเย็น');
+  await expect(step(page)).toHaveText('ขั้นที่ 4 จาก 4 · ตรวจสอบแล้วบันทึก');
+  await expect(dlg(page)).toContainText('IN HOME SSS — เลือกเอง 18 วัน — เช้าและเย็น');
+  await expect(dlg(page)).toContainText('ช่องที่ CG ต้องกรอกI – Immobility, N – Nutrition');
   await click(dlg(page), 'บันทึก');
   await toast(page, 'บันทึกหัวข้อแล้ว');
   await expect(page.locator('.mod')).toHaveCount(0);
-  await expect(topicsCard(page)).toContainText('วัดความดันโลหิต');
-  // edit: the saved days come back on the calendar
+  await expect(topicsCard(page)).toContainText('IN HOME SSS');
+  // edit: choice, fields and days come back
   await btn3(page, 2, 'แก้ไข');
   await expect(dlg(page).locator('h3')).toHaveText('แก้ไขหัวข้อการตรวจ');
+  await expect(dlg(page).locator('button.tg.on')).toHaveText('IN HOME SSS');
+  await click(dlg(page), 'ถัดไป');
+  expect(await labels(page)).toEqual(['I – Immobility', ...INHOME9.slice(1, 8), 'ข้อเพิ่มเติม']);
   await click(dlg(page), 'ถัดไป');
   await expect(dlg(page).locator('button.tg.on')).toHaveText(['เช้า', 'เย็น']);
   await expect(dlg(page)).toContainText('รวม 18 วัน');
   await expect(dlg(page).locator('.cal button', { hasText: /^10$/ })).toHaveClass(/\bon\b/);
   await click(dlg(page), 'ย้อนกลับ');
+  await click(dlg(page), 'ย้อนกลับ');
   await click(dlg(page), 'ยกเลิก');
   await expect(page.locator('.mod')).toHaveCount(0);
-  // edit a seed topic: rounds + its days on the calendar
+  // edit a seed topic: shown as เพิ่มหัวข้อใหม่, its own fields, rounds + days on the calendar
   await btn3(page, 0, 'แก้ไข');
   await expect(dlg(page).locator('button.tg.on')).toHaveText(['เพิ่มหัวข้อใหม่']);
+  await click(dlg(page), 'ถัดไป');
+  expect(await labels(page)).toEqual(['ความดันตัวบน', 'ความดันตัวล่าง', 'ชีพจร', 'อุณหภูมิ']);
   await click(dlg(page), 'ถัดไป');
   await expect(dlg(page).locator('button.tg.on')).toHaveText(['เช้า', 'เย็น']);
   await expect(dlg(page)).toContainText(/รวม \d+ วัน/);
@@ -94,13 +129,25 @@ async function btn3(page: Page, row: number, name: string) {
   await topicsCard(page).locator('.dt').nth(row).getByRole('button', { name, exact: true }).click();
 }
 
-app('topic wizard: เพิ่มหัวข้อใหม่ (first field = name), calendar mode, delete', async (page) => {
+app('topic wizard: เพิ่มหัวข้อใหม่ (first field = name), switching choice re-seeds, calendar mode, delete', async (page) => {
   await login(page, 'hosp');
   await openPatient(page, 'นางจันทร์ดี มีสุข');
   await click(topicsCard(page), 'เพิ่มหัวข้อ');
   await click(dlg(page), 'เพิ่มหัวข้อใหม่');
+  await click(dlg(page), 'ถัดไป');
+  await expect(dlg(page)).toContainText('ข้อมูลที่ CG ต้องกรอก');
+  expect(await labels(page)).toEqual(['']);
   await expect(dlg(page).locator('#pmnext')).toBeDisabled();
   await expect(dlg(page)).toContainText('CG จะเห็นช่องเหล่านี้ตอนบันทึกผลการเยี่ยม · ชื่อช่องแรกจะใช้เป็นชื่อหัวข้อ');
+  // back to step 1 and switch choice: fields are re-seeded each time
+  await click(dlg(page), 'ย้อนกลับ');
+  await click(dlg(page), 'IN HOME SSS');
+  await click(dlg(page), 'ถัดไป');
+  expect(await labels(page)).toEqual(INHOME9);
+  await click(dlg(page), 'ย้อนกลับ');
+  await click(dlg(page), 'เพิ่มหัวข้อใหม่');
+  await click(dlg(page), 'ถัดไป');
+  expect(await labels(page)).toEqual(['']);
   await dlg(page).locator('.fb input').first().fill('วัดน้ำตาลในเลือด');
   await expect(dlg(page).locator('#pmnext')).toBeEnabled();
   await dlg(page).locator('.fb select').first().selectOption('num');
@@ -133,20 +180,22 @@ app('topic wizard: เพิ่มหัวข้อใหม่ (first field = 
   await expect(topicsCard(page)).not.toContainText('วัดน้ำตาลในเลือด');
 });
 
-app('topic wizard: ฝึกการทรงตัวและกายภาพ, field builder validation (names, options)', async (page) => {
+app('topic wizard: field builder validation (names, options)', async (page) => {
   await login(page, 'hosp');
   await openPatient(page, 'นางจันทร์ดี มีสุข');
   await click(topicsCard(page), 'เพิ่มหัวข้อ');
-  await click(dlg(page), 'ฝึกการทรงตัวและกายภาพ');
+  await click(dlg(page), 'เพิ่มหัวข้อใหม่');
+  await click(dlg(page), 'ถัดไป');
+  await dlg(page).locator('.fbh input').first().fill('ฝึกการทรงตัวและกายภาพ');
   await click(dlg(page), '+ เพิ่มช่องข้อมูล');
   await click(dlg(page), 'ถัดไป');
-  await toast(page, 'ตั้งชื่อช่องให้ครบทุกช่อง (ในตั้งค่าขั้นสูง)');
+  await toast(page, 'ตั้งชื่อช่องให้ครบทุกช่อง');
   await dlg(page).locator('.fbh input').nth(1).fill('ระดับการทรงตัว');
   await dlg(page).locator('.fb select').nth(1).selectOption('one');
   await expect(dlg(page).locator('.fb textarea')).toHaveValue('ตัวเลือก 1\nตัวเลือก 2');
   await dlg(page).locator('.fb textarea').fill('ดี');
   await click(dlg(page), 'ถัดไป');
-  await toast(page, 'ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก (ในตั้งค่าขั้นสูง)');
+  await toast(page, 'ช่องแบบเลือกต้องมีอย่างน้อย 2 ตัวเลือก');
   await dlg(page).locator('.fb textarea').fill('ดี\nพอใช้\nต้องช่วย');
   await dlg(page).locator('.fb').nth(1).locator('input[type=checkbox]').check();
   await dlg(page).locator('.fb').nth(0).getByRole('button', { name: 'ลบช่อง' }).click();
@@ -161,7 +210,7 @@ app('topic wizard: ฝึกการทรงตัวและกายภา�
   await click(dlg(page), 'เย็น');
   await col(page, 'จ');
   await click(dlg(page), 'ถัดไป');
-  await expect(dlg(page)).toContainText('ฝึกการทรงตัวและกายภาพ — เลือกเอง 4 วัน — เช้า กลางวัน และเย็น');
+  await expect(dlg(page)).toContainText('ฝึกเดิน — เลือกเอง 4 วัน — เช้า กลางวัน และเย็น');
   await click(dlg(page), 'บันทึก');
   await toast(page, 'บันทึกหัวข้อแล้ว');
 });
