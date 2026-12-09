@@ -21,7 +21,9 @@ export const NUM_RE = /^-?\d+(\.\d+)?$/;
 
 // ---- grouped items (owner request: IN HOME SSS) ----
 /** x: id of the typed-in part of a choice with a blank ("สูบวันละ … มวน"); calc: ids of [weight, height] for a BMI field */
-export type Leaf = { id: string; f: Field; lab: string; x?: string; calc?: [string, string] };
+export type Leaf = { id: string; f: Field; lab: string; x?: string; calc?: [string, string]; when?: [string, string] };
+/** a conditional sub-field is in play only while its condition holds (hidden ones are not validated nor saved) */
+export const leafOn = (lf: Leaf, val: (id: string) => unknown) => !lf.when || String(val(lf.when[0]) ?? '') === lf.when[1];
 /** every fillable field of a topic: plain field → `<pre>_<fi>`, sub-field of a group → `<pre>_<fi>_<si>` (label "item · sub") */
 export function leaves(fs: Field[], pre: string): Leaf[] {
   const r: Leaf[] = [];
@@ -31,6 +33,7 @@ export function leaves(fs: Field[], pre: string): Leaf[] {
       f.sub.forEach((s, si) => {
         const lf: Leaf = { id: `${pre}_${fi}_${si}`, f: s, lab: `${f.l} · ${s.l}` };
         if (s.cb && f.sub![s.cb.w] && f.sub![s.cb.h]) lf.calc = [`${pre}_${fi}_${s.cb.w}`, `${pre}_${fi}_${s.cb.h}`];
+        if (s.sh && f.sub![s.sh.i] && s.sh.i !== si) lf.when = [`${pre}_${fi}_${s.sh.i}`, s.sh.v];
         r.push(extra(lf));
       });
     else r.push(extra({ id: `${pre}_${fi}`, f, lab: f.l }));

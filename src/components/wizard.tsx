@@ -116,14 +116,20 @@ function PmFields({ c, num }: { c?: boolean; num?: boolean }) {
                       f.sub!.splice(si, 1);
                       // keep computed (BMI) links pointing at the right siblings; drop them if a source was removed
                       f.sub!.forEach((z) => {
-                        if (!z.cb) return;
-                        if (z.cb.w === si || z.cb.h === si) delete z.cb;
-                        else z.cb = { ...z.cb, w: z.cb.w > si ? z.cb.w - 1 : z.cb.w, h: z.cb.h > si ? z.cb.h - 1 : z.cb.h };
+                        if (z.cb) {
+                          if (z.cb.w === si || z.cb.h === si) delete z.cb;
+                          else z.cb = { ...z.cb, w: z.cb.w > si ? z.cb.w - 1 : z.cb.w, h: z.cb.h > si ? z.cb.h - 1 : z.cb.h };
+                        }
+                        if (z.sh) {
+                          if (z.sh.i === si) delete z.sh;
+                          else if (z.sh.i > si) z.sh = { ...z.sh, i: z.sh.i - 1 };
+                        }
                       });
                       if (!f.sub!.length) delete f.sub;
                     })
                   }
                   delLabel="ลบช่องย่อย"
+                  cond={s.sh && f.sub![s.sh.i] ? `แสดงเมื่อเลือก “${s.sh.v}” ใน “${f.sub![s.sh.i].l}”` : ''}
                 />
               </div>
             ))}
@@ -177,7 +183,19 @@ function NumBar({ i, n, mv }: { i: number; n: number; mv: (i: number, j: number)
 }
 
 /** one field: name, kind, score criteria, unit, options, บังคับกรอก, delete */
-function FieldCard({ f, up, del, delLabel }: { f: Field; up: (fn: () => void) => void; del: () => void; delLabel: string }) {
+function FieldCard({
+  f,
+  up,
+  del,
+  delLabel,
+  cond,
+}: {
+  f: Field;
+  up: (fn: () => void) => void;
+  del: () => void;
+  delLabel: string;
+  cond?: string;
+}) {
   return (
     <>
       <div className="fbh">
@@ -212,6 +230,11 @@ function FieldCard({ f, up, del, delLabel }: { f: Field; up: (fn: () => void) =>
             ))}
           </ul>
         </div>
+      ) : null}
+      {cond ? (
+        <p className="ex shn" style={{ margin: '6px 0' }}>
+          {cond}
+        </p>
       ) : null}
       {f.k === 'num' && f.cb ? (
         <p className="ex cbn" style={{ margin: '6px 0' }}>

@@ -1,7 +1,7 @@
 'use client';
 // cg.rec / hosp.rec — topic-driven record form with draft-then-send (drafts persist in sessionStorage, §14.5).
 import { useEffect, useRef, useState } from 'react';
-import { NUM_RE, blankBad, blankMsg, leaves, numShown, oneShown, scoreBad, scoreMsg } from '@/lib/domain/engine';
+import { NUM_RE, blankBad, blankMsg, leafOn, leaves, numShown, oneShown, scoreBad, scoreMsg } from '@/lib/domain/engine';
 import { RN } from '@/lib/format/thai';
 import type { Field } from '@/lib/domain/types';
 import { submitVisit, uploadVisitFile } from '@/app/actions';
@@ -64,7 +64,9 @@ export function RecordPage() {
     let scoreErr = '';
     const iv: Record<string, boolean> = {};
     sp.T.forEach((o) =>
-      leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f, x }) => {
+      leaves(o.t.f || [], 'f_' + o.ti).forEach((lf) => {
+        const { id, f, x } = lf;
+        if (!leafOn(lf, (k) => vals[k])) return; // owner: hidden conditional field
         const raw = cur(id, f.k);
         const v = f.k === 'check' ? raw : String(raw).trim();
         let bd = !!f.rq && !v;
@@ -95,26 +97,28 @@ export function RecordPage() {
     const filled = sp.T.filter((o) => (o.t.f || []).length).map((o) => (
       <div className="dt cfa" data-extra key={'a' + o.ti}>
         <small>{o.t.n}</small>
-        {leaves(o.t.f || [], 'f_' + o.ti).map(({ id, f, lab, x }) => {
-          const v = shown(f, cur(id, f.k), x);
-          return (
-            <div key={id}>
-              <b>{lab}</b>
-              {f.k === 'sign' && v !== '-' ? (
-                <>
-                  {': '}
-                  <img
-                    alt="ลายเซ็น"
-                    src={v}
-                    style={{ display: 'block', maxWidth: 200, background: '#fff', border: '1px solid var(--bd)', borderRadius: 8 }}
-                  />
-                </>
-              ) : (
-                ': ' + v
-              )}
-            </div>
-          );
-        })}
+        {leaves(o.t.f || [], 'f_' + o.ti)
+          .filter((lf) => leafOn(lf, (k) => vals[k]))
+          .map(({ id, f, lab, x }) => {
+            const v = shown(f, cur(id, f.k), x);
+            return (
+              <div key={id}>
+                <b>{lab}</b>
+                {f.k === 'sign' && v !== '-' ? (
+                  <>
+                    {': '}
+                    <img
+                      alt="ลายเซ็น"
+                      src={v}
+                      style={{ display: 'block', maxWidth: 200, background: '#fff', border: '1px solid var(--bd)', borderRadius: 8 }}
+                    />
+                  </>
+                ) : (
+                  ': ' + v
+                )}
+              </div>
+            );
+          })}
       </div>
     ));
     cf(

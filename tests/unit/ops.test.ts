@@ -200,6 +200,36 @@ describe('permission matrix', () => {
     ).toEqual(['60 กิโลกรัม', '-', '-', 'เลิกมาแล้ว 3 ปี']);
     expect(nut({ f_0_0_3: 'สูบวันละ … มวน' }).bad).toBe(1);
     expect(nut({ f_0_0_3: 'ไม่สูบ' }).bad).toBe(0);
+
+    // owner (ข้อ 4): conditional sub-fields — checked and saved only while "มี" is chosen; ids stay paired with answers
+    t0.fields = [
+      {
+        l: 'บุคคลอื่นที่เกี่ยวข้อง (Other people)',
+        k: 'text',
+        rq: 0,
+        sub: [
+          { l: 'สมาชิกครอบครัวจำนวน', k: 'num', rq: 0, u: 'คน' },
+          { l: 'สมาชิกในบ้านมีโรคประจำตัว', k: 'one', rq: 0, o: ['ไม่มี', 'มี'] },
+          { l: 'จำนวนคนที่มีโรคประจำตัว', k: 'num', rq: 1, u: 'คน', sh: { i: 1, v: 'มี' } },
+          { l: 'โรคที่เป็น และเป็นใคร', k: 'text', rq: 1, sh: { i: 1, v: 'มี' } },
+          { l: 'รูป', k: 'photo', rq: 0 },
+        ],
+      },
+    ];
+    const E3 = new Engine(await loadWorld(R, hosp()));
+    const fam = (v: Record<string, string>) => ops.buildAnswers(E3, 'PT001', { ...fullValues, ...v });
+    const no = fam({ f_0_0_0: '4', f_0_0_1: 'ไม่มี', f_0_0_2: '9', f_0_0_4: 'a.jpg' });
+    expect(no.bad).toBe(0);
+    const mine = no.r.map((x, i) => [x, no.ids[i]] as const).filter(([x]) => x.t === t0.name);
+    expect(mine.map(([x, id]) => [x.l.split(' · ')[1], x.v, id])).toEqual([
+      ['สมาชิกครอบครัวจำนวน', '4 คน', 'f_0_0_0'],
+      ['สมาชิกในบ้านมีโรคประจำตัว', 'ไม่มี', 'f_0_0_1'],
+      ['รูป', 'a.jpg', 'f_0_0_4'],
+    ]);
+    expect(fam({ f_0_0_1: 'มี' }).bad).toBe(2);
+    const yes = fam({ f_0_0_1: 'มี', f_0_0_2: '2', f_0_0_3: 'พ่อ – เบาหวาน' });
+    expect(yes.bad).toBe(0);
+    expect(yes.r.filter((x) => x.t === t0.name).map((x) => x.v)).toEqual(['-', 'มี', '2 คน', 'พ่อ – เบาหวาน', '-']);
   });
 });
 

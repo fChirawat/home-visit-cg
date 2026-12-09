@@ -6,6 +6,7 @@ import {
   NUM_RE,
   blankBad,
   bmi,
+  leafOn,
   defF,
   leaves,
   numShown,
@@ -312,7 +313,10 @@ const LeafIn = z.object({
   sc: z.object({ mn: z.number().int(), mx: z.number().int(), bd: z.array(z.tuple([z.number(), z.number(), z.string()])) }).optional(),
 });
 // owner request (IN HOME SSS): a main item may hold sub-fields (one level only); a sub-field may be a computed BMI
-const SubIn = LeafIn.extend({ cb: z.object({ k: z.literal('bmi'), w: z.number().int().min(0), h: z.number().int().min(0) }).optional() });
+const SubIn = LeafIn.extend({
+  cb: z.object({ k: z.literal('bmi'), w: z.number().int().min(0), h: z.number().int().min(0) }).optional(),
+  sh: z.object({ i: z.number().int().min(0), v: z.string() }).optional(),
+});
 const FieldIn = LeafIn.extend({ sub: z.array(SubIn).optional() });
 export const TopicIn = z.object({
   id: z.string().optional(),
@@ -381,9 +385,13 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
   const p = E.pt(code)!;
   const sp = E.recSpec(p);
   const r: Answer[] = [];
+  const ids: string[] = []; // field id of each answer (hidden conditional fields are skipped)
   let bad = 0;
   sp.T.forEach((o) =>
-    leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f, lab, x, calc }) => {
+    leaves(o.t.f || [], 'f_' + o.ti).forEach((lf) => {
+      const { id, f, lab, x, calc } = lf;
+      // owner: a conditional sub-field whose condition is not met is neither checked nor saved
+      if (!leafOn(lf, (k) => values[k])) return;
       // owner: BMI is never trusted from the client — recomputed from weight / height
       const raw = calc ? bmi(String(values[calc[0]] ?? ''), String(values[calc[1]] ?? '')) : values[id];
       const xv = x ? String(values[x] ?? '') : '';
@@ -397,9 +405,10 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
       if (f.k === 'num') v = numShown(f, v);
       if (x) v = oneShown(v, xv);
       r.push({ t: o.t.n, l: lab, k: f.k, v: v || '-' });
+      ids.push(id);
     }),
   );
-  return { sp, r, bad };
+  return { sp, r, bad, ids };
 }
 
 export async function submitVisit(
@@ -415,20 +424,19 @@ export async function submitVisit(
   if (me.role === 'hosp' && p.assignee_type !== 'hosp') throw new Forbidden('hosp may record only HOSP-assigned patients');
   const W = await loadWorld(R, me);
   const E = new Engine(W);
-  const { sp, r, bad } = buildAnswers(E, i.code, i.values);
+  const { sp, r, bad, ids } = buildAnswers(E, i.code, i.values);
   if (sp.c !== i.round) throw new Invalid('out-of-order round');
   if (bad) throw new Invalid('กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
   // evidence files: photos were uploaded beforehand (paths), signatures are uploaded here
-  let k = 0;
-  for (const o of sp.T)
-    for (const { id } of leaves(o.t.f || [], 'f_' + o.ti)) {
-      const a = r[k++];
-      if (a.k === 'photo' && i.paths[id]) a.path = i.paths[id];
-      if (a.k === 'sign' && a.v !== '-' && a.v.startsWith('data:image/png')) {
-        a.path = await storeSign(p.id, a.v);
-        a.v = 'ลายเซ็น';
-      }
+  for (let k = 0; k < r.length; k++) {
+    const a = r[k],
+      id = ids[k];
+    if (a.k === 'photo' && i.paths[id]) a.path = i.paths[id];
+    if (a.k === 'sign' && a.v !== '-' && a.v.startsWith('data:image/png')) {
+      a.path = await storeSign(p.id, a.v);
+      a.v = 'ลายเซ็น';
     }
+  }
   return R.visits.create({
     patient_id: p.id,
     recorded_by_type: me.role === 'hosp' ? 'hosp' : 'cg',

@@ -165,6 +165,36 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await g.locator('label.opt', { hasText: 'เลิกมาแล้ว … ปี' }).locator('input').check();
   await expect(g.locator('.obx')).toContainText('พิมพ์จำนวน: เลิกมาแล้ว … ปี');
   await expect(g.locator('.obx input')).toHaveValue('');
+  // ข้อ 3 (owner): inside / outside the house, each with cleanliness + pets
+  const h = pv.locator('.qg', { hasText: 'สภาวะแวดล้อมทั่วไปของบ้าน (Housing)' });
+  await expect(h.locator('.qf .ql')).toHaveText([
+    'ภายในบ้าน · ความสะอาด',
+    'ภายในบ้าน · สัตว์เลี้ยง',
+    'ภายนอกบ้าน · ความสะอาด',
+    'ภายนอกบ้าน · สัตว์เลี้ยง',
+  ]);
+  await expect(h.locator('label.opt')).toHaveText([
+    'สะอาด/ระเบียบ',
+    'สกปรก/รกรุงรัง',
+    'มีสัตว์เลี้ยง',
+    'ไม่มีสัตว์เลี้ยง',
+    'สะอาด',
+    'รกรุงรัง',
+    'มีสัตว์เลี้ยง',
+    'ไม่มีสัตว์เลี้ยง',
+  ]);
+  // ข้อ 4 (owner): the disease boxes appear only when "มี" is chosen
+  const o4 = pv.locator('.qg', { hasText: 'บุคคลอื่นที่เกี่ยวข้อง (Other people)' });
+  await expect(o4.locator('.qf .ql')).toHaveText(['สมาชิกครอบครัวจำนวน (คน)', 'สมาชิกในบ้านมีโรคประจำตัว']);
+  await o4.locator('input[type=radio][value="มี"]').check();
+  await expect(o4.locator('.qf .ql')).toHaveText([
+    'สมาชิกครอบครัวจำนวน (คน)',
+    'สมาชิกในบ้านมีโรคประจำตัว',
+    'จำนวนคนที่มีโรคประจำตัว * (คน)',
+    'โรคที่เป็น และเป็นใคร (เช่น พ่อ – เบาหวาน, แม่ – ความดันสูง) *',
+  ]);
+  await o4.locator('input[type=radio][value="ไม่มี"]').check();
+  await expect(o4.locator('.qf .ql')).toHaveCount(2);
   await expect(pv.locator('.qg')).toHaveCount(8);
   await expect(pv.locator('.qg', { hasText: 'ความปลอดภัย (Safety)' }).locator('input[type=checkbox]')).toHaveCount(8);
   await ctx.close();

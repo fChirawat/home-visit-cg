@@ -6,7 +6,9 @@ export type Score = { mn: number; mx: number; bd: [number, number, string][] };
 /** sub: a main item made of several sub-fields (owner request, IN HOME SSS); its own k is then ignored. */
 /** cb: a computed sub-field (owner: BMI from the weight / height sub-fields of the same item, by sub index) */
 export type Calc = { k: 'bmi'; w: number; h: number };
-export type Field = { l: string; k: FieldKind; rq: 0 | 1; u?: string; o?: string[]; sc?: Score; sub?: Field[]; cb?: Calc };
+/** sh: a sub-field shown only when sibling sub-field `i` has the answer `v` (owner: "ถ้ามี จะให้กรอก…") */
+export type ShowIf = { i: number; v: string };
+export type Field = { l: string; k: FieldKind; rq: 0 | 1; u?: string; o?: string[]; sc?: Score; sub?: Field[]; cb?: Calc; sh?: ShowIf };
 export type Round = 'ช' | 'ก' | 'ย';
 
 /** Topic: `d` maps month offset (relative to today's month) -> day numbers. */

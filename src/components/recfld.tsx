@@ -150,9 +150,12 @@ export function RecFld({
         <div className="ql">
           <b>{f.l}</b>
         </div>
-        {sub.map((s, si) => (
-          <RecFld key={si} id={`${id}_${si}`} f={s} vals={vals} set={gset} inv={inv} onFile={onFile} />
-        ))}
+        {sub.map((s, si) =>
+          // owner: "ถ้ามี จะให้กรอก…" — a conditional sub-field appears only when its condition holds
+          s.sh && sub[s.sh.i] && String(vals[`${id}_${s.sh.i}`] ?? '') !== s.sh.v ? null : (
+            <RecFld key={si} id={`${id}_${si}`} f={s} vals={vals} set={gset} inv={inv} onFile={onFile} />
+          ),
+        )}
       </div>
     );
   }
