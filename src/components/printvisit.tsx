@@ -81,12 +81,35 @@ function Row({ l, v, f }: { l: string; v: string; f?: Field }) {
     </div>
   );
 }
+/** owner (IN HOME SSS, PDF only): answers printed on one line like the paper form, as [before, after] label pairs */
+const PAPER_PAIRS: [string, string][] = [
+  ['ภายในบ้าน · ความสะอาด', 'ภายในบ้าน · สัตว์เลี้ยง'],
+  ['ภายนอกบ้าน · ความสะอาด', 'ภายนอกบ้าน · สัตว์เลี้ยง'],
+  ['สมาชิกครอบครัวจำนวน', 'สมาชิกในบ้านมีโรคประจำตัว'],
+  ['การใช้ยาสมุนไพร', 'อาหารเสริม'],
+  ['แผล', 'ตำแหน่งแผล'],
+  ['บวม', 'ตำแหน่งที่บวม'],
+];
+function paperJoin(before: string, l: string, v: string) {
+  // บวม joins the แผล line only when there is none (มี → บวม and its ตำแหน่ง get their own line)
+  if (l === 'บวม') return v === 'ไม่มี' && (before === 'แผล' || before === 'ตำแหน่งแผล');
+  return PAPER_PAIRS.some(([a, z]) => a === before && z === l);
+}
+const OLD_GATES = ['มีสิ่งที่อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วยไหม', 'การรักษาอื่นร่วมด้วย'];
+/** a line whose labels all start "X · " prints "X" once, then each one's choices without their own label */
+const sharedHead = (ls: string[]) => {
+  const h = ls[0].split(' · ')[0];
+  return ls.length > 1 && ls.every((l) => l.startsWith(h + ' · ')) ? h : null;
+};
+
 /** rows grouped into lines like the record form: a field marked "same line as the one before" (ln) joins it;
  *  topics saved before that setting existed keep a computed field (BMI) on one line with the two before it */
-function lines(fs: (Field | undefined)[]): number[][] {
+function lines(fs: (Field | undefined)[], rs: { l: string; v: string }[], paper: boolean): number[][] {
   const out: number[][] = [];
   const anyLn = fs.some((f) => f?.ln);
   fs.forEach((f, i) => {
+    const prev = out.length ? rs[out[out.length - 1].slice(-1)[0]] : undefined;
+    if (paper && prev && paperJoin(prev.l, rs[i].l, rs[i].v)) return out[out.length - 1].push(i);
     const join = anyLn ? !!f?.ln : !!f?.cb && i >= 2;
     if (join && out.length) {
       const last = out[out.length - 1];
@@ -114,6 +137,8 @@ function Topic({ t, rows, p }: { t: string; rows: Answer[]; p?: Patient }) {
       const hit = rows.filter((a) => m[a.l]).length;
       if (hit > best) [best, byLab] = [hit, m];
     });
+  // owner: ข้อ 7/8 no longer ask ไม่มี/มี first — visits saved while they did print without that question
+  if (t === INHOME) rows = rows.filter((a) => !OLD_GATES.some((g) => a.l.endsWith(' · ' + g)));
   if (numbered(rows))
     return (
       <>
@@ -124,18 +149,19 @@ function Topic({ t, rows, p }: { t: string; rows: Answer[]; p?: Patient }) {
           return (
             <div className="pi" key={ii}>
               <div className="ph">{it.h}</div>
-              {lines(fs).map((ln, li) =>
-                ln.length > 1 ? (
-                  // owner: fields that share a line on the form share a line on paper too
+              {lines(fs, it.r, t === INHOME).map((ln, li) => {
+                if (ln.length < 2) return <Row key={li} l={it.r[ln[0]].l} v={it.r[ln[0]].v} f={fs[ln[0]]} />;
+                const h = sharedHead(ln.map((i) => it.r[i].l));
+                // owner: fields that share a line on the form (or on the paper form) share a line here
+                return (
                   <div className="pln" key={li}>
+                    {h ? <span className="pl">{h}</span> : null}
                     {ln.map((i) => (
-                      <Row key={i} l={it.r[i].l} v={it.r[i].v} f={fs[i]} />
+                      <Row key={i} l={h ? '' : it.r[i].l} v={it.r[i].v} f={fs[i]} />
                     ))}
                   </div>
-                ) : (
-                  <Row key={li} l={it.r[ln[0]].l} v={it.r[ln[0]].v} f={fs[ln[0]]} />
-                ),
-              )}
+                );
+              })}
             </div>
           );
         })}

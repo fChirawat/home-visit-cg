@@ -110,10 +110,14 @@ describe('numbered IN HOME SSS labels (owner)', () => {
 });
 
 describe('IN HOME SSS: every field required (owner)', () => {
-  it('all fields and sub-fields are บังคับกรอก except the computed BMI', () => {
+  it('all fields and sub-fields are บังคับกรอก except the computed BMI and the ข้อ 7/8 checklists', () => {
     const fs = inhomeFields();
     const all = fs.flatMap((f) => (f.sub ? f.sub : [f]));
-    expect(all.filter((f) => !f.rq).map((f) => f.l)).toEqual(['ค่าดัชนีมวลกาย']);
+    expect(all.filter((f) => !f.rq).map((f) => f.l)).toEqual([
+      'ค่าดัชนีมวลกาย',
+      'สิ่งใดต่อไปนี้อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วย (เลือกได้หลายข้อ)',
+      'การรักษาที่ใช้ร่วมด้วย (เลือกได้หลายข้อ)',
+    ]);
   });
 });
 

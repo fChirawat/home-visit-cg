@@ -81,9 +81,8 @@ export const INHOME_FIELDS: Field[] = [
     one('ความผิดปกติของร่างกาย (เช่น แขนชา ผิดรูป ตาบอด)', ['ไม่มี', 'มี']), // 9
     { ...text('ระบุว่าเป็นอะไร'), rq: 1, sh: { i: 9, v: 'มี' } },
   ]),
-  // owner (ข้อ 7): ไม่มี ends the item; มี opens the checklist (≥1 tick) right under it
+  // owner (ข้อ 7): only the checklist, not required (tick nothing when there is nothing unsafe)
   grp('ความปลอดภัย (Safety)', [
-    one('มีสิ่งที่อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วยไหม', ['ไม่มี', 'มี']),
     {
       ...many('สิ่งใดต่อไปนี้อาจทำให้เกิดความไม่ปลอดภัยกับผู้ป่วย (เลือกได้หลายข้อ)', [
         'ข้าวของวางเกะกะ',
@@ -95,17 +94,16 @@ export const INHOME_FIELDS: Field[] = [
         'เตาหุงข้าว',
         'เครื่องใช้ไฟฟ้า',
       ]),
-      sh: { i: 0, v: 'มี' },
+      rq: 0,
     },
   ]),
-  // owner (ข้อ 8): ไม่มี ends the item; มี opens the list (≥1 tick); อื่นๆ asks what it is
+  // owner (ข้อ 8): only the list, not required; อื่นๆ asks what it is
   grp('จิตวิญญาณ ความเชื่อ ทัศนคติ (Spiritual)', [
-    one('การรักษาอื่นร่วมด้วย', ['ไม่มี', 'มี']),
     {
       ...many('การรักษาที่ใช้ร่วมด้วย (เลือกได้หลายข้อ)', ['หมอนวด', 'หมอน้ำมัน', 'พระ', 'ทางไสยศาสตร์', 'หมอดู', 'อื่นๆ']),
-      sh: { i: 0, v: 'มี' },
+      rq: 0,
     },
-    { ...text('ระบุการรักษาอื่นๆ'), sh: { i: 1, v: 'อื่นๆ' } },
+    { ...text('ระบุการรักษาอื่นๆ'), sh: { i: 0, v: 'อื่นๆ' } },
   ]),
   // owner (ข้อ 9): choose any number; ต้องการด้านอุปกรณ์ → must say which
   grp('ความช่วยเหลือ (Service)', [
