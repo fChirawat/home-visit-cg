@@ -11,5 +11,7 @@ export const env = {
   sessionSecret: () => e('SESSION' + '_SECRET') || 'dev-insecure-session-secret',
   /** optional public base URL for e-mailed links (e.g. https://homevisit.example.com); default = request origin */
   appUrl: () => e('APP' + '_URL') || '',
+  /** owner request: which รพ.สต. account the demo card "เจ้าหน้าที่ รพ.สต." signs in as (default the seeded บ้านเวียง) */
+  demoHosp: () => e('DEMO' + '_HOSP_EMAIL') || 'wiang@example.com',
   testReset: () => e('ENABLE' + '_TEST_RESET') === '1',
 };

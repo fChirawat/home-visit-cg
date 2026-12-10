@@ -49,11 +49,11 @@ export async function signInAction(identifier: string, password: string): Promis
   return home ? { ok: true, data: home } : { ok: false, error: 'อีเมล/รหัสผ่านไม่ถูกต้อง' };
 }
 
-const DEMO: Record<string, string> = { admin: 'admin@example.com', hosp: 'wiang@example.com', cg: 'saijai@example.com' };
+const DEMO: Record<string, () => string> = { admin: () => 'admin@example.com', hosp: () => env.demoHosp(), cg: () => 'saijai@example.com' };
 /** DEMO_MODE only: role cards sign in as the seeded demo users. */
 export async function demoLoginAction(role: string): Promise<Res<string>> {
   if (!env.demo() || !DEMO[role]) return { ok: false, error: 'forbidden' };
-  const id = await auth().signIn(DEMO[role], 'Demo#12345');
+  const id = await auth().signIn(DEMO[role](), 'Demo#12345');
   const home = id ? await finishLogin(id) : null;
   return home ? { ok: true, data: home } : { ok: false, error: 'อีเมล/รหัสผ่านไม่ถูกต้อง' };
 }
@@ -180,7 +180,12 @@ export async function saveVisitComment(id: string, cm: string) {
 }
 
 // ---------- visits ----------
-export async function submitVisit(input: { code: string; round: string; values: Record<string, string | boolean>; paths: Record<string, string> }) {
+export async function submitVisit(input: {
+  code: string;
+  round: string;
+  values: Record<string, string | boolean>;
+  paths: Record<string, string>;
+}) {
   return run(async () => {
     const { R, me } = await ctx();
     const t = todayParts(),
