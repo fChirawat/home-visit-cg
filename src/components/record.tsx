@@ -23,7 +23,7 @@ import { useApp } from './App';
 import { Btn, Head, msg } from './ui';
 import { INHOME } from '@/lib/domain/inhome';
 import { RecFld, type Vals } from './recfld';
-import { HEAD_PRE, HEAD_T, headFields, headValues } from '@/lib/domain/visithead';
+import { HEAD_G, HEAD_PRE, HEAD_T, headFields, headValues } from '@/lib/domain/visithead';
 
 const HEAD = headFields();
 
@@ -44,12 +44,14 @@ export function RecordPage() {
   const [drf, setDrf] = useState<Vals | null>(null);
   const [inv, setInv] = useState<Record<string, boolean>>({});
   const [ready, setReady] = useState(false);
+  const [st, setSt] = useState(0); // owner: one step at a time (header, then each ข้อ / topic)
   const files = useRef<Record<string, File | null>>({});
   useEffect(() => {
     if (!x) return;
     const d = readDraft(x);
     setDrf(d);
     setVals(d ? { ...d } : {});
+    setSt(0);
     setReady(true);
   }, [x]);
   if (!p) return null;
@@ -70,6 +72,25 @@ export function RecordPage() {
   const cur = (id: string, k: string) => (vals[id] == null ? (k === 'check' ? false : '') : vals[id]);
   const ok = !!drf && ids.every(({ id, k }) => (drf[id] == null ? (k === 'check' ? false : '') : drf[id]) === cur(id, k));
   const set = (id: string, v: string | boolean) => setVals((o) => ({ ...o, [id]: v }));
+  // owner: the form is filled one step at a time — the header, then each ข้อ of IN HOME SSS, then each other topic
+  const steps: { t: string; has: (id: string) => boolean }[] = [];
+  if (sp.T.length) steps.push({ t: HEAD_G, has: (id) => id.startsWith(HEAD_PRE + '_') });
+  sp.T.forEach((o) => {
+    const pre = 'f_' + o.ti;
+    if (o.t.n === INHOME && (o.t.f || []).length)
+      (o.t.f || []).forEach((f, fi) =>
+        steps.push({ t: `ข้อ ${fi + 1}. ${f.l}`, has: (id) => id === `${pre}_${fi}` || id.startsWith(`${pre}_${fi}_`) }),
+      );
+    else steps.push({ t: o.t.n, has: (id) => id.startsWith(pre + '_') });
+  });
+  const stepOf = (id: string) =>
+    Math.max(
+      0,
+      steps.findIndex((s) => s.has(id)),
+    );
+  const isLast = st >= steps.length - 1;
+  // data-rs="on": the part shown at this step (app-only CSS hides the others; the prototype comparison shows all)
+  const rs = (...ids: string[]) => (ids.some((id) => stepOf(id) === st) ? 'on' : '');
 
   const saveDraft = () => {
     const d: Vals = {};
@@ -83,13 +104,15 @@ export function RecordPage() {
     msg('บันทึกร่างแล้ว (ยังไม่ได้ส่ง)');
   };
 
-  const saveRec = () => {
+  /** checks the whole form, or only one step (owner: ถัดไป checks the step being left) */
+  const check = (only?: number) => {
     let bad = 0;
     let scoreErr = '';
     const iv: Record<string, boolean> = {};
     parts.forEach((o) =>
       leaves(o.f, o.pre).forEach((lf) => {
         const { id, f, x } = lf;
+        if (only !== undefined && stepOf(id) !== only) return;
         if (!leafOn(lf, (k) => vals[k])) return; // owner: hidden conditional field
         const raw = cur(id, f.k);
         const v = f.k === 'check' ? raw : String(raw).trim();
@@ -115,7 +138,25 @@ export function RecordPage() {
       }),
     );
     setInv(iv);
-    if (bad) return msg(scoreErr || 'กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
+    if (bad) msg(scoreErr || 'กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
+    return { bad, iv };
+  };
+  const go2 = (n: number) => {
+    setSt(n);
+    window.scrollTo(0, 0);
+  };
+  const next = () => {
+    if (!check(st).bad) go2(st + 1);
+  };
+
+  const saveRec = () => {
+    const { bad, iv } = check();
+    if (bad) {
+      // owner: go to the step with the first box to fix
+      const k = Object.keys(iv).find((id) => iv[id]);
+      if (k) go2(stepOf(k));
+      return;
+    }
     // owner: the confirm dialog lists what was filled in, grouped by topic (same wording as the saved visit)
     const shown = (f: Field, raw: string | boolean, x?: string, id = '') => {
       let v = f.k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
@@ -208,7 +249,7 @@ export function RecordPage() {
         s={`${p.n}${sp.c ? ' · รอบ' + RN[sp.c] : ''} · ช่องที่มี * ต้องกรอก`}
         b={<Btn l="กลับ" on={() => bk(R === 'cg' ? 'tk' : 'h')} s />}
       />
-      <div className="fm">
+      <div className="fm" data-last={isLast ? '1' : '0'}>
         <div className="nt" id="drf" hidden={!drf}>
           มีร่างที่บันทึกไว้ (ยังไม่ได้ส่ง)
         </div>
@@ -218,6 +259,7 @@ export function RecordPage() {
           <div
             className="vhd"
             data-extra
+            data-rs={rs(HEAD_PRE + '_0_0')}
             style={{ border: '1px solid var(--bd)', borderRadius: 12, padding: '12px 14px', marginBottom: 14 }}
           >
             <div className="ac" style={{ justifyContent: 'flex-end', marginBottom: 4 }}>
@@ -243,20 +285,37 @@ export function RecordPage() {
         ) : null}
         {sp.T.length ? (
           sp.T.map((o) => (
-            <fieldset key={o.ti}>
+            <fieldset
+              key={o.ti}
+              data-rs={rs(...((o.t.f || []).length ? (o.t.f || []).map((_, fi) => `f_${o.ti}_${fi}`) : [`f_${o.ti}_0`]))}
+            >
               {(o.t.f || []).length ? (
                 (o.t.f || []).map((f, fi) =>
                   ready ? (
-                    <RecFld
-                      key={fi}
-                      no={o.t.n === INHOME ? fi + 1 : undefined}
-                      id={'f_' + o.ti + '_' + fi}
-                      f={f}
-                      vals={vals}
-                      set={set}
-                      inv={inv}
-                      onFile={(id, file) => (files.current[id] = file)}
-                    />
+                    o.t.n === INHOME ? (
+                      // owner: one ข้อ per step
+                      <div key={fi} data-rs={rs(`f_${o.ti}_${fi}`)}>
+                        <RecFld
+                          no={fi + 1}
+                          id={'f_' + o.ti + '_' + fi}
+                          f={f}
+                          vals={vals}
+                          set={set}
+                          inv={inv}
+                          onFile={(id, file) => (files.current[id] = file)}
+                        />
+                      </div>
+                    ) : (
+                      <RecFld
+                        key={fi}
+                        id={'f_' + o.ti + '_' + fi}
+                        f={f}
+                        vals={vals}
+                        set={set}
+                        inv={inv}
+                        onFile={(id, file) => (files.current[id] = file)}
+                      />
+                    )
                   ) : null,
                 )
               ) : (
@@ -267,6 +326,19 @@ export function RecordPage() {
         ) : (
           <div className="nt">ไม่มีหัวข้อในการตรวจที่ตรงกับรอบนี้</div>
         )}
+        {steps.length > 1 ? (
+          // owner: step bar — where you are, back / next (send appears at the last step)
+          <div className="rsb" data-extra>
+            <div className="rsp">
+              <span style={{ width: `${((st + 1) / steps.length) * 100}%` }} />
+            </div>
+            <small className="ex">{`ขั้นที่ ${st + 1} จาก ${steps.length} · ${steps[st]?.t || ''}`}</small>
+            <div className="ac">
+              {st > 0 ? <Btn l="ย้อนกลับ" on={() => go2(st - 1)} s /> : null}
+              {!isLast ? <Btn l="ถัดไป" on={next} /> : null}
+            </div>
+          </div>
+        ) : null}
         <div className="ac">
           <button className="btn" id="bsend" onClick={saveRec} disabled={!ok}>
             ส่งผลการเยี่ยม

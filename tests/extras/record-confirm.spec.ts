@@ -8,10 +8,13 @@ for (const width of [1100, 390]) {
     const { ctx, page } = await start(browser, baseURL!, 'app', width, { extras: true });
     await login(page, 'cg');
     await page.goto('/cg/record/PT003');
+    // owner: one step at a time — header, then each topic
+    await click(body(page), 'ถัดไป');
     await page.fill('#f_0_0', '120');
     await page.fill('#f_0_1', '80');
     await page.fill('#f_0_2', '72');
     await page.fill('#f_0_3', '36.5');
+    await click(body(page), 'ถัดไป');
     await page.locator('#f_1_0').check();
     await click(body(page), 'บันทึก (ยังไม่ส่ง)');
     await page.locator('#bsend').click();

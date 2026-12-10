@@ -10,6 +10,7 @@ test('record form: a number field drops letters as they are typed (Thai digits c
   await nav(page, 'งานที่ได้รับมอบหมาย');
   await page.locator('button.li', { hasText: 'นางบัวคำ แสงดี' }).click();
   await click(body(page), 'บันทึกการเยี่ยม · รอบเช้า');
+  await click(body(page), 'ถัดไป'); // owner: step 1 is the header
   const f = page.locator('#f_0_0'); // ความดันตัวบน (num)
   await f.pressSequentially('1a2b0ก');
   await expect(f).toHaveValue('120');

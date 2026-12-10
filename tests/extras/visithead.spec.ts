@@ -42,6 +42,15 @@ test('record form header: pull from the patient, tick the type of visit, saved a
   await expect(page.locator('#f_h_0_5')).toHaveValue('บ้านดอนมหาวัน');
   await expect(page.locator('#f_h_0_9')).toHaveValue('62');
   await hd.locator('input[type=checkbox][value="ผู้สูงอายุติดบ้าน"]').check();
+  // owner: one step at a time — the header, then the topic; send only at the last step
+  const bar = page.locator('.rsb');
+  await expect(bar).toContainText('ขั้นที่ 1 จาก 2 · ข้อมูลผู้ป่วยและผู้ดูแล');
+  await expect(page.locator('#bsend')).toBeHidden();
+  await expect(page.locator('#f_0_0')).toBeHidden();
+  await click(bar, 'ถัดไป');
+  await expect(hd).toBeHidden();
+  await expect(bar).toContainText('ขั้นที่ 2 จาก 2');
+  await expect(page.locator('#bsend')).toBeVisible();
   for (const [id, v] of [
     ['#f_0_0', '130'],
     ['#f_0_1', '85'],

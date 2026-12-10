@@ -1,0 +1,28 @@
+/* Owner request: the record form is filled one step at a time (header, then each ข้อ, then each topic).
+   Scoped to :root:not([data-noextra]) so the prototype comparison still sees the whole form. */
+:root:not([data-noextra]) .fm [data-rs]:not([data-rs='on']) {
+  display: none;
+}
+/* send (and its hint) only at the last step; "บันทึก (ยังไม่ส่ง)" works at every step */
+:root:not([data-noextra]) .fm[data-last='0'] #bsend,
+:root:not([data-noextra]) .fm[data-last='0'] #shint {
+  display: none;
+}
+.rsb {
+  margin: 4px 0 14px;
+}
+.rsb .rsp {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--th);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.rsb .rsp span {
+  display: block;
+  height: 100%;
+  background: var(--tl);
+}
+.rsb .ac {
+  margin-top: 10px;
+}

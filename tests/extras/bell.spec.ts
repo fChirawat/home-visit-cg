@@ -109,8 +109,17 @@ test('hosp: a visit a CG sends after everything was read raises the badge again'
   const c = await device(browser, baseURL!);
   await login(c.page, 'cg');
   await c.page.goto('/cg/record/PT001');
+  // owner: the form goes one step at a time (header first) — fill each step, then ถัดไป, up to the send button
+  const nx = c.page.locator('.rsb').getByRole('button', { name: 'ถัดไป', exact: true });
+  await expect(nx).toBeVisible();
+  while (await nx.isVisible()) {
+    await nx.click();
+    for (const inp of await c.page
+      .locator('.body fieldset[data-rs="on"] input:not([type=checkbox]):not([type=file]):not([type=radio])')
+      .all())
+      await inp.fill('36');
+  }
   await expect(c.page.locator('#bsend')).toBeVisible();
-  for (const inp of await c.page.locator('.body fieldset input:not([type=checkbox]):not([type=file]):not([type=radio])').all()) await inp.fill('36');
   await c.page.getByRole('button', { name: 'บันทึก (ยังไม่ส่ง)', exact: true }).click();
   await c.page.locator('#bsend').click();
   await c.page.locator('.dlg').getByRole('button', { name: 'ยืนยันส่ง', exact: true }).click();
@@ -126,7 +135,10 @@ test('hosp: a visit a CG sends after everything was read raises the badge again'
   await h.ctx.close();
 });
 
-test('cg: "วันนี้มีนัดเยี่ยม" on top (rounds per patient), read on click → home; stays read on another device', async ({ browser, baseURL }) => {
+test('cg: "วันนี้มีนัดเยี่ยม" on top (rounds per patient), read on click → home; stays read on another device', async ({
+  browser,
+  baseURL,
+}) => {
   const a = await start(browser, baseURL!, 'app', 1100, X);
   await login(a.page, 'cg'); // saijai: PT001 + PT003 (ช,ย) scheduled today in the seed
   await expect(badge(a.page)).toHaveText('1');
@@ -177,7 +189,10 @@ test('cg: assigned a patient → "ได้รับมอบหมายให�
   await c.ctx.close();
 });
 
-test('cg: a topic of my patient deleted by รพ.สต. → "นัดเยี่ยมมีการเปลี่ยนแปลง"; read when its page is opened', async ({ browser, baseURL }) => {
+test('cg: a topic of my patient deleted by รพ.สต. → "นัดเยี่ยมมีการเปลี่ยนแปลง"; read when its page is opened', async ({
+  browser,
+  baseURL,
+}) => {
   const h = await start(browser, baseURL!, 'app', 1100, X);
   await login(h.page, 'hosp');
   await h.page.goto('/hosp/patients/PT001'); // saijai's patient, 2 topics
