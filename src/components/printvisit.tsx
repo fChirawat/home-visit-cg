@@ -81,6 +81,25 @@ function Row({ l, v, f }: { l: string; v: string; f?: Field }) {
     </div>
   );
 }
+/** rows grouped into lines like the record form: a field marked "same line as the one before" (ln) joins it;
+ *  topics saved before that setting existed keep a computed field (BMI) on one line with the two before it */
+function lines(fs: (Field | undefined)[]): number[][] {
+  const out: number[][] = [];
+  const anyLn = fs.some((f) => f?.ln);
+  fs.forEach((f, i) => {
+    const join = anyLn ? !!f?.ln : !!f?.cb && i >= 2;
+    if (join && out.length) {
+      const last = out[out.length - 1];
+      if (!anyLn && last.length === 1 && out.length >= 2 && out[out.length - 2].length === 1) {
+        // BMI fallback: pull the two inputs before it onto its line
+        const prev = out.pop()!;
+        out[out.length - 1].push(...prev, i);
+      } else last.push(i);
+    } else out.push([i]);
+  });
+  return out;
+}
+
 function Topic({ t, rows, p }: { t: string; rows: Answer[]; p?: Patient }) {
   // a patient may hold several topics of the same name (e.g. an older IN HOME SSS): use the one whose fields
   // match the most saved answers
@@ -101,12 +120,22 @@ function Topic({ t, rows, p }: { t: string; rows: Answer[]; p?: Patient }) {
         {groupNumbered(rows).map((it, ii) => {
           // the stored answers of this item, in order: their full label finds the field (for its choices)
           const src = rows.filter((a) => a.l === it.h || a.l.startsWith(it.h + ' · '));
+          const fs = it.r.map((_, i) => (src[i] ? byLab[src[i].l] : undefined));
           return (
             <div className="pi" key={ii}>
               <div className="ph">{it.h}</div>
-              {it.r.map((r, i) => (
-                <Row key={i} l={r.l} v={r.v} f={src[i] ? byLab[src[i].l] : undefined} />
-              ))}
+              {lines(fs).map((ln, li) =>
+                ln.length > 1 ? (
+                  // owner: fields that share a line on the form share a line on paper too
+                  <div className="pln" key={li}>
+                    {ln.map((i) => (
+                      <Row key={i} l={it.r[i].l} v={it.r[i].v} f={fs[i]} />
+                    ))}
+                  </div>
+                ) : (
+                  <Row key={li} l={it.r[ln[0]].l} v={it.r[ln[0]].v} f={fs[ln[0]]} />
+                ),
+              )}
             </div>
           );
         })}

@@ -107,4 +107,14 @@
     border-width: 0 0.55mm 0.55mm 0;
     transform: rotate(45deg);
   }
+  /* fields that share a line on the form (น้ำหนัก ส่วนสูง BMI, อุณหภูมิ ชีพจร หายใจ, ความดัน ตัวบน ตัวล่าง) */
+  .prt .pln {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 5mm;
+    padding-left: 4mm;
+  }
+  .prt .pln > .pr {
+    padding-left: 0;
+  }
 }
