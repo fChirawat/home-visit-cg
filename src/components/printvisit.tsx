@@ -222,10 +222,13 @@ export function PrintVisit({ v }: { v: Visit }) {
   const oth = RELATIONS[5];
   if (rel && !RELATIONS.includes(rel) && rel.startsWith(splitBlank(oth)[0].trim()))
     [rel, relX] = [oth, rel.slice(splitBlank(oth)[0].trim().length).trim()];
-  const F = ({ l, x, u }: { l: string; x: string; u?: string }) => (
-    <span className="phf">
-      <b>{l}</b> <span className="pv">{x || ' '.repeat(10)}</span>
-      {u ? ' ' + u : null}
+  // owner: every header line runs the full width of the sheet — each blank is a dotted line that stretches
+  // (g = its share of the spare width)
+  const F = ({ l, x, u, g = 1 }: { l?: string; x: string; u?: string; g?: number }) => (
+    <span className="phf" style={{ flexGrow: g }}>
+      {l ? <b>{l}</b> : null}
+      <span className="pv">{x}</span>
+      {u ? <span>{u}</span> : null}
     </span>
   );
   const ticks = (os: string[], on: (o: string) => boolean, lab = (o: string) => o) =>
@@ -245,19 +248,19 @@ export function PrintVisit({ v }: { v: Visit }) {
         {ticks(VISIT_TYPES, (o) => types.includes(o))}
       </div>
       <div className="phl">
-        <F l="ชื่อ-สกุล ผู้ป่วย" x={hv('ชื่อ-สกุล ผู้ป่วย')} />
+        <F l="ชื่อ-สกุล ผู้ป่วย" x={hv('ชื่อ-สกุล ผู้ป่วย')} g={4} />
         <F l="อายุ" x={hv('อายุ')} u="ปี" />
-        <F l="บ้านเลขที่" x={hv('บ้านเลขที่')} />
+        <F l="บ้านเลขที่" x={hv('บ้านเลขที่')} g={1.5} />
         <F l="หมู่" x={hv('หมู่')} />
-        <F l="บ้าน" x={hv('บ้าน')} />
-        <span className="phf">{`ตำบล${tam} อำเภอเชียงของ จังหวัดเชียงราย`}</span>
+        <F l="บ้าน" x={hv('บ้าน')} g={2.5} />
+        <span className="phs">{`ตำบล${tam} อำเภอเชียงของ จังหวัดเชียงราย`}</span>
       </div>
       <div className="phl">
         <F l="โรคที่เป็น" x={hv('โรคที่เป็น')} />
-        <F l="อาการปัจจุบัน" x={hv('อาการปัจจุบัน')} />
+        <F l="อาการปัจจุบัน" x={hv('อาการปัจจุบัน')} g={2} />
       </div>
       <div className="phl">
-        <F l="ชื่อผู้ดูแล" x={hv('ชื่อผู้ดูแล')} />
+        <F l="ชื่อผู้ดูแล" x={hv('ชื่อผู้ดูแล')} g={3} />
         <F l="อายุ" x={hv('อายุผู้ดูแล')} u="ปี" />
         <b>ความสัมพันธ์กับผู้ป่วย</b>
         {ticks(
@@ -265,8 +268,8 @@ export function PrintVisit({ v }: { v: Visit }) {
           (o) => o === rel,
           (o) => (o === oth ? 'อื่นๆ ระบุ' : o),
         )}
-        <span className="pv">{relX || ' '.repeat(10)}</span>
-        <F l="โทรศัพท์" x={hv('โทรศัพท์')} />
+        <F x={relX} g={1.5} />
+        <F l="โทรศัพท์" x={hv('โทรศัพท์')} g={2} />
       </div>
       <div className="pt7">การประเมินผู้ป่วยจากการเยี่ยมบ้าน</div>{' '}
       <div className="pbx">

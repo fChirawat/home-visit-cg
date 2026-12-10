@@ -117,26 +117,36 @@
   .prt .pln > .pr {
     padding-left: 0;
   }
-  /* owner: header lines like the paper form (date + type of visit, patient, disease, caregiver) */
+  /* owner: header lines like the paper form, each running the full width (same edges as the box below):
+     labels and tick boxes keep their size, the dotted blanks stretch to fill the rest */
   .prt .phl {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: baseline;
-    column-gap: 4mm;
-    row-gap: 0.5mm;
-    margin-bottom: 1mm;
+    column-gap: 2.5mm;
+    margin-bottom: 1.2mm;
   }
-  .prt .phk {
+  .prt .phl > b,
+  .prt .phk,
+  .prt .phs {
+    flex: none;
+    white-space: nowrap;
+  }
+  .prt .phf {
+    display: flex;
+    align-items: baseline;
+    gap: 1.5mm;
+    flex: 1 1 0;
+    min-width: 0;
     white-space: nowrap;
   }
   .prt .phf .pv {
+    flex: 1 1 auto;
+    min-width: 6mm;
     border-bottom: 1px dotted #000;
-    padding: 0 1.5mm;
-  }
-  .prt .phl > .pv {
-    border-bottom: 1px dotted #000;
-    padding: 0 1.5mm;
-    margin-left: -2.5mm;
+    padding: 0 1mm;
+    white-space: normal;
+    min-height: 1.2em;
   }
   .prt .pt7 {
     text-align: center;
