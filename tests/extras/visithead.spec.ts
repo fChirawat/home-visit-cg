@@ -65,6 +65,15 @@ test('record form header: pull from the patient, tick the type of visit, saved a
   await expect(l.nth(1)).toContainText('นายคำปัน สุขใจ');
   await expect(l.nth(1)).toContainText('บ้านดอนมหาวัน');
   await expect(l.nth(3)).toContainText('62');
+  // owner: a header line never breaks in two (the phone number used to wrap under itself) and fits the sheet
+  for (const w of [1123, 950]) {
+    await page.setViewportSize({ width: w, height: 794 });
+    const hs = await l.evaluateAll((es) => es.map((e) => [e.getBoundingClientRect().height, e.scrollWidth - e.clientWidth]));
+    for (const [h, over] of hs) {
+      expect(h).toBeLessThan(28);
+      expect(over).toBeLessThanOrEqual(0);
+    }
+  }
   // the header is not repeated inside the box
   await expect(page.locator('.prt .pbx')).not.toContainText('ประเภทการเยี่ยม');
   await ctx.close();
