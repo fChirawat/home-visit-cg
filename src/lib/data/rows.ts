@@ -29,16 +29,37 @@ export type PatientRow = {
   relative_relation: string;
   relative_phone: string;
   symptom: string;
+  // owner-requested (migration 0012): for the PDF header / record-form header
+  house_no?: string;
+  moo?: string;
+  village?: string;
+  caregiver_age?: string;
   assignee_type: 'cg' | 'hosp' | null;
   assigned_cg_id: string | null;
   assigned_at?: string | null; // owner-requested CG notification (migration 0008): when the current CG was assigned
   schedule_changed_at?: string | null; // (0008) when a topic of the CG-assigned patient was added/edited/deleted
   created_at?: string;
 };
-export type TopicRow = { id: string; patient_id: string; position: number; name: string; rounds: string; fields: Field[]; created_at?: string };
+export type TopicRow = {
+  id: string;
+  patient_id: string;
+  position: number;
+  name: string;
+  rounds: string;
+  fields: Field[];
+  created_at?: string;
+};
 /** owner-requested (migration 0010): a patient was taken away from a CG */
-export type ReleaseRow = { id: string; cg_id: string; facility_id: string; patient_code: string; patient_name: string; to_name: string; created_at: string };
-export type TopicDayRow ={ topic_id: string; day: string };
+export type ReleaseRow = {
+  id: string;
+  cg_id: string;
+  facility_id: string;
+  patient_code: string;
+  patient_name: string;
+  to_name: string;
+  created_at: string;
+};
+export type TopicDayRow = { topic_id: string; day: string };
 export type Legacy = { bp: string; hr: string; tp: string; sy: string; ac: string; nt: string; ev: number };
 export type VisitRow = {
   id: string;
@@ -79,6 +100,10 @@ export type PatientPatch = Partial<
     | 'relative_relation'
     | 'relative_phone'
     | 'symptom'
+    | 'house_no'
+    | 'moo'
+    | 'village'
+    | 'caregiver_age'
     | 'assignee_type'
     | 'assigned_cg_id'
     | 'assigned_at'

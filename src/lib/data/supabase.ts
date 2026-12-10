@@ -88,6 +88,16 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
           if (Object.keys(rest).length) must(await db.from('patients').update(rest).eq('id', id).select('id'));
           return;
         }
+        // migration 0012 not applied yet: save without the new columns when they are empty, else say what to run
+        const NEW = ['house_no', 'moo', 'village', 'caregiver_age'] as const;
+        if (r.error && NEW.some((k) => r.error!.message.includes(k))) {
+          if (NEW.some((k) => patch[k]))
+            throw new Error('ฐานข้อมูลยังไม่มีช่อง บ้านเลขที่/หมู่/บ้าน/อายุผู้ดูแล — รัน supabase/migrations/0012_patient_extra.sql ก่อน');
+          const rest = { ...patch };
+          NEW.forEach((k) => delete rest[k]);
+          if (Object.keys(rest).length) must(await db.from('patients').update(rest).eq('id', id).select('id'));
+          return;
+        }
         must(r);
       },
     },
@@ -103,13 +113,25 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
       },
       async create(t, days) {
         const row = must(await db.from('topics').insert(t).select('*').single()) as TopicRow;
-        if (days.length) must(await db.from('topic_days').insert(days.map((day) => ({ topic_id: row.id, day }))).select('day'));
+        if (days.length)
+          must(
+            await db
+              .from('topic_days')
+              .insert(days.map((day) => ({ topic_id: row.id, day })))
+              .select('day'),
+          );
         return { ...row, days: [...days].sort() };
       },
       async update(id, t, days) {
         must(await db.from('topics').update(t).eq('id', id).select('id'));
         must(await db.from('topic_days').delete().eq('topic_id', id).select('day'));
-        if (days.length) must(await db.from('topic_days').insert(days.map((day) => ({ topic_id: id, day }))).select('day'));
+        if (days.length)
+          must(
+            await db
+              .from('topic_days')
+              .insert(days.map((day) => ({ topic_id: id, day })))
+              .select('day'),
+          );
       },
       async delete(id) {
         must(await db.from('topics').delete().eq('id', id).select('id'));
@@ -154,7 +176,13 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
       },
       async releases(cgId) {
         const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-        const r = await db.from('cg_releases').select('*').eq('cg_id', cgId).gte('created_at', since).order('created_at', { ascending: false }).limit(50);
+        const r = await db
+          .from('cg_releases')
+          .select('*')
+          .eq('cg_id', cgId)
+          .gte('created_at', since)
+          .order('created_at', { ascending: false })
+          .limit(50);
         return r.error ? [] : (r.data as ReleaseRow[]);
       },
       async releaseById(id) {
@@ -164,7 +192,12 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
       async markRead(profileId, visitIds) {
         if (!visitIds.length) return;
         const rows = visitIds.map((visit_id) => ({ profile_id: profileId, visit_id }));
-        must(await db.from('notification_reads').upsert(rows, { onConflict: 'profile_id,visit_id', ignoreDuplicates: true }).select('visit_id'));
+        must(
+          await db
+            .from('notification_reads')
+            .upsert(rows, { onConflict: 'profile_id,visit_id', ignoreDuplicates: true })
+            .select('visit_id'),
+        );
       },
     },
     files: {

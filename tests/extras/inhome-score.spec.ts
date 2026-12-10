@@ -500,7 +500,14 @@ test('visit record: "พิมพ์ PDF" beside กลับ prints an A4-lands
   await expect(page.locator('.prt')).toBeVisible();
   await expect(page.locator('.app')).toBeHidden();
   await expect(page.locator('.prt .pt1')).toHaveText('บันทึกการเยี่ยมบ้าน');
-  await expect(page.locator('.prt .pin')).toContainText('ชื่อ-สกุล');
+  // owner: 7 header lines like the paper form
+  await expect(page.locator('.prt .pt2')).toHaveText('โรงพยาบาลส่งเสริมสุขภาพตำบลบ้านเวียง อำเภอเชียงของ จังหวัดเชียงราย');
+  await expect(page.locator('.prt .phl')).toHaveCount(4);
+  await expect(page.locator('.prt .phl').nth(0)).toContainText('วันที่ติดตามเยี่ยม');
+  await expect(page.locator('.prt .phl').nth(0).locator('.pck')).toHaveCount(6);
+  await expect(page.locator('.prt .phl').nth(1)).toContainText('ตำบลบ้านเวียง อำเภอเชียงของ จังหวัดเชียงราย');
+  await expect(page.locator('.prt .phl').nth(3).locator('.pck')).toHaveCount(6);
+  await expect(page.locator('.prt .pt7')).toHaveText('การประเมินผู้ป่วยจากการเยี่ยมบ้าน');
   await expect(page.locator('.prt .pbx')).toContainText('สัญญาณชีพ');
   const pdf = await page.pdf({ preferCSSPageSize: true });
   const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf.toString('latin1'))!;

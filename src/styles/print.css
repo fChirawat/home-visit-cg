@@ -117,4 +117,31 @@
   .prt .pln > .pr {
     padding-left: 0;
   }
+  /* owner: header lines like the paper form (date + type of visit, patient, disease, caregiver) */
+  .prt .phl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 4mm;
+    row-gap: 0.5mm;
+    margin-bottom: 1mm;
+  }
+  .prt .phk {
+    white-space: nowrap;
+  }
+  .prt .phf .pv {
+    border-bottom: 1px dotted #000;
+    padding: 0 1.5mm;
+  }
+  .prt .phl > .pv {
+    border-bottom: 1px dotted #000;
+    padding: 0 1.5mm;
+    margin-left: -2.5mm;
+  }
+  .prt .pt7 {
+    text-align: center;
+    font-weight: 700;
+    font-size: 11pt;
+    margin: 1.5mm 0 1.5mm;
+  }
 }

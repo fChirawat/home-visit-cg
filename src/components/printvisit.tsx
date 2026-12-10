@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { groupNumbered, hasBlank, leaves, numbered, splitBlank } from '@/lib/domain/engine';
 import { INHOME } from '@/lib/domain/inhome';
+import { HEAD_T, RELATIONS, VISIT_TYPES, headAns, relationOf, tambonOf } from '@/lib/domain/visithead';
 import type { Answer, Field, Patient, Visit } from '@/lib/domain/types';
 import { useApp } from './App';
 
@@ -195,32 +196,79 @@ export function PrintVisit({ v }: { v: Visit }) {
   const g: Record<string, Answer[]> = {};
   r.forEach((a) => (g[a.t] = g[a.t] || []).push(a));
   const inhome = !!g[INHOME];
-  const info: [string, string][] = p
-    ? [
-        ['ชื่อ-สกุล', p.n],
-        ['อายุ', p.age ? p.age + ' ปี' : ''],
-        ['เพศ', p.sex],
-        ['เลขบัตรประชาชน', p.cid],
-        ['ที่อยู่', p.ad],
-        ['เบอร์โทร', p.ph],
-        ['โรคประจำตัว', p.dz],
-        ['กลุ่มระดับภาวะ', p.grp],
-        ['ญาติ', [p.rn, p.rr ? `(${p.rr})` : '', p.rp].filter(Boolean).join(' ')],
-      ]
-    : [['ผู้ป่วย', E.pn(v.p)]];
+  // owner: header lines of the paper form — from the header filled in with this visit; a visit saved without
+  // one takes them from "1. ข้อมูลผู้ป่วย"
+  const own = !!g[HEAD_T];
+  delete g[HEAD_T];
+  const tam = tambonOf(E.cn('HOSP'));
+  const yr = (s: string) => s.replace(/\s*ปี$/, '');
+  const pv: Record<string, string> = p
+    ? {
+        'ชื่อ-สกุล ผู้ป่วย': p.n,
+        อายุ: yr(p.age),
+        บ้านเลขที่: p.hn || '',
+        หมู่: p.mo || '',
+        บ้าน: p.vl || '',
+        โรคที่เป็น: p.dz,
+        อาการปัจจุบัน: p.d,
+        ชื่อผู้ดูแล: p.rn,
+        อายุผู้ดูแล: yr(p.ra || ''),
+        โทรศัพท์: p.rp,
+      }
+    : { 'ชื่อ-สกุล ผู้ป่วย': E.pn(v.p) };
+  const hv = (l: string) => (own ? yr(headAns(r, l)) : pv[l] || '');
+  const types = own ? headAns(r, 'ประเภทการเยี่ยม').split(', ') : [];
+  let [rel, relX] = own ? [headAns(r, 'ความสัมพันธ์กับผู้ป่วย'), ''] : relationOf(p?.rr || '');
+  const oth = RELATIONS[5];
+  if (rel && !RELATIONS.includes(rel) && rel.startsWith(splitBlank(oth)[0].trim()))
+    [rel, relX] = [oth, rel.slice(splitBlank(oth)[0].trim().length).trim()];
+  const F = ({ l, x, u }: { l: string; x: string; u?: string }) => (
+    <span className="phf">
+      <b>{l}</b> <span className="pv">{x || ' '.repeat(10)}</span>
+      {u ? ' ' + u : null}
+    </span>
+  );
+  const ticks = (os: string[], on: (o: string) => boolean, lab = (o: string) => o) =>
+    os.map((o) => (
+      <span key={o} className="phk">
+        <Box on={on(o)} />
+        {lab(o)}
+      </span>
+    ));
   return createPortal(
     <div className="prt" aria-hidden="true">
-      <div className="pt1">
-        {inhome ? 'บันทึกการเยี่ยมบ้าน ตามแนวทาง IN HOME SSS สำหรับผู้ดูแลผู้ป่วยประจำตัว (CG)' : 'บันทึกการเยี่ยมบ้าน'}
+      <div className="pt1">{inhome ? 'บันทึกการเยี่ยมบ้านตามแนวทาง IN HOME SSS สำหรับหมอประจำตัว (CG)' : 'บันทึกการเยี่ยมบ้าน'}</div>
+      <div className="pt2">{`โรงพยาบาลส่งเสริมสุขภาพตำบล${tam} อำเภอเชียงของ จังหวัดเชียงราย`}</div>
+      <div className="phl">
+        <F l="วันที่ติดตามเยี่ยม" x={v.d.split(' · ')[0]} />
+        <b>ประเภทการเยี่ยม</b>
+        {ticks(VISIT_TYPES, (o) => types.includes(o))}
       </div>
-      <div className="pt2">{`วันที่เยี่ยม ${v.d} · บันทึกโดย ${E.cn(v.g)}`}</div>
-      <div className="pin">
-        {info.map(([k, x]) => (
-          <span key={k}>
-            <b>{k}</b> <span className="pv">{x || '-'}</span>
-          </span>
-        ))}
+      <div className="phl">
+        <F l="ชื่อ-สกุล ผู้ป่วย" x={hv('ชื่อ-สกุล ผู้ป่วย')} />
+        <F l="อายุ" x={hv('อายุ')} u="ปี" />
+        <F l="บ้านเลขที่" x={hv('บ้านเลขที่')} />
+        <F l="หมู่" x={hv('หมู่')} />
+        <F l="บ้าน" x={hv('บ้าน')} />
+        <span className="phf">{`ตำบล${tam} อำเภอเชียงของ จังหวัดเชียงราย`}</span>
       </div>
+      <div className="phl">
+        <F l="โรคที่เป็น" x={hv('โรคที่เป็น')} />
+        <F l="อาการปัจจุบัน" x={hv('อาการปัจจุบัน')} />
+      </div>
+      <div className="phl">
+        <F l="ชื่อผู้ดูแล" x={hv('ชื่อผู้ดูแล')} />
+        <F l="อายุ" x={hv('อายุผู้ดูแล')} u="ปี" />
+        <b>ความสัมพันธ์กับผู้ป่วย</b>
+        {ticks(
+          RELATIONS,
+          (o) => o === rel,
+          (o) => (o === oth ? 'อื่นๆ ระบุ' : o),
+        )}
+        <span className="pv">{relX || ' '.repeat(10)}</span>
+        <F l="โทรศัพท์" x={hv('โทรศัพท์')} />
+      </div>
+      <div className="pt7">การประเมินผู้ป่วยจากการเยี่ยมบ้าน</div>{' '}
       <div className="pbx">
         {Object.keys(g).length ? (
           Object.keys(g).map((t) => <Topic key={t} t={t} rows={g[t]} p={p} />)

@@ -23,6 +23,9 @@ import { useApp } from './App';
 import { Btn, Head, msg } from './ui';
 import { INHOME } from '@/lib/domain/inhome';
 import { RecFld, type Vals } from './recfld';
+import { HEAD_PRE, HEAD_T, headFields, headValues } from '@/lib/domain/visithead';
+
+const HEAD = headFields();
 
 const key = (code: string) => 'hv_drf_' + code;
 const readDraft = (code: string): Vals | null => {
@@ -52,8 +55,13 @@ export function RecordPage() {
   if (!p) return null;
   const sp = E.recSpec(p);
   const ids: { id: string; k: string }[] = [];
-  sp.T.forEach((o) =>
-    leaves(o.t.f || [], 'f_' + o.ti).forEach(({ id, f, x }) => {
+  // owner: the header (type of visit, patient, caregiver) comes first in every record form
+  const parts: { t: string; pre: string; f: Field[]; num?: boolean }[] = [
+    ...(sp.T.length ? [{ t: HEAD_T, pre: HEAD_PRE, f: HEAD }] : []),
+    ...sp.T.map((o) => ({ t: o.t.n, pre: 'f_' + o.ti, f: o.t.f || [], num: o.t.n === INHOME })),
+  ];
+  parts.forEach((o) =>
+    leaves(o.f, o.pre).forEach(({ id, f, x }) => {
       ids.push({ id, k: f.k });
       if (x) ids.push({ id: x, k: 'text' }); // typed-in blank of a choice (owner)
       if (f.rw) allRowIds(id, vals[id]).forEach((r) => ids.push({ id: r, k: 'text' })); // per-person rows (owner)
@@ -79,8 +87,8 @@ export function RecordPage() {
     let bad = 0;
     let scoreErr = '';
     const iv: Record<string, boolean> = {};
-    sp.T.forEach((o) =>
-      leaves(o.t.f || [], 'f_' + o.ti).forEach((lf) => {
+    parts.forEach((o) =>
+      leaves(o.f, o.pre).forEach((lf) => {
         const { id, f, x } = lf;
         if (!leafOn(lf, (k) => vals[k])) return; // owner: hidden conditional field
         const raw = cur(id, f.k);
@@ -115,33 +123,36 @@ export function RecordPage() {
       if (x) v = oneShown(v, String(cur(x, 'text')));
       return v || '-';
     };
-    const filled = sp.T.filter((o) => (o.t.f || []).length).map((o) => (
-      <div className="dt cfa" data-extra key={'a' + o.ti}>
-        <small>{o.t.n}</small>
-        {leaves(o.t.f || [], 'f_' + o.ti, o.t.n === INHOME)
-          .filter((lf) => leafOn(lf, (k) => vals[k]))
-          .map(({ id, f, lab, x }) => {
-            const v = shown(f, cur(id, f.k), x, id);
-            return (
-              <div key={id}>
-                <b>{lab}</b>
-                {f.k === 'sign' && v !== '-' ? (
-                  <>
-                    {': '}
-                    <img
-                      alt="ลายเซ็น"
-                      src={v}
-                      style={{ display: 'block', maxWidth: 200, background: '#fff', border: '1px solid var(--bd)', borderRadius: 8 }}
-                    />
-                  </>
-                ) : (
-                  ': ' + v
-                )}
-              </div>
-            );
-          })}
-      </div>
-    ));
+    const headOn = leaves(HEAD, HEAD_PRE).some(({ id, f }) => String(cur(id, f.k)).trim());
+    const filled = parts
+      .filter((o) => o.f.length && (o.pre !== HEAD_PRE || headOn))
+      .map((o) => (
+        <div className="dt cfa" data-extra key={'a' + o.pre}>
+          <small>{o.t}</small>
+          {leaves(o.f, o.pre, o.num)
+            .filter((lf) => leafOn(lf, (k) => vals[k]))
+            .map(({ id, f, lab, x }) => {
+              const v = shown(f, cur(id, f.k), x, id);
+              return (
+                <div key={id}>
+                  <b>{lab}</b>
+                  {f.k === 'sign' && v !== '-' ? (
+                    <>
+                      {': '}
+                      <img
+                        alt="ลายเซ็น"
+                        src={v}
+                        style={{ display: 'block', maxWidth: 200, background: '#fff', border: '1px solid var(--bd)', borderRadius: 8 }}
+                      />
+                    </>
+                  ) : (
+                    ': ' + v
+                  )}
+                </div>
+              );
+            })}
+        </div>
+      ));
     cf(
       'ยืนยันส่งผลการเยี่ยมไหม?',
       <>
@@ -201,6 +212,35 @@ export function RecordPage() {
         <div className="nt" id="drf" hidden={!drf}>
           มีร่างที่บันทึกไว้ (ยังไม่ได้ส่ง)
         </div>
+        {sp.T.length && ready ? (
+          // owner: header of every record form; "ดึงข้อมูลเดิม" fills it from the last saved header, else from
+          // "1. ข้อมูลผู้ป่วย" (not in the prototype: data-extra)
+          <div
+            className="vhd"
+            data-extra
+            style={{ border: '1px solid var(--bd)', borderRadius: 12, padding: '12px 14px', marginBottom: 14 }}
+          >
+            <div className="ac" style={{ justifyContent: 'flex-end', marginBottom: 4 }}>
+              <Btn
+                l="ดึงข้อมูลเดิม"
+                on={() => {
+                  const last = W.V.filter((v) => v.p === p.id && (v.r || []).some((a) => a.t === HEAD_T)).sort((a, b) =>
+                    (b.at || '').localeCompare(a.at || ''),
+                  )[0];
+                  const hv = headValues(p, last?.r);
+                  setVals((o) => {
+                    const n: Vals = {};
+                    Object.keys(o).forEach((k) => !k.startsWith(HEAD_PRE + '_') && (n[k] = o[k]));
+                    return { ...n, ...hv };
+                  });
+                  msg(last ? 'ดึงข้อมูลจากการเยี่ยมครั้งก่อนแล้ว' : 'ดึงข้อมูลจากข้อมูลผู้ป่วยแล้ว');
+                }}
+                s
+              />
+            </div>
+            <RecFld id={HEAD_PRE + '_0'} f={HEAD[0]} vals={vals} set={set} inv={inv} onFile={() => {}} />
+          </div>
+        ) : null}
         {sp.T.length ? (
           sp.T.map((o) => (
             <fieldset key={o.ti}>

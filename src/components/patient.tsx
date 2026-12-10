@@ -84,7 +84,11 @@ function Pcal({ p }: { p: Patient }) {
                 onClick={() => hdayP(d)}
               >
                 {d}
-                {done ? <span className="tn2 ok">ตรวจแล้ว</span> : part ? <span className="tn2 part">{`ตรวจแล้ว ${rc}/${rq} รอบ`}</span> : null}
+                {done ? (
+                  <span className="tn2 ok">ตรวจแล้ว</span>
+                ) : part ? (
+                  <span className="tn2 part">{`ตรวจแล้ว ${rc}/${rq} รอบ`}</span>
+                ) : null}
                 {p.tk
                   .filter((t) => tdays(t, MI).includes(d))
                   .map((t, j) => (
@@ -112,7 +116,9 @@ function Pcal({ p }: { p: Patient }) {
             ))}
           </div>
         ) : (
-          <p className="ex">ช่องขาว = วันที่ต้องไปตรวจ · สีเหลือง = ตรวจแล้วบางรอบ · สีเขียว = ตรวจครบทุกรอบ · แตะวันที่เพื่อดูรายละเอียด</p>
+          <p className="ex">
+            ช่องขาว = วันที่ต้องไปตรวจ · สีเหลือง = ตรวจแล้วบางรอบ · สีเขียว = ตรวจครบทุกรอบ · แตะวันที่เพื่อดูรายละเอียด
+          </p>
         )}
       </div>
     </>
@@ -154,7 +160,11 @@ export function PpopDialog() {
           <Btn l="ปิด" on={close} s />
         </div>
         <div className="nt">
-          {ts.length ? ts.map((t, i) => <div key={i}>{`${t.n} · ${t.s.length} ครั้ง (${TL(t.s)})`}</div>) : <div>ไม่มีหัวข้อที่ต้องตรวจ</div>}
+          {ts.length ? (
+            ts.map((t, i) => <div key={i}>{`${t.n} · ${t.s.length} ครั้ง (${TL(t.s)})`}</div>)
+          ) : (
+            <div>ไม่มีหัวข้อที่ต้องตรวจ</div>
+          )}
         </div>
         <div style={{ marginTop: 12 }}>
           {rd.length ? (
@@ -195,7 +205,26 @@ const FL: [keyof Patient, string][] = [
   ['rn', 'ชื่อญาติ'],
   ['rr', 'ความสัมพันธ์'],
   ['rp', 'เบอร์โทรญาติ'],
+  // owner-requested (PDF header; migration 0012)
+  ['hn', 'บ้านเลขที่'],
+  ['mo', 'หมู่'],
+  ['vl', 'บ้าน'],
+  ['ra', 'อายุผู้ดูแล'],
 ];
+
+/** owner-requested fields (not in the prototype: data-extra) */
+const XF = ({ l, id, v, t = 'text' }: { l: string; id: string; v?: string; t?: string }) => (
+  <label className="f" data-extra>
+    {l}
+    <input id={id} type={t} defaultValue={v || ''} />
+  </label>
+);
+const XD = ({ l, v }: { l: string; v?: string }) => (
+  <div className="dt" data-extra>
+    <small>{l}</small>
+    {v || '-'}
+  </div>
+);
 
 /** hosp.ptd / cg.ptd */
 export function PatientDetail() {
@@ -234,6 +263,10 @@ export function PatientDetail() {
       rn: $v('f9').trim() ? fn('f9') : '',
       rr: $v('f10'),
       rp: $v('f11'),
+      hn: $v('f12').trim(),
+      mo: $v('f13').trim(),
+      vl: $v('f14').trim(),
+      ra: $v('f15').trim(),
     };
     const ch = FL.filter(([k]) => ((p[k] as string) || '') !== nv[k]);
     if (!ch.length) return msg('ไม่มีการเปลี่ยนแปลง');
@@ -331,12 +364,16 @@ export function PatientDetail() {
         />
         <Fv l="โรคประจำตัว" id="f8" v={p.dz} />
         <Fv l="ที่อยู่" id="f3" v={p.ad} />
+        <XF l="บ้านเลขที่" id="f12" v={p.hn} />
+        <XF l="หมู่" id="f13" v={p.mo} />
+        <XF l="บ้าน" id="f14" v={p.vl} />
       </div>
       <h3 style={{ margin: '18px 0 8px' }}>ญาติ/ผู้ดูแล</h3>
       <div className="g3">
         <Fv l="ชื่อญาติ" id="f9" v={p.rn} pf />
         <Fv l="ความสัมพันธ์" id="f10" v={p.rr} />
         <Fv l="เบอร์โทรญาติ" id="f11" v={p.rp} t="tel" />
+        <XF l="อายุผู้ดูแล" id="f15" v={p.ra} t="number" />
       </div>
       <div className="ac" style={{ marginTop: 16 }}>
         <Btn l="บันทึกข้อมูล" on={savePt} />
@@ -361,12 +398,16 @@ export function PatientDetail() {
         <Dv l="กลุ่มระดับภาวะ" v={p.grp ? 'กลุ่ม ' + p.grp : ''} />
         <Dv l="โรคประจำตัว" v={p.dz} />
         <Dv l="ที่อยู่" v={p.ad} />
+        <XD l="บ้านเลขที่" v={p.hn} />
+        <XD l="หมู่" v={p.mo} />
+        <XD l="บ้าน" v={p.vl} />
       </div>
       <h3 style={{ margin: '18px 0 0' }}>ญาติ/ผู้ดูแล</h3>
       <div className="g3">
         <Dv l="ชื่อญาติ" v={p.rn} />
         <Dv l="ความสัมพันธ์" v={p.rr} />
         <Dv l="เบอร์โทรญาติ" v={p.rp} />
+        <XD l="อายุผู้ดูแล" v={p.ra} />
       </div>
     </>
   );

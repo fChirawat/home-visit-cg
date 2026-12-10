@@ -2,6 +2,8 @@
 // (4) repository call. Server actions in src/app/actions.ts are thin wrappers (+ revalidatePath).
 import { z } from 'zod';
 import { INHOME } from '@/lib/domain/inhome';
+import { HEAD_PRE, HEAD_T, headFields } from '@/lib/domain/visithead';
+import type { Leaf } from '@/lib/domain/engine';
 import {
   Engine,
   NUM_RE,
@@ -217,6 +219,11 @@ export const PatientEditIn = z.object({
   rn: z.string(),
   rr: z.string(),
   rp: z.string(),
+  // owner-requested (0012)
+  hn: z.string().default(''),
+  mo: z.string().default(''),
+  vl: z.string().default(''),
+  ra: z.string().default(''),
 });
 export async function updatePatient(R: Repos, me0: ProfileRow | null, code: string, raw: unknown) {
   const me = need(me0, 'hosp');
@@ -234,6 +241,10 @@ export async function updatePatient(R: Repos, me0: ProfileRow | null, code: stri
     relative_name: v.rn,
     relative_relation: v.rr,
     relative_phone: v.rp,
+    house_no: v.hn,
+    moo: v.mo,
+    village: v.vl,
+    caregiver_age: v.ra,
   });
 }
 
@@ -402,8 +413,13 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
   const r: Answer[] = [];
   const ids: string[] = []; // field id of each answer (hidden conditional fields are skipped)
   let bad = 0;
-  sp.T.forEach((o) =>
-    leaves(o.t.f || [], 'f_' + o.ti, o.t.n === INHOME).forEach((lf) => {
+  // owner: the header of every record form (type of visit, patient, caregiver) — saved only when filled in
+  const head: Answer[] = [],
+    headIds: string[] = [];
+  const parts: [string, Leaf[], Answer[], string[]][] = [[HEAD_T, leaves(headFields(), HEAD_PRE), head, headIds]];
+  sp.T.forEach((o) => parts.push([o.t.n, leaves(o.t.f || [], 'f_' + o.ti, o.t.n === INHOME), r, ids]));
+  parts.forEach(([tn, lfs, out, outIds]) =>
+    lfs.forEach((lf) => {
       const { id, f, lab, x, calc } = lf;
       // owner: a conditional sub-field whose condition is not met is neither checked nor saved
       if (!leafOn(lf, (k) => values[k])) return;
@@ -421,10 +437,14 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
       let v = f.k === 'check' ? (raw ? 'ทำแล้ว' : 'ไม่ได้ทำ') : String(raw ?? '').trim();
       if (f.k === 'num') v = f.rw ? rowsShown(f, id, v, (k) => values[k]) : numShown(f, v);
       if (x) v = oneShown(v, xv);
-      r.push({ t: o.t.n, l: lab, k: f.k, v: v || '-' });
-      ids.push(id);
+      out.push({ t: tn, l: lab, k: f.k, v: v || '-' });
+      outIds.push(id);
     }),
   );
+  if (head.some((a) => a.v !== '-')) {
+    r.unshift(...head);
+    ids.unshift(...headIds);
+  }
   return { sp, r, bad, ids };
 }
 

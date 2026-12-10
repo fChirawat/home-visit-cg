@@ -42,6 +42,10 @@ export function patientToRef(p: PatientRow, cgCode: (id: string | null) => strin
     rr: p.relative_relation,
     rp: p.relative_phone,
     d: p.symptom,
+    ...(p.house_no ? { hn: p.house_no } : {}),
+    ...(p.moo ? { mo: p.moo } : {}),
+    ...(p.village ? { vl: p.village } : {}),
+    ...(p.caregiver_age ? { ra: p.caregiver_age } : {}),
     g: p.assignee_type === 'hosp' ? 'HOSP' : p.assignee_type === 'cg' ? cgCode(p.assigned_cg_id) : '',
     tk,
     ...(p.assignee_type === 'cg' && p.assigned_at ? { asAt: new Date(p.assigned_at).toISOString() } : {}),
@@ -112,7 +116,8 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
     me.role === 'cg' ? R.notifications.releases(me.id) : Promise.resolve([]),
   ]);
   base.readIds = readIds;
-  if (me.role === 'cg') base.RL = rel.map((r) => ({ id: r.id, n: r.patient_name, to: r.to_name, at: new Date(r.created_at).toISOString() }));
+  if (me.role === 'cg')
+    base.RL = rel.map((r) => ({ id: r.id, n: r.patient_name, to: r.to_name, at: new Date(r.created_at).toISOString() }));
   base.PT = pts.map((p) =>
     patientToRef(
       p,

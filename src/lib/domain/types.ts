@@ -45,6 +45,11 @@ export type Patient = {
   rr: string;
   rp: string;
   d: string; // symptom
+  // owner-requested (migration 0012, PDF header): house number, หมู่, village name, caregiver's age — only when set
+  hn?: string;
+  mo?: string;
+  vl?: string;
+  ra?: string;
   g: string; // 'CG6911001' | 'HOSP' | ''
   tk: Topic[];
   asAt?: string; // owner-requested CG notification: when the current CG was assigned (ISO), if known
