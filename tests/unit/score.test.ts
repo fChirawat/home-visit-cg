@@ -102,8 +102,8 @@ describe('numbered IN HOME SSS labels (owner)', () => {
       { l: 'ภาวะโภชนาการ', k: 'text', rq: 0, sub: [{ l: 'น้ำหนัก', k: 'num', rq: 0 }] },
     ];
     expect(leaves(fs, 'f_0', true).map((x) => [x.id, x.lab])).toEqual([
-      ['f_0_0', 'ข้อ 1. การเคลื่อนไหวร่างกาย'],
-      ['f_0_1_0', 'ข้อ 2. ภาวะโภชนาการ · น้ำหนัก'],
+      ['f_0_0', '1. การเคลื่อนไหวร่างกาย'], // owner: saved without the word "ข้อ"
+      ['f_0_1_0', '2. ภาวะโภชนาการ · น้ำหนัก'],
     ]);
     expect(leaves(fs, 'f_0').map((x) => x.lab)).toEqual(['การเคลื่อนไหวร่างกาย', 'ภาวะโภชนาการ · น้ำหนัก']);
   });
@@ -132,6 +132,15 @@ describe('IN HOME SSS visit detail grouping (owner)', () => {
     ];
     expect(numbered(rows)).toBe(true);
     expect(numbered([{ l: 'ชีพจร' }])).toBe(false);
+    // owner: visits saved now carry no "ข้อ" — grouped the same way
+    const now = rows.map((a) => ({ ...a, l: a.l.replace(/^ข้อ /, '') }));
+    expect(numbered(now)).toBe(true);
+    expect(groupNumbered(now).map((it) => [it.h, it.r.length])).toEqual([
+      ['1. การเคลื่อนไหวร่างกาย (Immobility impairment)', 1],
+      ['2. ภาวะโภชนาการ (Nutrition)', 2],
+      ['3. สภาวะแวดล้อมทั่วไปของบ้าน (Housing)', 1],
+      ['7. ความปลอดภัย (Safety)', 1],
+    ]);
     expect(groupNumbered(rows)).toEqual([
       { h: 'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment)', r: [{ l: '', v: '12 คะแนน' }] },
       {

@@ -50,6 +50,8 @@ export type Patient = {
   mo?: string;
   vl?: string;
   ra?: string;
+  /** owner request: house position picked on the map, "lat, lng" (migration 0013) */
+  lc?: string;
   g: string; // 'CG6911001' | 'HOSP' | ''
   tk: Topic[];
   asAt?: string; // owner-requested CG notification: when the current CG was assigned (ISO), if known

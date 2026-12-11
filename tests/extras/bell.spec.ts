@@ -120,7 +120,6 @@ test('hosp: a visit a CG sends after everything was read raises the badge again'
       await inp.fill('36');
   }
   await expect(c.page.locator('#bsend')).toBeVisible();
-  await c.page.getByRole('button', { name: 'บันทึก (ยังไม่ส่ง)', exact: true }).click();
   await c.page.locator('#bsend').click();
   await c.page.locator('.dlg').getByRole('button', { name: 'ยืนยันส่ง', exact: true }).click();
   await toast(c.page, 'ส่งผลการเยี่ยมเรียบร้อย');

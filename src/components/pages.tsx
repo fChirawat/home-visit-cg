@@ -3,6 +3,7 @@ import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import { shortDate } from '@/lib/format/thai';
 import type { Visit } from '@/lib/domain/types';
 import { groupNumbered, numbered } from '@/lib/domain/engine';
+import { HEAD_T, headAns } from '@/lib/domain/visithead';
 import { changeCaretaker, createCg, createFacility, createPatient, sendCgPasswordLink, setCgPassword, updateCg } from '@/app/actions';
 import { useApp } from './App';
 import { $v, Btn, Chip, ChipL, Fl, Head, Li, PwFields, RQ, St, Ta, Tbl, fn, msg } from './ui';
@@ -963,6 +964,62 @@ function InhomeAnswers({ t, rows }: { t: string; rows: Ans[] }) {
   );
 }
 
+/** owner: the visit header reads as two boxes — ผู้ป่วย and ผู้ดูแล — with the type of visit as tags on top */
+function HeadAnswers({ rows }: { rows: Ans[] }) {
+  const a = (l: string) => headAns(rows, l);
+  const addr = [
+    ['บ้านเลขที่', a('บ้านเลขที่')],
+    ['หมู่', a('หมู่')],
+    ['', a('บ้าน')],
+  ]
+    .filter(([, s]) => s)
+    .map(([l, s]) => (l ? l + ' ' + s : s))
+    .join(' ');
+  const box = (h: string, rs: [string, string][]) => {
+    const on = rs.filter(([, s]) => s);
+    return on.length ? (
+      <div className="vhc">
+        <h4>{h}</h4>
+        {on.map(([l, s]) => (
+          <div className="vhr" key={l}>
+            <span>{l}</span>
+            <b>{s}</b>
+          </div>
+        ))}
+      </div>
+    ) : null;
+  };
+  const types = a('ประเภทการเยี่ยม').split(', ').filter(Boolean);
+  return (
+    <div className="dt vhd" data-extra>
+      <small>{HEAD_T}</small>
+      {types.length ? (
+        <div className="vht">
+          <span>ประเภทการเยี่ยม</span>
+          {types.map((s) => (
+            <i key={s}>{s}</i>
+          ))}
+        </div>
+      ) : null}
+      <div className="vhg">
+        {box('ผู้ป่วย', [
+          ['ชื่อ-สกุล', a('ชื่อ-สกุล ผู้ป่วย')],
+          ['อายุ', a('อายุ')],
+          ['ที่อยู่', addr],
+          ['โรคที่เป็น', a('โรคที่เป็น')],
+          ['อาการปัจจุบัน', a('อาการปัจจุบัน')],
+        ])}
+        {box('ผู้ดูแล', [
+          ['ชื่อ-สกุล', a('ชื่อผู้ดูแล')],
+          ['อายุ', a('อายุผู้ดูแล')],
+          ['ความสัมพันธ์', a('ความสัมพันธ์กับผู้ป่วย')],
+          ['โทรศัพท์', a('โทรศัพท์')],
+        ])}
+      </div>
+    </div>
+  );
+}
+
 export function VisitView({ v }: { v: Visit }) {
   const { E } = useApp();
   if (!v.r)
@@ -1017,7 +1074,9 @@ export function VisitView({ v }: { v: Visit }) {
       </div>
       {ks.length ? (
         ks.map((t) =>
-          numbered(g[t]) ? (
+          t === HEAD_T ? (
+            <HeadAnswers key={t} rows={g[t]} />
+          ) : numbered(g[t]) ? (
             <InhomeAnswers key={t} t={t} rows={g[t]} />
           ) : (
             <div className="dt" key={t}>

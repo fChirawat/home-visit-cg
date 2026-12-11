@@ -17,17 +17,24 @@ import {
   scoreMsg,
 } from '@/lib/domain/engine';
 import { RN } from '@/lib/format/thai';
-import type { Field } from '@/lib/domain/types';
+import type { Field, Visit } from '@/lib/domain/types';
 import { submitVisit, uploadVisitFile } from '@/app/actions';
 import { useApp } from './App';
 import { Btn, Head, msg } from './ui';
 import { INHOME } from '@/lib/domain/inhome';
 import { RecFld, type Vals } from './recfld';
+import { ConfirmSummary, buildBlocks } from './recconfirm';
+import { shortDate } from '@/lib/format/thai';
 import { HEAD_G, HEAD_PRE, HEAD_T, headFields, headValues } from '@/lib/domain/visithead';
 
 const HEAD = headFields();
 
 const key = (code: string) => 'hv_drf_' + code;
+/** owner-requested behaviour is off in the prototype comparison (data-noextra), which keeps the prototype's flow */
+const extrasOn = () => typeof document !== 'undefined' && !document.documentElement.hasAttribute('data-noextra');
+/** answers of the patient's last visit that has a saved header */
+const lastHead = (V: Visit[], code: string) =>
+  V.filter((v) => v.p === code && (v.r || []).some((a) => a.t === HEAD_T)).sort((a, b) => (b.at || '').localeCompare(a.at || ''))[0]?.r;
 const readDraft = (code: string): Vals | null => {
   try {
     const s = sessionStorage.getItem(key(code));
@@ -50,10 +57,25 @@ export function RecordPage() {
     if (!x) return;
     const d = readDraft(x);
     setDrf(d);
-    setVals(d ? { ...d } : {});
+    let v: Vals = d ? { ...d } : {};
+    // owner: the header is filled in on opening (last saved header, else "1. ข้อมูลผู้ป่วย") — no button to press
+    const pt = W.PT.find((z) => z.id === x);
+    if (!d && pt && extrasOn()) v = { ...headValues(pt, lastHead(W.V, x)), ...v };
+    setVals(v);
     setSt(0);
     setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [x]);
+  // owner: no "บันทึก (ยังไม่ส่ง)" to press — every change is kept as the draft right away
+  useEffect(() => {
+    if (!ready || !x || !extrasOn()) return;
+    try {
+      sessionStorage.setItem(key(x), JSON.stringify(vals));
+    } catch {
+      /* storage unavailable: keep in memory */
+    }
+    setDrf(vals);
+  }, [vals, ready, x]);
   if (!p) return null;
   const sp = E.recSpec(p);
   const ids: { id: string; k: string }[] = [];
@@ -79,7 +101,7 @@ export function RecordPage() {
     const pre = 'f_' + o.ti;
     if (o.t.n === INHOME && (o.t.f || []).length)
       (o.t.f || []).forEach((f, fi) =>
-        steps.push({ t: `ข้อ ${fi + 1}. ${f.l}`, has: (id) => id === `${pre}_${fi}` || id.startsWith(`${pre}_${fi}_`) }),
+        steps.push({ t: `${fi + 1}. ${f.l}`, has: (id) => id === `${pre}_${fi}` || id.startsWith(`${pre}_${fi}_`) }),
       );
     else steps.push({ t: o.t.n, has: (id) => id.startsWith(pre + '_') });
   });
@@ -194,28 +216,52 @@ export function RecordPage() {
             })}
         </div>
       ));
+    // owner request: an easier summary — box on top, one open block per item (app only; the prototype keeps the list)
+    const easy = extrasOn() ? (
+      <ConfirmSummary
+        top={[
+          ['ผู้ป่วย', E.pn(p.id)],
+          ['รอบ', (sp.c ? RN[sp.c] + ' · ' : '') + shortDate(E.TY, E.TM, E.TD)],
+          ['หัวข้อที่บันทึก', `${sp.T.length} หัวข้อ`],
+          [
+            'สถานะหลังส่ง',
+            <span className="cfok" key="s">
+              ✓ ตรวจแล้ว
+            </span>,
+          ],
+        ]}
+        blocks={buildBlocks(
+          parts,
+          (k) => vals[k],
+          ({ id, f, x }) => shown(f, cur(id, f.k), x, id),
+          headOn,
+        )}
+      />
+    ) : null;
     cf(
       'ยืนยันส่งผลการเยี่ยมไหม?',
-      <>
-        <div className="dt">
-          <small>ผู้ป่วย</small>
-          {E.pn(p.id) + (sp.c ? ' · รอบ' + RN[sp.c] : '')}
-        </div>
-        <div className="dt">
-          <small>หัวข้อที่บันทึก</small>
-          {`${sp.T.length} หัวข้อ`}
-        </div>
-        {filled.length ? (
-          <p className="ex" data-extra style={{ margin: '8px 0 0' }}>
-            ข้อมูลที่กรอก
-          </p>
-        ) : null}
-        {filled}
-        <div className="dt">
-          <small>สถานะจะเปลี่ยนเป็น</small>
-          <b>ตรวจแล้ว</b>
-        </div>
-      </>,
+      easy || (
+        <>
+          <div className="dt">
+            <small>ผู้ป่วย</small>
+            {E.pn(p.id) + (sp.c ? ' · รอบ' + RN[sp.c] : '')}
+          </div>
+          <div className="dt">
+            <small>หัวข้อที่บันทึก</small>
+            {`${sp.T.length} หัวข้อ`}
+          </div>
+          {filled.length ? (
+            <p className="ex" data-extra style={{ margin: '8px 0 0' }}>
+              ข้อมูลที่กรอก
+            </p>
+          ) : null}
+          {filled}
+          <div className="dt">
+            <small>สถานะจะเปลี่ยนเป็น</small>
+            <b>ตรวจแล้ว</b>
+          </div>
+        </>
+      ),
       'ยืนยันส่ง',
       async () => {
         const paths: Record<string, string> = {};
@@ -254,33 +300,15 @@ export function RecordPage() {
           มีร่างที่บันทึกไว้ (ยังไม่ได้ส่ง)
         </div>
         {sp.T.length && ready ? (
-          // owner: header of every record form; "ดึงข้อมูลเดิม" fills it from the last saved header, else from
-          // "1. ข้อมูลผู้ป่วย" (not in the prototype: data-extra)
+          // owner: header of every record form, filled in on opening from the last saved header, else from
+          // "1. ข้อมูลผู้ป่วย"; choices side by side (not in the prototype: data-extra)
           <div
             className="vhd"
             data-extra
             data-rs={rs(HEAD_PRE + '_0_0')}
             style={{ border: '1px solid var(--bd)', borderRadius: 12, padding: '12px 14px', marginBottom: 14 }}
           >
-            <div className="ac" style={{ justifyContent: 'flex-end', marginBottom: 4 }}>
-              <Btn
-                l="ดึงข้อมูลเดิม"
-                on={() => {
-                  const last = W.V.filter((v) => v.p === p.id && (v.r || []).some((a) => a.t === HEAD_T)).sort((a, b) =>
-                    (b.at || '').localeCompare(a.at || ''),
-                  )[0];
-                  const hv = headValues(p, last?.r);
-                  setVals((o) => {
-                    const n: Vals = {};
-                    Object.keys(o).forEach((k) => !k.startsWith(HEAD_PRE + '_') && (n[k] = o[k]));
-                    return { ...n, ...hv };
-                  });
-                  msg(last ? 'ดึงข้อมูลจากการเยี่ยมครั้งก่อนแล้ว' : 'ดึงข้อมูลจากข้อมูลผู้ป่วยแล้ว');
-                }}
-                s
-              />
-            </div>
-            <RecFld id={HEAD_PRE + '_0'} f={HEAD[0]} vals={vals} set={set} inv={inv} onFile={() => {}} />
+            <RecFld inline id={HEAD_PRE + '_0'} f={HEAD[0]} vals={vals} set={set} inv={inv} onFile={() => {}} />
           </div>
         ) : null}
         {sp.T.length ? (
@@ -343,7 +371,7 @@ export function RecordPage() {
           <button className="btn" id="bsend" onClick={saveRec} disabled={!ok}>
             ส่งผลการเยี่ยม
           </button>
-          <Btn l="บันทึก (ยังไม่ส่ง)" on={saveDraft} s />
+          <Btn l="บันทึก (ยังไม่ส่ง)" on={saveDraft} s id="bdraft" />
         </div>
         <small className="ex" id="shint" hidden={ok}>
           กด “บันทึก (ยังไม่ส่ง)” ก่อน จึงจะส่งได้ (ถ้าแก้ข้อมูลหลังบันทึก ต้องบันทึกใหม่)

@@ -1,5 +1,5 @@
 // Owner request: every record form starts with a header (type of visit, patient, address, disease, caregiver) with a
-// "ดึงข้อมูลเดิม" button; the patient page holds บ้านเลขที่ / หมู่ / บ้าน / อายุผู้ดูแล; the PDF prints the paper header.
+// header filled in on opening; the patient page holds บ้านเลขที่ / หมู่ / บ้าน / อายุผู้ดูแล; the PDF prints the paper header.
 import { expect, test } from '@playwright/test';
 import { click, dlg, login, nav, start, toast } from '../e2e/driver';
 
@@ -33,15 +33,26 @@ test('record form header: pull from the patient, tick the type of visit, saved a
   const hd = page.locator('.vhd');
   await expect(hd).toBeVisible();
   await expect(hd).toContainText('ประเภทการเยี่ยม');
-  await expect(hd.locator('input[type=checkbox]')).toHaveCount(6);
-  await click(hd, 'ดึงข้อมูลเดิม');
-  await toast(page, 'ดึงข้อมูลจากข้อมูลผู้ป่วยแล้ว');
+  // owner: one choice only — 6 radio buttons, no checkboxes
+  await expect(hd.locator('input[type=radio][name="o_f_h_0_0"]')).toHaveCount(6);
+  await expect(hd.locator('input[type=checkbox]')).toHaveCount(0);
+  // owner: filled in on opening (no button), choices side by side
+  await expect(hd.getByRole('button', { name: 'ดึงข้อมูลเดิม' })).toHaveCount(0);
+  await expect(hd.locator('.orow')).toHaveCount(2);
   await expect(page.locator('#f_h_0_1')).toHaveValue('นายคำปัน สุขใจ');
   await expect(page.locator('#f_h_0_3')).toHaveValue('45');
   await expect(page.locator('#f_h_0_4')).toHaveValue('7');
   await expect(page.locator('#f_h_0_5')).toHaveValue('บ้านดอนมหาวัน');
   await expect(page.locator('#f_h_0_9')).toHaveValue('62');
-  await hd.locator('input[type=checkbox][value="ผู้สูงอายุติดบ้าน"]').check();
+  // owner: ประเภทการเยี่ยม takes one choice only
+  await expect(hd.locator('input[type=checkbox][value="ผู้สูงอายุติดบ้าน"]')).toHaveCount(0);
+  await hd.locator('input[type=radio][value="ผู้พิการ"]').check();
+  await hd.locator('input[type=radio][value="ผู้สูงอายุติดบ้าน"]').check();
+  await expect(hd.locator('input[type=radio][value="ผู้พิการ"]')).not.toBeChecked();
+  // owner: 3 choices per row
+  const ys = await hd.locator('input[name="o_f_h_0_0"]').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(ys).size).toBe(2);
+  expect(ys[0]).toBe(ys[2]);
   // owner: one step at a time — the header, then the topic; send only at the last step
   const bar = page.locator('.rsb');
   await expect(bar).toContainText('ขั้นที่ 1 จาก 2 · ข้อมูลผู้ป่วยและผู้ดูแล');
@@ -58,15 +69,24 @@ test('record form header: pull from the patient, tick the type of visit, saved a
     ['#f_0_3', '36.4'],
   ])
     await page.fill(id, v);
-  await click(page.locator('.body'), 'บันทึก (ยังไม่ส่ง)');
+  // owner: no draft button — kept automatically
+  await expect(page.getByRole('button', { name: 'บันทึก (ยังไม่ส่ง)', exact: true })).toBeHidden();
+  await expect(page.locator('#bsend')).toBeEnabled();
   await page.locator('#bsend').click();
-  await expect(dlg(page)).toContainText('ข้อมูลการเยี่ยม');
+  await expect(dlg(page).locator('details.cfb summary').first()).toContainText('ข้อมูลผู้ป่วยและผู้ดูแล');
   await click(dlg(page), 'ยืนยันส่ง');
   await toast(page, 'ส่งผลการเยี่ยมเรียบร้อย');
   // the saved visit shows the header; the PDF ticks the chosen type
   const latest = page.locator('.card', { has: page.locator('h2', { hasText: 'บันทึกล่าสุด' }) });
   await latest.locator('.dt').first().locator('a', { hasText: 'ดูบันทึก' }).click();
   await expect(page.locator('.body')).toContainText('ผู้สูงอายุติดบ้าน');
+  // owner: two boxes ผู้ป่วย / ผู้ดูแล, the type as a tag, no repeated "ข้อมูลผู้ป่วยและผู้ดูแล ·"
+  const vh = page.locator('.vhd');
+  await expect(vh.locator('.vht i')).toHaveText(['ผู้สูงอายุติดบ้าน']);
+  await expect(vh.locator('.vhc h4')).toHaveText(['ผู้ป่วย', 'ผู้ดูแล']);
+  await expect(vh.locator('.vhc').first().locator('.vhr', { hasText: 'ชื่อ-สกุล' }).locator('b')).toHaveText('นายคำปัน สุขใจ');
+  await expect(vh.locator('.vhc').first().locator('.vhr', { hasText: 'ที่อยู่' }).locator('b')).toContainText('บ้านดอนมหาวัน');
+  await expect(vh).not.toContainText('ข้อมูลผู้ป่วยและผู้ดูแล ·');
   await page.emulateMedia({ media: 'print' });
   const l = page.locator('.prt .phl');
   await expect(l.nth(0).locator('.pck.on')).toHaveCount(1);

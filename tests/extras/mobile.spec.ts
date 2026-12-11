@@ -45,7 +45,12 @@ test('phone: นัดเยี่ยมวันนี้ rows are cards (no he
   await page.goto('/hosp');
   await page.locator('.hpg').first().waitFor();
   await expect(page.locator('.hpg tr:has(th)').first()).toBeHidden();
-  expect(await page.locator('.hpg tr').nth(1).evaluate((r) => getComputedStyle(r).display)).toBe('grid');
+  expect(
+    await page
+      .locator('.hpg tr')
+      .nth(1)
+      .evaluate((r) => getComputedStyle(r).display),
+  ).toBe('grid');
   await noSideways(page);
   await page.goto('/hosp/patients/PT001');
   await page.getByRole('button', { name: 'เปลี่ยนผู้ดูแล', exact: true }).click();

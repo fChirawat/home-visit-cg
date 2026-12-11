@@ -34,6 +34,7 @@ export type PatientRow = {
   moo?: string;
   village?: string;
   caregiver_age?: string;
+  home_loc?: string; // owner request (migration 0013): "lat, lng" picked on the map
   assignee_type: 'cg' | 'hosp' | null;
   assigned_cg_id: string | null;
   assigned_at?: string | null; // owner-requested CG notification (migration 0008): when the current CG was assigned
@@ -104,6 +105,7 @@ export type PatientPatch = Partial<
     | 'moo'
     | 'village'
     | 'caregiver_age'
+    | 'home_loc'
     | 'assignee_type'
     | 'assigned_cg_id'
     | 'assigned_at'

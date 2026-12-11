@@ -16,7 +16,10 @@ async function formLogin(p: Page, id: string, pw: string) {
   await p.press('#l2', 'Enter');
 }
 
-test('edit CG: validation keeps what was typed, no-change toast, save name / e-mail / phone, new e-mail logs in', async ({ browser, baseURL }) => {
+test('edit CG: validation keeps what was typed, no-change toast, save name / e-mail / phone, new e-mail logs in', async ({
+  browser,
+  baseURL,
+}) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');
   await nav(page, 'บัญชี CG');
@@ -64,7 +67,10 @@ test('edit CG: validation keeps what was typed, no-change toast, save name / e-m
   await ctx.close();
 });
 
-test('reset CG password: hosp types a new one (min length, must match, show toggle); old stops working, new signs in', async ({ browser, baseURL }) => {
+test('reset CG password: hosp types a new one (min length, must match, show toggle); old stops working, new signs in', async ({
+  browser,
+  baseURL,
+}) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');
   await nav(page, 'บัญชี CG');
@@ -108,7 +114,9 @@ test('new CG account: phone + initial password typed by hosp; the CG signs in ri
   await nav(page, 'บัญชี CG');
   await click(body(page), 'เพิ่มบัญชี CG');
   // visible text only (the prototype's wording stays in the DOM as a hidden [data-ref] span)
-  expect((await page.locator('.nt').innerText()).trim()).toBe('รหัสถัดไป: CG6911004 (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) CG เข้าสู่ระบบด้วยอีเมลหรือรหัส CG และรหัสผ่านเริ่มต้นนี้');
+  expect((await page.locator('.nt').innerText()).trim()).toBe(
+    'รหัสถัดไป: CG6911004 (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) CG เข้าสู่ระบบด้วยอีเมลหรือรหัส CG และรหัสผ่านเริ่มต้นนี้',
+  );
   await page.selectOption('#c1p', 'นาย');
   await page.fill('#c1', 'ทดสอบ เบอร์');
   await page.fill('#c2', 'phone@example.com');
@@ -153,7 +161,10 @@ async function setPw(p: Page, pw: string) {
   await click(p.locator('.lg'), 'บันทึกรหัสผ่าน');
 }
 
-test('send set-password link by e-mail: CG opens it, sets own password (validated), link is one-time, signs in', async ({ browser, baseURL }) => {
+test('send set-password link by e-mail: CG opens it, sets own password (validated), link is one-time, signs in', async ({
+  browser,
+  baseURL,
+}) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');
   await nav(page, 'บัญชี CG');
@@ -199,14 +210,19 @@ test('send set-password link by e-mail: CG opens it, sets own password (validate
   await c.close();
 });
 
-test('new CG by invitation e-mail: no password field, prototype toast, CG sets the password from the link', async ({ browser, baseURL }) => {
+test('new CG by invitation e-mail: no password field, prototype toast, CG sets the password from the link', async ({
+  browser,
+  baseURL,
+}) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');
   await nav(page, 'บัญชี CG');
   await click(body(page), 'เพิ่มบัญชี CG');
   await click(body(page), 'ส่งอีเมลให้ CG ตั้งเอง');
   await expect(page.locator('#c4')).toHaveCount(0);
-  expect((await page.locator('.nt').innerText()).trim()).toBe('รหัสถัดไป: CG6911004 (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง');
+  expect((await page.locator('.nt').innerText()).trim()).toBe(
+    'รหัสถัดไป: CG6911004 (CG + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ 3 หลัก) ระบบจะส่งอีเมลให้ CG ตั้งรหัสผ่านเอง',
+  );
   await page.selectOption('#c1p', 'นาง');
   await page.fill('#c1', 'เชิญ ทางเมล');
   await page.fill('#c2', 'not-an-email');

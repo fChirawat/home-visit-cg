@@ -46,6 +46,7 @@ export function patientToRef(p: PatientRow, cgCode: (id: string | null) => strin
     ...(p.moo ? { mo: p.moo } : {}),
     ...(p.village ? { vl: p.village } : {}),
     ...(p.caregiver_age ? { ra: p.caregiver_age } : {}),
+    ...(p.home_loc ? { lc: p.home_loc } : {}),
     g: p.assignee_type === 'hosp' ? 'HOSP' : p.assignee_type === 'cg' ? cgCode(p.assigned_cg_id) : '',
     tk,
     ...(p.assignee_type === 'cg' && p.assigned_at ? { asAt: new Date(p.assigned_at).toISOString() } : {}),

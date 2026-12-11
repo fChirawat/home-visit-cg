@@ -41,7 +41,9 @@ describe('record-form header (owner)', () => {
       a('บ้านเลขที่', '-'),
       a('ความสัมพันธ์กับผู้ป่วย', 'อื่นๆ ระบุ เพื่อนบ้าน'),
     ]);
-    expect(v).toEqual({ f_h_0_0: 'ผู้พิการ, ผู้ป่วยเรื้อรัง', f_h_0_2: '69', f_h_0_10: 'อื่นๆ ระบุ …', f_h_0_10_x: 'เพื่อนบ้าน' });
+    // owner: ประเภทการเยี่ยม is one choice now — an older header with two types is not carried over
+    expect(v).toEqual({ f_h_0_2: '69', f_h_0_10: 'อื่นๆ ระบุ …', f_h_0_10_x: 'เพื่อนบ้าน' });
+    expect(headValues(p, [a('ประเภทการเยี่ยม', 'ผู้พิการ')])).toEqual({ f_h_0_0: 'ผู้พิการ' });
   });
   it('maps the free-text relationship and the ตำบล', () => {
     expect(relationOf('แม่')).toEqual(['บิดา/มารดา', '']);

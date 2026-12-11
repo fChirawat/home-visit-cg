@@ -16,21 +16,40 @@ for (const width of [1100, 390]) {
     await page.fill('#f_0_3', '36.5');
     await click(body(page), 'ถัดไป');
     await page.locator('#f_1_0').check();
-    await click(body(page), 'บันทึก (ยังไม่ส่ง)');
+    // owner: no draft button — the draft is kept automatically, so send works right away
+    await expect(page.getByRole('button', { name: 'บันทึก (ยังไม่ส่ง)', exact: true })).toBeHidden();
     await page.locator('#bsend').click();
     const D = dlg(page);
     await expect(D.locator('h3')).toHaveText('ยืนยันส่งผลการเยี่ยมไหม?');
-    await expect(D).toContainText('ข้อมูลที่กรอก');
-    const a = D.locator('.cfa');
-    await expect(a).toHaveCount(2);
-    await expect(a.nth(0)).toContainText('ความดันตัวบน: 120 mmHg');
-    await expect(a.nth(0)).toContainText('ความดันตัวล่าง: 80 mmHg');
-    await expect(a.nth(0)).toContainText('ชีพจร: 72 ครั้ง/นาที');
-    await expect(a.nth(0)).toContainText('อุณหภูมิ: 36.5 °C');
-    await expect(a.nth(1).locator('small')).toHaveText('ดูแลการรับประทานยา');
-    await expect(a.nth(1)).toContainText('ดูแลการรับประทานยา: ทำแล้ว');
-    // the list sits between the topic count and the status line
-    await expect(D).toContainText(/หัวข้อที่บันทึก\s*2 หัวข้อ\s*ข้อมูลที่กรอก[\s\S]*สถานะจะเปลี่ยนเป็น\s*ตรวจแล้ว/);
+    // owner: summary box on top
+    const s = D.locator('.cfs');
+    await expect(s).toContainText(/ผู้ป่วย\s*นางบัวคำ แสงดี/);
+    await expect(s).toContainText(/รอบ\s*เช้า · 1 ธ\.ค\. 2569/);
+    await expect(s).toContainText(/หัวข้อที่บันทึก\s*2 หัวข้อ/);
+    await expect(s).toContainText(/สถานะหลังส่ง\s*✓ ตรวจแล้ว/);
+    // then one open block per part, a two-column table inside; the header (filled in on opening) first
+    const b = D.locator('details.cfb');
+    await expect(b).toHaveCount(3);
+    await expect(b.nth(0).locator('summary > span')).toHaveText('ข้อมูลผู้ป่วยและผู้ดูแล');
+    for (let i = 0; i < 3; i++) await expect(b.nth(i)).toHaveAttribute('open', '');
+    const cell = (i: number, l: string) =>
+      b
+        .nth(i)
+        .locator('tr', { has: page.locator('td', { hasText: new RegExp('^' + l + '$') }) })
+        .locator('td')
+        .nth(1);
+    await expect(cell(0, 'ชื่อ-สกุล ผู้ป่วย')).toHaveText('นางบัวคำ แสงดี');
+    await expect(b.nth(1).locator('summary > span')).toHaveText('วัดความดัน ชีพจร อุณหภูมิ');
+    // the two blood-pressure values on one line
+    await expect(cell(1, 'ความดัน')).toHaveText('120/80 mmHg');
+    await expect(cell(1, 'ชีพจร')).toHaveText('72 ครั้ง/นาที');
+    await expect(cell(1, 'อุณหภูมิ')).toHaveText('36.5 °C');
+    await expect(b.nth(1).locator('summary small')).toHaveText('3 ช่อง');
+    await expect(b.nth(2).locator('summary > span')).toHaveText('ดูแลการรับประทานยา');
+    await expect(cell(2, 'ดูแลการรับประทานยา')).toHaveText('ทำแล้ว');
+    // a block folds when its heading is tapped
+    await b.nth(1).locator('summary').click();
+    await expect(b.nth(1)).not.toHaveAttribute('open', '');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     await click(D, 'ยกเลิก');
     await expect(page.locator('.mod')).toHaveCount(0);

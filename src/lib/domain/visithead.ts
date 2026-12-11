@@ -21,7 +21,7 @@ export const RELATIONS = ['บิดา/มารดา', 'สามี/ภร�
 
 const t = (l: string, ln?: 1): Field => ({ l, k: 'text', rq: 0, ...(ln ? { ln } : {}) });
 const SUB: Field[] = [
-  { l: 'ประเภทการเยี่ยม', k: 'many', rq: 0, o: VISIT_TYPES }, // 0
+  { l: 'ประเภทการเยี่ยม', k: 'one', rq: 0, o: VISIT_TYPES }, // 0 — owner: one choice only
   t('ชื่อ-สกุล ผู้ป่วย'), // 1
   { l: 'อายุ', k: 'num', rq: 0, u: 'ปี', ln: 1 }, // 2
   t('บ้านเลขที่'), // 3

@@ -224,6 +224,11 @@ export const PatientEditIn = z.object({
   mo: z.string().default(''),
   vl: z.string().default(''),
   ra: z.string().default(''),
+  // owner request (0013): house position "lat, lng" or empty
+  lc: z
+    .string()
+    .regex(/^(-?\d{1,3}\.\d+, -?\d{1,3}\.\d+)?$/)
+    .default(''),
 });
 export async function updatePatient(R: Repos, me0: ProfileRow | null, code: string, raw: unknown) {
   const me = need(me0, 'hosp');
@@ -245,6 +250,7 @@ export async function updatePatient(R: Repos, me0: ProfileRow | null, code: stri
     moo: v.mo,
     village: v.vl,
     caregiver_age: v.ra,
+    home_loc: v.lc,
   });
 }
 

@@ -98,6 +98,13 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
           if (Object.keys(rest).length) must(await db.from('patients').update(rest).eq('id', id).select('id'));
           return;
         }
+        // migration 0013 not applied yet: save without the map position when it is empty, else say what to run
+        if (r.error && r.error.message.includes('home_loc')) {
+          if (patch.home_loc) throw new Error('ฐานข้อมูลยังไม่มีช่องตำแหน่งบ้าน — รัน supabase/migrations/0013_patient_home_loc.sql ก่อน');
+          const { home_loc: _h, ...rest } = patch;
+          void _h;
+          return this.update(id, rest);
+        }
         must(r);
       },
     },

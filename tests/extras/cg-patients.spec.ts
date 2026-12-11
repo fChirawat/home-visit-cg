@@ -127,7 +127,10 @@ test('CG accounts: manage the patients a CG cares for (move / take off / add / o
   await ctx.close();
 });
 
-test('ข้อมูลผู้ป่วย: filter by caretaker (มีผู้ดูแลแล้ว / ยังไม่มีผู้ดูแล), combined with search and status', async ({ browser, baseURL }) => {
+test('ข้อมูลผู้ป่วย: filter by caretaker (มีผู้ดูแลแล้ว / ยังไม่มีผู้ดูแล), combined with search and status', async ({
+  browser,
+  baseURL,
+}) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, X);
   await login(page, 'hosp');
   await page.goto('/hosp/patients');

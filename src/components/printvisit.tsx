@@ -124,7 +124,9 @@ function lines(fs: (Field | undefined)[], rs: { l: string; v: string }[], paper:
   return out;
 }
 
-function Topic({ t, rows, p }: { t: string; rows: Answer[]; p?: Patient }) {
+function Topic({ t, rows: rows0, p }: { t: string; rows: Answer[]; p?: Patient }) {
+  // owner: no word "ข้อ" — visits saved before still carry it in their labels
+  let rows = rows0.map((a) => ({ ...a, l: a.l.replace(/^ข้อ (\d+\. )/, '$1') }));
   // a patient may hold several topics of the same name (e.g. an older IN HOME SSS): use the one whose fields
   // match the most saved answers
   const num = t === INHOME || numbered(rows);

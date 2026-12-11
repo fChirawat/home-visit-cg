@@ -49,7 +49,7 @@ export async function signInAction(identifier: string, password: string): Promis
   return home ? { ok: true, data: home } : { ok: false, error: 'อีเมล/รหัสผ่านไม่ถูกต้อง' };
 }
 
-const DEMO: Record<string, () => string> = { admin: () => 'admin@example.com', hosp: () => env.demoHosp(), cg: () => 'saijai@example.com' };
+const DEMO: Record<string, () => string> = { admin: () => 'admin@example.com', hosp: () => env.demoHosp(), cg: () => env.demoCg() };
 /** DEMO_MODE only: role cards sign in as the seeded demo users. */
 export async function demoLoginAction(role: string): Promise<Res<string>> {
   if (!env.demo() || !DEMO[role]) return { ok: false, error: 'forbidden' };

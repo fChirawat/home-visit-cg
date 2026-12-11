@@ -37,7 +37,7 @@ test('IN HOME SSS ข้อ 1: score 0–20 with automatic meaning', async ({ br
   await expect(pv.locator('button.tg.on')).toHaveText('เช้า');
   const q = pv.locator('.qf', { hasText: 'การเคลื่อนไหวร่างกาย (Immobility impairment)' });
   // owner: every item says its number
-  await expect(q.locator('.ql')).toHaveText('ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment) *');
+  await expect(q.locator('.ql')).toHaveText('1. การเคลื่อนไหวร่างกาย (Immobility impairment) *');
   // owner: the criteria are always shown (no click needed)
   await expect(q.locator('.scr li')).toHaveCount(5);
   await expect(q.locator('.scr li').first()).toBeVisible();
@@ -52,7 +52,7 @@ test('IN HOME SSS ข้อ 1: score 0–20 with automatic meaning', async ({ br
       ),
     ),
   ).toEqual([
-    'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment) *',
+    '1. การเคลื่อนไหวร่างกาย (Immobility impairment) *',
     'ใส่คะแนน 0–20',
     'เกณฑ์คะแนน',
     '0–4 คะแนน: ไม่สามารถทำกิจวัตรประจำวันได้เอง ต้องการความช่วยเหลือมากที่สุด',
@@ -152,19 +152,19 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   // owner: a bigger form pop-up (up to 1000px wide)
   expect((await pv.boundingBox())!.width).toBeGreaterThan(900);
   const g = pv.locator('.qg', { hasText: 'ภาวะโภชนาการ (Nutrition)' });
-  await expect(g.locator('> .ql')).toHaveText('ข้อ 2. ภาวะโภชนาการ (Nutrition)');
+  await expect(g.locator('> .ql')).toHaveText('2. ภาวะโภชนาการ (Nutrition)');
   // every item heading carries its number
   await expect(pv.locator('fieldset').last().locator('> .qf > .ql')).toHaveText([
-    'ข้อ 1. การเคลื่อนไหวร่างกาย (Immobility impairment) *',
-    'ข้อ 2. ภาวะโภชนาการ (Nutrition)',
-    'ข้อ 3. สภาวะแวดล้อมทั่วไปของบ้าน (Housing)',
-    'ข้อ 4. บุคคลอื่นที่เกี่ยวข้อง (Other people)',
-    'ข้อ 5. การใช้ยา (Medication)',
-    'ข้อ 6. การตรวจร่างกาย (Examination)',
-    'ข้อ 7. ความปลอดภัย (Safety)',
-    'ข้อ 8. จิตวิญญาณ ความเชื่อ ทัศนคติ (Spiritual)',
-    'ข้อ 9. ความช่วยเหลือ (Service)',
-    'ข้อ 10. ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้',
+    '1. การเคลื่อนไหวร่างกาย (Immobility impairment) *',
+    '2. ภาวะโภชนาการ (Nutrition)',
+    '3. สภาวะแวดล้อมทั่วไปของบ้าน (Housing)',
+    '4. บุคคลอื่นที่เกี่ยวข้อง (Other people)',
+    '5. การใช้ยา (Medication)',
+    '6. การตรวจร่างกาย (Examination)',
+    '7. ความปลอดภัย (Safety)',
+    '8. จิตวิญญาณ ความเชื่อ ทัศนคติ (Spiritual)',
+    '9. ความช่วยเหลือ (Service)',
+    '10. ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้',
   ]);
   await expect(g.locator('.qf .ql')).toHaveText([
     'น้ำหนัก * (กิโลกรัม)',
@@ -305,6 +305,16 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(o4.locator('.prr').nth(0).locator('input')).toHaveValue('เบาหวาน');
   await cnt.fill('1');
   await expect(o4.locator('.prr')).toHaveCount(1);
+  // owner: never more people with a disease than the family size — typing more stops at it
+  const fam = o4.locator('.qf', { has: page.locator('.ql', { hasText: 'สมาชิกครอบครัวจำนวน' }) }).locator('input');
+  await fam.fill('4');
+  await cnt.fill('9');
+  await expect(cnt).toHaveValue('4');
+  await expect(o4.locator('.prr')).toHaveCount(4);
+  // lowering the family size lowers the count with it
+  await fam.fill('2');
+  await expect(cnt).toHaveValue('2');
+  await expect(o4.locator('.prr')).toHaveCount(2);
   await o4.locator('input[type=radio][value="ไม่มี"]').check();
   await expect(o4.locator('.qf .ql')).toHaveCount(2);
   await expect(o4.locator('.prr')).toHaveCount(0);
@@ -357,7 +367,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
     'พื้นต่างระดับ',
     'ธรณีประตู',
     'พื้นห้องน้ำลื่น',
-    'บันไดไม่มีราว',
+    'บันไดไม่มีราวจับ',
     'ห้องครัว',
     'เตาหุงข้าว',
     'เครื่องใช้ไฟฟ้า',
@@ -393,7 +403,7 @@ test('IN HOME SSS: items from the paper form with sub-fields (wizard + form prev
   await expect(sv.locator('.qf .ql')).toHaveCount(1);
   // last item: both boxes under one heading
   const last = pv.locator('.qg', { hasText: 'ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้' });
-  await expect(last.locator('> .ql')).toHaveText('ข้อ 10. ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้');
+  await expect(last.locator('> .ql')).toHaveText('10. ปัญหาของผู้ป่วยและกิจกรรมที่ทำให้');
   await expect(last.locator('.qf .ql')).toHaveText(['ปัญหาของผู้ป่วย (ระบุ) *', 'กิจกรรมที่ทำให้ (ระบุ) *']);
   await expect(pv.locator('.qg')).toHaveCount(9);
   await ctx.close();

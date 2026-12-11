@@ -26,3 +26,128 @@
 .rsb .ac {
   margin-top: 10px;
 }
+/* owner: drafts are kept automatically — no "บันทึก (ยังไม่ส่ง)" button and no hint about it */
+:root:not([data-noextra]) .fm #bdraft,
+:root:not([data-noextra]) .fm #shint {
+  display: none;
+}
+/* owner: ประเภทการเยี่ยม (6 choices) in the record form — 3 per row */
+:root:not([data-noextra]) .vhd .orow:has(input[name='o_f_h_0_0']) {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, max-content));
+}
+:root:not([data-noextra]) .vhd .orow:has(input[name='o_f_h_0_0']) input {
+  flex-shrink: 0;
+}
+
+/* Owner request: easier "ยืนยันส่งผลการเยี่ยมไหม?" summary (src/components/recconfirm.tsx) */
+.cfs {
+  background: var(--tn);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.cfs > div {
+  display: grid;
+  grid-template-columns: 8.5em 1fr;
+  gap: 8px;
+  padding: 2px 0;
+}
+.cfs span {
+  color: var(--mu);
+}
+.cfok {
+  color: #1b7f3a;
+}
+.cfb {
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  margin-top: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+.cfb > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #faf9f6;
+  font-weight: 700;
+}
+.cfb > summary::-webkit-details-marker {
+  display: none;
+}
+.cfb > summary small {
+  font-weight: 400;
+  color: var(--mu);
+  white-space: nowrap;
+}
+.cfb > summary small::after {
+  content: ' ▾';
+}
+.cfb:not([open]) > summary small::after {
+  content: ' ▸';
+}
+.cfb table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.cfb td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 7px 14px;
+  border-top: 1px solid #eee;
+  vertical-align: top;
+  text-align: left;
+}
+.cfb td:first-child {
+  color: var(--mu);
+  width: 44%;
+}
+.cfb td:last-child {
+  font-weight: 600;
+}
+.cfb tr.cfg td {
+  color: var(--tx);
+  font-weight: 700;
+  background: #fcfbf8;
+}
+.cfb tr.cfi td:first-child {
+  padding-left: 28px;
+}
+.cfe {
+  color: #999;
+  font-weight: 400;
+}
+.cft {
+  display: table;
+  background: var(--tn);
+  color: var(--tl);
+  border-radius: 8px;
+  padding: 0 8px;
+  margin: 2px 0;
+}
+.cfn {
+  display: block;
+  font-weight: 400;
+  color: var(--tx);
+}
+.cfh {
+  margin: 10px 2px 0;
+}
+
+/* owner: visit header on the visit page — two boxes (ผู้ป่วย / ผู้ดูแล), type of visit as tags */
+.vhd .vht{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px}
+.vhd .vht span{color:var(--mu);margin-right:4px}
+.vhd .vht i{font-style:normal;background:var(--tn);color:var(--tl);border-radius:999px;padding:2px 12px;font-weight:600}
+.vhd .vhg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.vhd .vhc{border:1px solid var(--bd);border-radius:12px;background:#fff;overflow:hidden;min-width:0}
+.vhd .vhc h4{margin:0;padding:8px 14px;background:#faf9f6;border-bottom:1px solid #eee;font-size:1em}
+.vhd .vhr{display:grid;grid-template-columns:7.5em 1fr;column-gap:12px;padding:7px 14px;border-top:1px solid #f0eee9}
+.vhd .vhc h4+.vhr{border-top:0}
+.vhd .vhr span{color:var(--mu)}
+.vhd .vhr b{overflow-wrap:anywhere;min-width:0}
+@media (max-width:640px){.vhd .vhg{grid-template-columns:1fr}.vhd .vhr{grid-template-columns:6em 1fr;column-gap:8px;padding:7px 10px}}

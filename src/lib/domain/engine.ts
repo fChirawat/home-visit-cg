@@ -46,8 +46,8 @@ export function subConds(sub: Field[], si: number, idOf: (i: number) => string):
 /** every fillable field of a topic: plain field → `<pre>_<fi>`, sub-field of a group → `<pre>_<fi>_<si>` (label "item · sub") */
 export function leaves(fs: Field[], pre: string, numbered = false): Leaf[] {
   const r: Leaf[] = [];
-  // owner (IN HOME SSS): labels carry the item number — "ข้อ 2. ภาวะโภชนาการ · น้ำหนัก"
-  if (numbered) fs = fs.map((f, fi) => ({ ...f, l: `ข้อ ${fi + 1}. ${f.l}` }));
+  // owner (IN HOME SSS): labels carry the item number — "2. ภาวะโภชนาการ · น้ำหนัก" (owner: no word "ข้อ")
+  if (numbered) fs = fs.map((f, fi) => ({ ...f, l: `${fi + 1}. ${f.l}` }));
   const extra = (lf: Leaf): Leaf => (lf.f.k === 'one' && (lf.f.o || []).some(hasBlank) ? { ...lf, x: lf.id + '_x' } : lf);
   fs.forEach((f, fi) => {
     if (f.sub && f.sub.length)
@@ -464,12 +464,12 @@ export class Engine {
 export type Appt = { d: number; p: Patient; c: string; t?: string; done: boolean; v: Visit | null };
 
 /** owner (IN HOME SSS visit detail): answers labelled "ข้อ N. <item> · <sub-field>" */
-export const numbered = (rows: { l: string }[]) => rows.length > 0 && rows.every((a) => /^ข้อ \d+\. /.test(a.l));
+export const numbered = (rows: { l: string }[]) => rows.length > 0 && rows.every((a) => /^(?:ข้อ )?\d+\. /.test(a.l)); // visits saved before the owner dropped "ข้อ" keep it
 /** group them item by item, in order: the item name once, its sub-fields (" (เลือกได้หลายข้อ)" dropped) beneath */
 export function groupNumbered(rows: { l: string; v: string }[]) {
   const items: { h: string; r: { l: string; v: string }[] }[] = [];
   rows.forEach((a) => {
-    const m = /^(ข้อ \d+\. [^·]+?)(?: · (.+))?$/.exec(a.l);
+    const m = /^((?:ข้อ )?\d+\. [^·]+?)(?: · (.+))?$/.exec(a.l);
     const h = m ? m[1] : a.l,
       l = m && m[2] ? m[2].replace(/ \(เลือกได้หลายข้อ\)$/, '') : '';
     let it = items[items.length - 1];

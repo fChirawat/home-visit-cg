@@ -6,7 +6,10 @@ import { body, click, dlg, login, nav, start, toast, top } from '../e2e/driver';
 test('hosp patient page: record button only for รพ.สต.-cared patients', async ({ browser, baseURL }) => {
   const { ctx, page } = await start(browser, baseURL!, 'app', 1100, { extras: true });
   await login(page, 'hosp');
-  const recBtn = body(page).locator('.hd').first().getByRole('button', { name: /^บันทึกการเยี่ยม · รอบ/ });
+  const recBtn = body(page)
+    .locator('.hd')
+    .first()
+    .getByRole('button', { name: /^บันทึกการเยี่ยม · รอบ/ });
   // CG-cared patient: no button
   await page.goto('/hosp/patients/PT001');
   await expect(top(page)).toHaveText('รายละเอียดผู้ป่วย');

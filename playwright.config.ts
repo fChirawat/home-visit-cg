@@ -37,6 +37,9 @@ export default defineConfig({
       CG_CODE_PREFIX: '6911',
       ENABLE_TEST_RESET: '1',
       SESSION_SECRET: 'test-secret-test-secret',
+      // .env.local may point the demo รพ.สต. card at a real Supabase account; the memory seed only has บ้านเวียง
+      DEMO_HOSP_EMAIL: 'wiang@example.com',
+      DEMO_CG_EMAIL: 'saijai@example.com',
     },
   },
 });

@@ -163,7 +163,7 @@ function PmFields({ c, num }: { c?: boolean; num?: boolean }) {
 function NumBar({ i, n, mv }: { i: number; n: number; mv: (i: number, j: number) => void }) {
   return (
     <div className="ac fbn" style={{ margin: '0 0 8px', alignItems: 'center' }}>
-      <b style={{ marginRight: 'auto' }}>{`ข้อ ${i + 1}`}</b>
+      <b style={{ marginRight: 'auto' }}>{`${i + 1}`}</b>
       <label className="ex" style={{ margin: 0 }}>
         {'ย้ายไปข้อ '}
         <select value={i} aria-label={`ย้ายข้อ ${i + 1}`} onChange={(e) => mv(i, Number(e.target.value))}>

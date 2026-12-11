@@ -147,9 +147,9 @@ app('topic wizard: เพิ่มหัวข้อใหม่ (first field = 
   await click(dlg(page), 'ถัดไป');
   expect(await labels(page)).toEqual(INHOME9);
   // numbered ข้อ 1..10; an added item becomes ข้อ 11; moving 5 → 3 renumbers the rest
-  await expect(dlg(page).locator('.fbn b')).toHaveText(INHOME9.map((_, i) => `ข้อ ${i + 1}`));
+  await expect(dlg(page).locator('.fbn b')).toHaveText(INHOME9.map((_, i) => `${i + 1}`)); // owner: number only, no "ข้อ"
   await click(dlg(page), '+ เพิ่มช่องข้อมูล');
-  await expect(dlg(page).locator('.fbn b').last()).toHaveText('ข้อ 11');
+  await expect(dlg(page).locator('.fbn b').last()).toHaveText('11');
   await dlg(page).getByLabel('ย้ายข้อ 5', { exact: true }).selectOption({ label: '3' });
   const moved = [...INHOME9.slice(0, 2), INHOME9[4], INHOME9[2], INHOME9[3], ...INHOME9.slice(5), ''];
   expect(await labels(page)).toEqual(moved);

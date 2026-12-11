@@ -220,7 +220,10 @@ export function RecFld({
   after,
   no,
   inline,
+  cap,
 }: {
+  /** owner (ข้อ 4): the highest number allowed (the family size) */
+  cap?: number;
   /** owner (IN HOME SSS): the answers of a choice field sit on one line */
   inline?: boolean;
   /** owner (IN HOME SSS): item number shown before the heading — "ข้อ 1. …" */
@@ -247,6 +250,19 @@ export function RecFld({
   // owner request (IN HOME SSS): a main item with sub-fields — its heading, then each sub-field (`<id>_<si>`)
   if (f.sub && f.sub.length) {
     const sub = f.sub;
+    // owner (ข้อ 4): the number of people with a disease can never exceed the family size typed before it —
+    // the nearest earlier number field counted in the same unit (คน)
+    const capIdx = (si: number) => {
+      const s = sub[si];
+      if (!(s.k === 'num' && s.rw)) return -1;
+      for (let j = si - 1; j >= 0; j--) if (sub[j].k === 'num' && !sub[j].rw && !sub[j].sc && sub[j].u === s.u) return j;
+      return -1;
+    };
+    const capOf = (si: number) => {
+      const j = capIdx(si);
+      const n = j < 0 ? NaN : parseInt(String(vals[`${id}_${j}`] ?? ''), 10);
+      return n > 0 ? n : undefined;
+    };
     // owner: a computed sub-field (BMI) follows its weight / height siblings as they are typed
     const gset = (cid: string, v: string | boolean) => {
       set(cid, v);
@@ -257,6 +273,14 @@ export function RecFld({
           return String((sid === cid ? v : vals[sid]) ?? '');
         };
         set(`${id}_${si}`, bmi(val(s.cb.w), val(s.cb.h)));
+      });
+      // owner (ข้อ 4): lowering the family size lowers the people-count with it
+      sub.forEach((_, si) => {
+        const j = capIdx(si);
+        if (j < 0 || cid !== `${id}_${j}`) return;
+        const mx = parseInt(String(v), 10),
+          cur = parseInt(String(vals[`${id}_${si}`] ?? ''), 10);
+        if (mx > 0 && cur > mx) set(`${id}_${si}`, String(mx));
       });
     };
     // owner: "ถ้ามี จะให้กรอก…" — a conditional sub-field appears only when its condition holds,
@@ -274,7 +298,20 @@ export function RecFld({
         const c = parentOf(j);
         if (c && c.i === si) (kids[c.v] = kids[c.v] || []).push(<React.Fragment key={j}>{node(j)}</React.Fragment>);
       });
-      return <RecFld key={si} id={`${id}_${si}`} f={sub[si]} vals={vals} set={gset} inv={inv} onFile={onFile} after={kids} inline={il} />;
+      return (
+        <RecFld
+          key={si}
+          id={`${id}_${si}`}
+          f={sub[si]}
+          vals={vals}
+          set={gset}
+          inv={inv}
+          onFile={onFile}
+          after={kids}
+          inline={il}
+          cap={capOf(si)}
+        />
+      );
     };
     // a computed field (BMI) and its inputs (weight, height) share one line, in that order
     const free = (j: number) => !!sub[j] && !sub[j].sh && !parentOf(j);
@@ -300,7 +337,7 @@ export function RecFld({
     return (
       <div className="qf qg" id={'g_' + id} style={{ borderLeft: '3px solid var(--tl)', paddingLeft: 10 }}>
         <div className="ql">
-          <b>{(no ? `ข้อ ${no}. ` : '') + f.l}</b>
+          <b>{(no ? `${no}. ` : '') + f.l}</b>
         </div>
         {sub.map((_, si) => {
           if (parentOf(si)) return null;
@@ -324,7 +361,7 @@ export function RecFld({
   const sv = String(v);
   // a score item reads its range on the next line instead of a unit (owner: ข้อ 1)
   const unit = f.k === 'num' && f.u && !f.sc ? ' (' + f.u + ')' : '';
-  const fl = (no ? `ข้อ ${no}. ` : '') + f.l;
+  const fl = (no ? `${no}. ` : '') + f.l;
   const lb = f.rq ? (
     <>
       {RQ(fl)}
@@ -403,7 +440,11 @@ export function RecFld({
           id={id}
           {...dat}
           value={sv}
-          onChange={(e) => set(id, numOnly(e.target.value).replace(/[.-]/g, ''))}
+          // owner (ข้อ 4): never more than the family size — typing more stops at it
+          onChange={(e) => {
+            const d = numOnly(e.target.value).replace(/[.-]/g, '');
+            set(id, cap && d && Number(d) > cap ? String(cap) : d);
+          }}
         />
         {rowCount(sv) ? <PersonRows id={id} n={rowCount(sv)} people={f.rw} hint={rowHints(f)} vals={vals} set={set} /> : null}
         {Number(sv) > ROW_MAX ? <small className="ex">{`แสดงได้สูงสุด ${ROW_MAX} แถว`}</small> : null}

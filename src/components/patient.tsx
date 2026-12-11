@@ -7,6 +7,7 @@ import { deleteTopic, updatePatient, updateSymptom } from '@/app/actions';
 import { useApp } from './App';
 import { $v, Btn, ChipL, Dv, Fv, Head, Sl, fn, msg } from './ui';
 import { pmOpen } from './wizard';
+import { HomeMap } from './homemap';
 
 /** mtabs(): month navigation bound to the global MI */
 export function Mtabs() {
@@ -210,6 +211,8 @@ const FL: [keyof Patient, string][] = [
   ['mo', 'หมู่'],
   ['vl', 'บ้าน'],
   ['ra', 'อายุผู้ดูแล'],
+  // owner request: house position picked on the map (migration 0013)
+  ['lc', 'ตำแหน่งบ้าน'],
 ];
 
 /** owner-requested fields (not in the prototype: data-extra) */
@@ -267,6 +270,7 @@ export function PatientDetail() {
       mo: $v('f13').trim(),
       vl: $v('f14').trim(),
       ra: $v('f15').trim(),
+      lc: $v('f16').trim(),
     };
     const ch = FL.filter(([k]) => ((p[k] as string) || '') !== nv[k]);
     if (!ch.length) return msg('ไม่มีการเปลี่ยนแปลง');
@@ -368,6 +372,11 @@ export function PatientDetail() {
         <XF l="หมู่" id="f13" v={p.mo} />
         <XF l="บ้าน" id="f14" v={p.vl} />
       </div>
+      {/* owner request: the house position is picked on a map */}
+      <div className="dt" data-extra style={{ marginTop: 12 }}>
+        <small>ตำแหน่งบ้าน</small>
+        <HomeMap id="f16" v={p.lc} />
+      </div>
       <h3 style={{ margin: '18px 0 8px' }}>ญาติ/ผู้ดูแล</h3>
       <div className="g3">
         <Fv l="ชื่อญาติ" id="f9" v={p.rn} pf />
@@ -402,6 +411,14 @@ export function PatientDetail() {
         <XD l="หมู่" v={p.mo} />
         <XD l="บ้าน" v={p.vl} />
       </div>
+      {p.lc ? (
+        <div className="dt" data-extra style={{ marginTop: 12 }}>
+          <small>ตำแหน่งบ้าน</small>
+          <HomeMap key={p.lc} v={p.lc} />
+        </div>
+      ) : (
+        <XD l="ตำแหน่งบ้าน" v="" />
+      )}
       <h3 style={{ margin: '18px 0 0' }}>ญาติ/ผู้ดูแล</h3>
       <div className="g3">
         <Dv l="ชื่อญาติ" v={p.rn} />
