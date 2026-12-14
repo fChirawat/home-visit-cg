@@ -61,6 +61,9 @@ export interface NotificationRepo {
 export interface FileStore {
   put(path: string, bytes: Uint8Array, contentType: string): Promise<string>;
   url(path: string): Promise<string>;
+  /** owner request (automatic clean-up): every stored visit file with its size in bytes */
+  list(): Promise<{ path: string; size: number }[]>;
+  remove(paths: string[]): Promise<void>;
 }
 
 /** owner request: photos a รพ.สต. shows in the slide banner of its home page (stored per facility). */

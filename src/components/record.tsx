@@ -18,7 +18,9 @@ import {
 } from '@/lib/domain/engine';
 import { RN } from '@/lib/format/thai';
 import type { Field, Visit } from '@/lib/domain/types';
-import { submitVisit, uploadVisitFile } from '@/app/actions';import { useApp } from './App';
+import { submitVisit, uploadVisitFile } from '@/app/actions';
+import { useApp } from './App';
+import { shrinkVisitPhoto } from './shrink';
 import { Btn, Head, msg } from './ui';
 import { INHOME } from '@/lib/domain/inhome';
 import { RecFld, type Vals } from './recfld';
@@ -267,7 +269,7 @@ export function RecordPage() {
         for (const [id, f] of Object.entries(files.current)) {
           if (!f) continue;
           const fd = new FormData();
-          fd.append('file', f);
+          fd.append('file', await shrinkVisitPhoto(f)); // owner request: ≤2000 px JPEG before upload
           fd.append('code', p.id);
           const u = await uploadVisitFile(fd);
           if (u.ok && u.data) paths[id] = u.data;

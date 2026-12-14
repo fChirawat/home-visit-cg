@@ -13,3 +13,11 @@ export async function repos(): Promise<Repos> {
   if (b === 'postgres') return postgresRepos();
   return supabaseRepos(await userClient(), adminClient());
 }
+
+/** Repository set with no signed-in user (service role) — only for the daily maintenance job. */
+export function serviceRepos(): Repos {
+  const b = env.backend();
+  if (b === 'memory') return memoryRepos();
+  if (b === 'postgres') return postgresRepos();
+  return supabaseRepos(adminClient(), adminClient());
+}

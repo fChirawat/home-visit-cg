@@ -245,6 +245,31 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
         const r = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
         return r.data?.signedUrl ?? '';
       },
+      // owner request (automatic clean-up, run by the daily job): service-role client, objects are '{patient}/{file}'
+      async list() {
+        const B = admin.storage.from(BUCKET);
+        const all = async (prefix: string) => {
+          const out: { name: string; id: string | null; metadata: { size?: number } | null }[] = [];
+          for (let offset = 0; ; offset += 1000) {
+            const r = await B.list(prefix, { limit: 1000, offset });
+            if (r.error) throw new Error(r.error.message);
+            out.push(...(r.data as typeof out));
+            if (r.data.length < 1000) return out;
+          }
+        };
+        const files: { path: string; size: number }[] = [];
+        for (const d of await all('')) {
+          if (d.id) continue; // not a folder
+          for (const f of await all(d.name)) if (f.id) files.push({ path: `${d.name}/${f.name}`, size: f.metadata?.size ?? 0 });
+        }
+        return files;
+      },
+      async remove(paths) {
+        for (let i = 0; i < paths.length; i += 100) {
+          const r = await admin.storage.from(BUCKET).remove(paths.slice(i, i + 100));
+          if (r.error) throw new Error(r.error.message);
+        }
+      },
     },
   };
 }

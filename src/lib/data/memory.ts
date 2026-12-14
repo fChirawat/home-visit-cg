@@ -66,6 +66,14 @@ export function memoryRepos(): Repos {
       const f = S().files.get(path);
       return f ? `data:${f.type};base64,${Buffer.from(f.bytes).toString('base64')}` : '';
     },
+    async list() {
+      return [...S().files.entries()]
+        .filter(([k]) => !k.startsWith('facility-photos/'))
+        .map(([path, f]) => ({ path, size: f.bytes.length }));
+    },
+    async remove(paths) {
+      for (const p of paths) S().files.delete(p);
+    },
   };
   const fp = (fid: string) => `facility-photos/${fid}/`;
   return {

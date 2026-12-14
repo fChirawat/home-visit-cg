@@ -5,22 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import { addFacilityPhoto, deleteFacilityPhoto, listFacilityPhotos } from '@/app/actions';
 import { useApp } from './App';
 import { msg } from './ui';
+import { shrinkImage } from './shrink';
 
 type Photo = { name: string; url: string };
 const MAX = 10;
 const EVERY_MS = 5000;
 
-/** Shrinks a picture to at most 1600 px on its long side, as JPEG (keeps uploads small and fast). */
-async function shrink(f: File): Promise<Blob> {
-  const bmp = await createImageBitmap(f);
-  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close();
-  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('encode'))), 'image/jpeg', 0.85));
-}
+const shrink = (f: File) => shrinkImage(f, 1600);
 
 const pill: React.CSSProperties = {
   background: 'rgba(255,255,255,.92)',

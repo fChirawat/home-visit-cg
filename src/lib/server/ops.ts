@@ -510,6 +510,34 @@ export async function uploadVisitFile(R: Repos, me0: ProfileRow | null, code: st
   return R.files.put(`${p.id}/${Date.now()}-${safe}`, bytes, type || 'application/octet-stream');
 }
 
+// ---------- daily maintenance (owner request: nobody looks after the site after hand-over) ----------
+/** Clean-up starts above HIGH of the storage limit and removes the oldest visit photos down to LOW. */
+export const STORE_HIGH = 0.8;
+export const STORE_LOW = 0.6;
+const stamp = (path: string) => Number(/(?:^|\/)(\d{10,})-/.exec(path)?.[1] ?? 0);
+/**
+ * 1) a small database read every day, so a free Supabase project is never paused for inactivity;
+ * 2) when visit files take more than STORE_HIGH of `limitBytes`, delete the oldest PHOTOS (never signatures)
+ *    until they take at most STORE_LOW. Visit records themselves are never touched.
+ */
+export async function dailyMaintenance(R: Repos, limitBytes: number) {
+  await R.facilities.list();
+  const files = await R.files.list();
+  let total = files.reduce((s, f) => s + f.size, 0);
+  const before = total;
+  const gone: string[] = [];
+  if (total > limitBytes * STORE_HIGH) {
+    const photos = files.filter((f) => !/-signature\.png$/.test(f.path)).sort((a, b) => stamp(a.path) - stamp(b.path));
+    for (const f of photos) {
+      if (total <= limitBytes * STORE_LOW) break;
+      gone.push(f.path);
+      total -= f.size;
+    }
+    if (gone.length) await R.files.remove(gone);
+  }
+  return { before, after: total, removed: gone.length };
+}
+
 // ---------- facility banner photos (owner-requested) ----------
 export const PHOTO_MAX = 10;
 export const PHOTO_BYTES = 5 * 1024 * 1024;

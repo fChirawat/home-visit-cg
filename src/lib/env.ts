@@ -16,4 +16,7 @@ export const env = {
   /** owner request: which CG account the demo card "ผู้ดูแลคนไข้ (CG)" signs in as (default the seeded สายใจ) */
   demoCg: () => e('DEMO' + '_CG_EMAIL') || 'saijai@example.com',
   testReset: () => e('ENABLE' + '_TEST_RESET') === '1',
+  /** owner request: daily job (Vercel Cron) — its secret, and the file-storage size of the plan in MB (Free = 1024) */
+  cronSecret: () => e('CRON' + '_SECRET') || '',
+  storageLimitMb: () => Number(e('STORAGE' + '_LIMIT_MB')) || 1024,
 };

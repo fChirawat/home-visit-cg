@@ -510,3 +510,30 @@ describe('CG account management (owner-requested)', () => {
     expect(calls.length).toBe(1);
   });
 });
+
+// Owner request: daily job — keeps the database active; when visit files pass 80 % of the limit, the oldest
+// photos (never signatures, never facility banner photos) are deleted until at most 60 % is used.
+describe('daily maintenance (storage clean-up)', () => {
+  const put = (path: string, kb: number) => memStore().files.set(path, { bytes: new Uint8Array(kb * 1024), type: 'image/jpeg' });
+  const KB = 1024;
+  it('below 80 %: nothing is deleted', async () => {
+    put('p1/1700000000001-a.jpg', 300);
+    put('p1/1700000000002-b.jpg', 400);
+    const r = await ops.dailyMaintenance(R, 1000 * KB);
+    expect(r).toEqual({ before: 700 * KB, after: 700 * KB, removed: 0 });
+    expect(memStore().files.size).toBe(2);
+  });
+  it('above 80 %: oldest photos go first until <= 60 %; signatures and banner photos stay', async () => {
+    put('p2/1700000000005-new.jpg', 200);
+    put('p1/1700000000001-old.jpg', 200);
+    put('p1/1700000000002-sig-signature.png', 300);
+    put('p3/1700000000003-mid.jpg', 200);
+    put('facility-photos/f1/1700000000000-abc123.jpg', 500);
+    const r = await ops.dailyMaintenance(R, 1000 * KB); // visit files 900 KB > 800 KB
+    expect(r.before).toBe(900 * KB);
+    expect(r.removed).toBe(2);
+    expect(r.after).toBe(500 * KB);
+    const left = [...memStore().files.keys()].sort();
+    expect(left).toEqual(['facility-photos/f1/1700000000000-abc123.jpg', 'p1/1700000000002-sig-signature.png', 'p2/1700000000005-new.jpg']);
+  });
+});
