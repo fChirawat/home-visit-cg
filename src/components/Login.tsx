@@ -22,6 +22,8 @@ export function Login({ demo }: { demo: boolean }) {
   return (
     <div className="app" id="app">
       <div className="lg">
+        {/* owner request: อบจ.เชียงราย emblem above the title */}
+        <img data-extra="" src="/logo.png" alt="ตราองค์การบริหารส่วนจังหวัดเชียงราย" width={96} height={96} style={{ justifySelf: 'center', marginBottom: -8 }} />
         <h1>
           ระบบเยี่ยมบ้าน
           <br />

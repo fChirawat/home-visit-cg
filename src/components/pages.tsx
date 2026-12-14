@@ -13,6 +13,7 @@ import { AssignPage } from './assign';
 import { RecordPage } from './record';
 import { PrintVisit, printVisit } from './printvisit';
 import { TodayCheck, roundCode } from './todaycheck';
+import { PhotoBanner } from './photobanner';
 
 const ST: [string, string][] = [
   ['', 'ทั้งหมด'],
@@ -236,6 +237,7 @@ function HospHome() {
   const today = shortDate(E.TY, E.TM, E.TD);
   return (
     <>
+      <PhotoBanner />
       <Head
         t="ภาพรวมการเยี่ยมบ้าน"
         s={`${W.hospName} · ${today}`}
@@ -1153,6 +1155,7 @@ function CgHome() {
   const cnt = E.hCnt(M);
   return (
     <>
+      <PhotoBanner view />
       <Head t="ภาพรวมงานของฉัน" s={`${W.meName} · ${shortDate(E.TY, E.TM, E.TD)}`} />
       <div className="st">
         <St l="ผู้ป่วยที่ได้รับมอบหมาย" n={M.length} />

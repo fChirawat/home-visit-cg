@@ -39,7 +39,6 @@ test('hosp: opening the bell keeps the count; opening an item reads only that on
   await expect(panel.locator('.bph span')).toHaveText(`การแจ้งเตือน (ยังไม่อ่าน ${n})`);
   await expect(panel.locator('.bit.un')).toHaveCount(n);
   await expect(panel.locator('.bit').first()).toContainText('บันทึกผลการเยี่ยม · โดย CG: ');
-  for (const t of await panel.locator('.bit').allInnerTexts()) expect(t).not.toContain('โดย รพ.สต.'); // own (HOSP) records excluded
   await a.page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(badge(a.page)).toHaveText(String(n)); // still unread after just looking
@@ -70,6 +69,57 @@ test('hosp: opening the bell keeps the count; opening an item reads only that on
   await expect(badge(b.page)).toHaveCount(0);
   await a.page.locator('.body').click({ position: { x: 5, y: 5 } });
   await expect(panel).toHaveCount(0);
+  await a.ctx.close();
+  await b.ctx.close();
+});
+
+// Owner request: a visit the รพ.สต. records itself also notifies the รพ.สต. — on its other devices; the device
+// that sent it treats it as read.
+test('hosp: own (รพ.สต.-recorded) visit notifies the other devices, not the sending one', async ({ browser, baseURL }) => {
+  const a = await start(browser, baseURL!, 'app', 1100, X);
+  await login(a.page, 'hosp');
+  const b = await device(browser, baseURL!);
+  await login(b.page, 'hosp');
+  const n = await count(a.page);
+  await expect(badge(b.page)).toHaveText(String(n));
+
+  // device A: make นายคำปัน สุขใจ รพ.สต.-cared and record today's evening round
+  await a.page.locator('nav a', { hasText: 'ข้อมูลผู้ป่วย' }).click();
+  await a.page.locator('button.li', { hasText: 'นายคำปัน สุขใจ' }).click();
+  await a.page.locator('.body').getByRole('button', { name: 'เปลี่ยนผู้ดูแล', exact: true }).click();
+  const dlg = a.page.locator('.mod .dlg').last();
+  await dlg.locator('label.row', { hasText: 'รพ.สต. (ดูแลเอง)' }).locator('input').check();
+  await a.page.locator('#cmb').click();
+  await toast(a.page, 'บันทึกผู้ดูแลแล้ว');
+  await a.page.locator('.body .hd').first().getByRole('button', { name: /^บันทึกการเยี่ยม · รอบ/ }).click();
+  // the form goes one step at a time: header (type of visit) first, then the topic
+  await a.page.locator('.vhd input[type=radio][value="ผู้สูงอายุติดบ้าน"]').check();
+  await a.page.locator('.rsb').getByRole('button', { name: 'ถัดไป', exact: true }).click();
+  for (const [id, v] of [
+    ['#f_0_0', '130'],
+    ['#f_0_1', '85'],
+    ['#f_0_2', '70'],
+    ['#f_0_3', '36.4'],
+  ])
+    await a.page.fill(id, v);
+  await a.page.locator('#bsend').click();
+  await a.page.locator('.mod .dlg').last().getByRole('button', { name: 'ยืนยันส่ง', exact: true }).click();
+  await toast(a.page, 'ส่งผลการเยี่ยมเรียบร้อย');
+
+  // sending device: listed, but not new
+  await bell(a.page).click();
+  const own = a.page.locator('.bpn .bit', { hasText: 'นายคำปัน สุขใจ' }).first();
+  await expect(own).toContainText('บันทึกผลการเยี่ยม · โดย รพ.สต. บ้านเวียง');
+  await expect(own).not.toHaveClass(/\bun\b/);
+  await expect.poll(() => count(a.page)).toBe(n);
+  await a.page.keyboard.press('Escape');
+
+  // other device: new
+  await b.page.reload();
+  await expect(badge(b.page)).toHaveText(String(n + 1));
+  await bell(b.page).click();
+  const there = b.page.locator('.bpn .bit.un', { hasText: 'นายคำปัน สุขใจ' }).first();
+  await expect(there).toContainText('บันทึกผลการเยี่ยม · โดย รพ.สต. บ้านเวียง');
   await a.ctx.close();
   await b.ctx.close();
 });

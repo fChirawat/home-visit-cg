@@ -19,6 +19,7 @@ import {
 import { RN } from '@/lib/format/thai';
 import type { Field, Visit } from '@/lib/domain/types';
 import { submitVisit, uploadVisitFile } from '@/app/actions';
+import { markSentHere } from './Bell';
 import { useApp } from './App';
 import { Btn, Head, msg } from './ui';
 import { INHOME } from '@/lib/domain/inhome';
@@ -277,6 +278,7 @@ export function RecordPage() {
         ids.forEach(({ id, k }) => (values[id] = cur(id, k)));
         const r = await submitVisit({ code: p.id, round: sp.c, values, paths });
         if (!r.ok) return msg(r.error);
+        if (r.data) markSentHere(r.data);
         try {
           sessionStorage.removeItem(key(p.id));
         } catch {

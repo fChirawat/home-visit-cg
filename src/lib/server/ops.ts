@@ -510,6 +510,35 @@ export async function uploadVisitFile(R: Repos, me0: ProfileRow | null, code: st
   return R.files.put(`${p.id}/${Date.now()}-${safe}`, bytes, type || 'application/octet-stream');
 }
 
+// ---------- facility banner photos (owner-requested) ----------
+export const PHOTO_MAX = 10;
+export const PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const PhotoName = z.string().regex(/^\d{13}-[a-z0-9]{6}\.(jpg|png|webp)$/);
+
+function photoOwner(me0: ProfileRow | null) {
+  const me = need(me0, 'hosp');
+  if (!me.facility_id) throw new Forbidden('facility');
+  return me.facility_id;
+}
+/** hosp sees its own photos; a CG sees (read-only) the photos of the รพ.สต. it belongs to. */
+export async function listFacilityPhotos(R: Repos, me0: ProfileRow | null) {
+  const me = need(me0, 'hosp', 'cg');
+  if (!me.facility_id) throw new Forbidden('facility');
+  return R.photos.list(me.facility_id);
+}
+export async function addFacilityPhoto(R: Repos, me0: ProfileRow | null, bytes: Uint8Array, type: string) {
+  const fid = photoOwner(me0);
+  const ext = PHOTO_TYPES[type];
+  if (!ext) throw new Invalid('type');
+  if (!bytes.length || bytes.length > PHOTO_BYTES) throw new Invalid('size');
+  if ((await R.photos.list(fid)).length >= PHOTO_MAX) throw new Invalid('max');
+  await R.photos.put(fid, `${Date.now()}-${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}.${ext}`, bytes, type);
+}
+export async function deleteFacilityPhoto(R: Repos, me0: ProfileRow | null, name: unknown) {
+  await R.photos.remove(photoOwner(me0), PhotoName.parse(name));
+}
+
 // ---------- notification bell (owner-requested) ----------
 export const ReadIn = z.array(z.string().min(1).max(64)).max(200);
 /** Marks visits as read in the caller's bell. Only visits the caller may see are accepted (as RLS in 0006). */

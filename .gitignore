@@ -16,3 +16,4 @@ reference/extract/coverage/
 
 # dev https certificate (scripts/https-cert.ps1)
 .cert/
+.vercel

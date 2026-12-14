@@ -199,6 +199,38 @@ export async function submitVisit(input: {
   });
 }
 
+// ---------- facility banner photos (owner-requested) ----------
+// The banner loads its own photos, so these do not revalidate the role layout (no world reload).
+async function runQuiet<T>(fn: () => Promise<T>): Promise<Res<T>> {
+  try {
+    return { ok: true, data: await fn() };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+export async function listFacilityPhotos() {
+  return runQuiet(async () => {
+    const { R, me } = await ctx();
+    return ops.listFacilityPhotos(R, me);
+  });
+}
+export async function addFacilityPhoto(fd: FormData) {
+  return runQuiet(async () => {
+    const { R, me } = await ctx();
+    const f = fd.get('file');
+    if (!(f instanceof File)) throw new ops.Invalid('no file');
+    await ops.addFacilityPhoto(R, me, new Uint8Array(await f.arrayBuffer()), f.type);
+    return ops.listFacilityPhotos(R, me);
+  });
+}
+export async function deleteFacilityPhoto(name: string) {
+  return runQuiet(async () => {
+    const { R, me } = await ctx();
+    await ops.deleteFacilityPhoto(R, me, name);
+    return ops.listFacilityPhotos(R, me);
+  });
+}
+
 export async function uploadVisitFile(fd: FormData) {
   return run(async () => {
     const { R, me } = await ctx();

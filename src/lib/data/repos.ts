@@ -63,7 +63,16 @@ export interface FileStore {
   url(path: string): Promise<string>;
 }
 
+/** owner request: photos a รพ.สต. shows in the slide banner of its home page (stored per facility). */
+export interface PhotoStore {
+  /** oldest first: { name (file key), url (displayable) } */
+  list(facilityId: string): Promise<{ name: string; url: string }[]>;
+  put(facilityId: string, name: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  remove(facilityId: string, name: string): Promise<void>;
+}
+
 export interface Repos {
+  photos: PhotoStore;
   facilities: FacilityRepo;
   profiles: ProfileRepo;
   patients: PatientRepo;

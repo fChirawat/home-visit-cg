@@ -204,7 +204,11 @@ export function App({ pg, x }: { pg: string; x?: string | null }) {
     <Ctx.Provider value={api}>
       <div className="app" id="app">
         <aside className="sb">
-          <b className="logo">ระบบเยี่ยมบ้าน</b>
+          <b className="logo">
+            {/* owner request: อบจ.เชียงราย emblem beside the system name */}
+            <img data-extra="" src="/logo.png" alt="" width={32} height={32} style={{ verticalAlign: 'middle', marginRight: 8 }} />
+            ระบบเยี่ยมบ้าน
+          </b>
           <small>อ.เชียงของ จ.เชียงราย</small>
           <div className="role">{ROLE[R][0]}</div>
           <nav>

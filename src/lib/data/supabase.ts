@@ -5,6 +5,7 @@ import type { Repos, TopicWithDays } from './repos';
 import type { FacilityRow, PatientRow, ProfileRow, ReleaseRow, TopicRow, VisitRow } from './rows';
 
 const BUCKET = 'visit-files';
+const PHOTO_BUCKET = 'facility-photos';
 
 function must<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);
@@ -18,7 +19,34 @@ const toTopic = (t: TopicJoin): TopicWithDays => {
 };
 
 export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos {
+  // owner request: facility banner photos. Private bucket reached only with the service-role client; the
+  // permission check (hosp, own facility) is done in code (ops.ts) — no storage policy grants users access.
+  const photos = () => admin.storage.from(PHOTO_BUCKET);
   return {
+    photos: {
+      async list(fid) {
+        const r = await photos().list(fid, { limit: 100, sortBy: { column: 'name', order: 'asc' } });
+        if (r.error) return /not found/i.test(r.error.message) ? [] : Promise.reject(new Error(r.error.message));
+        const names = (r.data || []).map((o) => o.name).filter((n) => n && !n.startsWith('.'));
+        if (!names.length) return [];
+        const s = await photos().createSignedUrls(names.map((n) => `${fid}/${n}`), 3600);
+        if (s.error) throw new Error(s.error.message);
+        return names.map((name, i) => ({ name, url: s.data[i]?.signedUrl ?? '' })).filter((p) => p.url);
+      },
+      async put(fid, name, bytes, contentType) {
+        const up = () => photos().upload(`${fid}/${name}`, bytes, { contentType, upsert: false });
+        let r = await up();
+        if (r.error && /bucket not found/i.test(r.error.message)) {
+          await admin.storage.createBucket(PHOTO_BUCKET, { public: false });
+          r = await up();
+        }
+        if (r.error) throw new Error(r.error.message);
+      },
+      async remove(fid, name) {
+        const r = await photos().remove([`${fid}/${name}`]);
+        if (r.error) throw new Error(r.error.message);
+      },
+    },
     facilities: {
       async list() {
         return must(await db.from('facilities').select('*').order('code')) as FacilityRow[];
