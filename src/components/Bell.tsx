@@ -27,24 +27,6 @@ const fmt = (iso: string) => {
   return visitDateStr(z.y, z.m, z.d, z.hh, z.mm);
 };
 
-// Owner request: a visit the รพ.สต. records itself notifies its other devices, but not the device that sent it.
-// Kept per device (localStorage) because one รพ.สต. account is shared by several staff.
-const SENT = 'hv-sent-here';
-function sentHere(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(SENT) || '[]');
-  } catch {
-    return [];
-  }
-}
-export function markSentHere(id: string) {
-  try {
-    localStorage.setItem(SENT, JSON.stringify([id, ...sentHere().filter((x) => x !== id)].slice(0, 200)));
-  } catch {
-    /* ignore */
-  }
-}
-
 export function Bell() {
   const { W, E, R, pg, x, go } = useApp();
   const [open, setOpen] = useState(false);
@@ -52,21 +34,17 @@ export function Bell() {
   const [now, setNow] = useState<number | null>(null); // client-only (SSR shows no badge → no mismatch)
   const box = useRef<HTMLSpanElement>(null);
 
-  const [mine, setMine] = useState<string[]>([]); // visits sent from THIS device (not news here)
-  useEffect(() => {
-    setNow(Date.now());
-    setMine(sentHere());
-  }, [W]);
+  useEffect(() => setNow(Date.now()), [W]);
 
-  const read = useMemo(() => new Set([...(W.readIds || []), ...local, ...mine]), [W, local, mine]);
+  const read = useMemo(() => new Set([...(W.readIds || []), ...local]), [W, local]);
   const who = (g: string) => (g === 'HOSP' ? W.hospName : 'CG: ' + (W.CGS.find((c) => c.c === g)?.n || g));
 
   const items = useMemo<Item[]>(() => {
     // cg: a patient handed over from another CG brings its old visits along — only visits recorded after the
     // assignment are news for this CG
     const since = new Map(W.PT.filter((p) => p.asAt).map((p) => [p.id, Date.parse(p.asAt!)]));
-    // hosp (owner request): also visits the รพ.สต. recorded itself, so other staff/devices learn about them;
-    // the device that sent it treats it as read (sentHere)
+    // hosp (owner request): also visits the รพ.สต. recorded itself — notified per account (same unread/read state
+    // on every device of that account, like every other item)
     const out: Item[] = W.V.filter((v) => v.at && (R === 'cg' ? v.g !== W.me && !(Date.parse(v.at) <= (since.get(v.p) ?? -Infinity)) : true)).map((v) => ({
       key: v.id,
       at: Date.parse(v.at!),

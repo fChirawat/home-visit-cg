@@ -73,9 +73,9 @@ test('hosp: opening the bell keeps the count; opening an item reads only that on
   await b.ctx.close();
 });
 
-// Owner request: a visit the รพ.สต. records itself also notifies the รพ.สต. — on its other devices; the device
-// that sent it treats it as read.
-test('hosp: own (รพ.สต.-recorded) visit notifies the other devices, not the sending one', async ({ browser, baseURL }) => {
+// Owner request: a visit the รพ.สต. records itself also notifies the รพ.สต. account — per account, not per
+// device: new on every device of the account, and read everywhere once read on one.
+test('hosp: own (รพ.สต.-recorded) visit notifies the account (all its devices)', async ({ browser, baseURL }) => {
   const a = await start(browser, baseURL!, 'app', 1100, X);
   await login(a.page, 'hosp');
   const b = await device(browser, baseURL!);
@@ -106,20 +106,21 @@ test('hosp: own (รพ.สต.-recorded) visit notifies the other devices, not 
   await a.page.locator('.mod .dlg').last().getByRole('button', { name: 'ยืนยันส่ง', exact: true }).click();
   await toast(a.page, 'ส่งผลการเยี่ยมเรียบร้อย');
 
-  // sending device: listed, but not new
-  await bell(a.page).click();
-  const own = a.page.locator('.bpn .bit', { hasText: 'นายคำปัน สุขใจ' }).first();
-  await expect(own).toContainText('บันทึกผลการเยี่ยม · โดย รพ.สต. บ้านเวียง');
-  await expect(own).not.toHaveClass(/\bun\b/);
-  await expect.poll(() => count(a.page)).toBe(n);
-  await a.page.keyboard.press('Escape');
-
-  // other device: new
+  // per account: new on BOTH devices (the sending one too)
+  await expect(badge(a.page)).toHaveText(String(n + 1));
   await b.page.reload();
   await expect(badge(b.page)).toHaveText(String(n + 1));
   await bell(b.page).click();
   const there = b.page.locator('.bpn .bit.un', { hasText: 'นายคำปัน สุขใจ' }).first();
   await expect(there).toContainText('บันทึกผลการเยี่ยม · โดย รพ.สต. บ้านเวียง');
+
+  // read on device B -> read for the account, so device A clears too
+  await there.click();
+  await expect(b.page).toHaveURL(/\/hosp\/visits\//);
+  await expect(badge(b.page)).toHaveText(String(n));
+  await b.page.waitForTimeout(500);
+  await a.page.reload();
+  await expect(badge(a.page)).toHaveText(String(n));
   await a.ctx.close();
   await b.ctx.close();
 });
