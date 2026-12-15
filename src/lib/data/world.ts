@@ -98,13 +98,16 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
   }
   const fid = me.facility_id!;
   // independent queries run in parallel (each one is a network round trip on the Supabase backend)
-  const [fac, cgs, pts, cgCount] = await Promise.all([
+  const [fac, cgs, pts, cgCount, photos] = await Promise.all([
     R.facilities.byId(fid),
     R.profiles.listCgs(fid),
     me.role === 'hosp' ? R.patients.listByFacility(fid) : R.patients.listByCg(me.id),
     me.role === 'hosp' ? R.profiles.countCgs() : Promise.resolve(0),
+    // owner request: the banner photos load with the data (names only; the images have stable cached URLs)
+    R.photos.list(fid).catch(() => [] as string[]),
   ]);
   base.hospName = fac?.name || '';
+  base.photos = photos;
   base.CGS = cgs.map((g) => ({ uid: g.id, c: g.code || '', n: g.display_name, e: g.email, ph: g.phone || '' }));
   const codeById = new Map(cgs.map((g) => [g.id, g.code || '']));
   const cgCode = (id: string | null) => (id ? codeById.get(id) || '' : '');
@@ -131,9 +134,8 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
   );
   const codeOfPt = new Map(pts.map((p) => [p.id, p.code]));
   base.V = visits.map((v) => visitToRef(v, codeOfPt.get(v.patient_id) || '', cgCode));
-  // signatures / photos stored in FileStore -> displayable URL
-  const signs = base.V.flatMap((v) => (v.r || []).filter((a) => a.path && a.k === 'sign'));
-  await Promise.all(signs.map(async (a) => (a.url = await R.files.url(a.path!))));
+  // signatures stored in FileStore -> a stable URL (owner request: the browser keeps it, loaded only once)
+  for (const v of base.V) for (const a of v.r || []) if (a.path && a.k === 'sign') a.url = '/api/vfile?p=' + encodeURIComponent(a.path);
   if (me.role === 'hosp') base.nextCgCode = nextCgCode(cgCount, today, env.cgPrefix());
   return base;
 }

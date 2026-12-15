@@ -22,16 +22,23 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
   // owner request: facility banner photos. Private bucket reached only with the service-role client; the
   // permission check (hosp, own facility) is done in code (ops.ts) — no storage policy grants users access.
   const photos = () => admin.storage.from(PHOTO_BUCKET);
+  // Storage changes send no Realtime event: re-save the facility row unchanged so other devices (LiveSync,
+  // watching 'facilities') reload their data and see the new photo list, like after any other change.
+  const announce = async (fid: string) => {
+    const f = await admin.from('facilities').select('name').eq('id', fid).maybeSingle();
+    if (f.data) await admin.from('facilities').update({ name: f.data.name }).eq('id', fid);
+  };
   return {
     photos: {
       async list(fid) {
         const r = await photos().list(fid, { limit: 100, sortBy: { column: 'name', order: 'asc' } });
         if (r.error) return /not found/i.test(r.error.message) ? [] : Promise.reject(new Error(r.error.message));
-        const names = (r.data || []).map((o) => o.name).filter((n) => n && !n.startsWith('.'));
-        if (!names.length) return [];
-        const s = await photos().createSignedUrls(names.map((n) => `${fid}/${n}`), 3600);
-        if (s.error) throw new Error(s.error.message);
-        return names.map((name, i) => ({ name, url: s.data[i]?.signedUrl ?? '' })).filter((p) => p.url);
+        return (r.data || []).map((o) => o.name).filter((n) => n && !n.startsWith('.'));
+      },
+      async get(fid, name) {
+        const r = await photos().download(`${fid}/${name}`);
+        if (r.error || !r.data) return null;
+        return { bytes: new Uint8Array(await r.data.arrayBuffer()), type: r.data.type || 'image/jpeg' };
       },
       async put(fid, name, bytes, contentType) {
         const up = () => photos().upload(`${fid}/${name}`, bytes, { contentType, upsert: false });
@@ -41,10 +48,12 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
           r = await up();
         }
         if (r.error) throw new Error(r.error.message);
+        await announce(fid);
       },
       async remove(fid, name) {
         const r = await photos().remove([`${fid}/${name}`]);
         if (r.error) throw new Error(r.error.message);
+        await announce(fid);
       },
     },
     facilities: {
@@ -244,6 +253,12 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
       async url(path) {
         const r = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
         return r.data?.signedUrl ?? '';
+      },
+      async get(path) {
+        // the signed-in user's client: storage RLS applies on top of the check in ops.readVisitFile
+        const r = await db.storage.from(BUCKET).download(path);
+        if (r.error || !r.data) return null;
+        return { bytes: new Uint8Array(await r.data.arrayBuffer()), type: r.data.type || 'application/octet-stream' };
       },
       // owner request (automatic clean-up, run by the daily job): service-role client, objects are '{patient}/{file}'
       async list() {

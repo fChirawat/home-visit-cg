@@ -93,6 +93,7 @@ export type World = {
   me: string; // CG code for cg, facility code for hosp, '' for admin
   meName: string; // display name of the signed-in profile
   hospName: string; // facility name (cn('HOSP'))
+  photos?: string[]; // owner request: banner photo names of the facility (shown via /api/photo/<name>)
   PT: Patient[];
   V: Visit[];
   CGS: Cg[];

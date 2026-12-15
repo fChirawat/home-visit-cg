@@ -1,8 +1,11 @@
 'use client';
 // Owner request: รพ.สต. home banner — the facility's own photos shown whole (style "C"), sliding automatically.
-// The รพ.สต. can add and delete photos here. Photos are loaded by the banner itself (not part of the world).
+// The รพ.สต. can add and delete photos here.
+// Owner request: photos load like the data — the list of photo names is part of the data the app loads once
+// (W.photos, refreshed by the same mechanism after a change), and each image has a stable URL
+// (/api/photo/<name> never changes), so the browser downloads an image only once.
 import { useEffect, useRef, useState } from 'react';
-import { addFacilityPhoto, deleteFacilityPhoto, listFacilityPhotos } from '@/app/actions';
+import { addFacilityPhoto, deleteFacilityPhoto } from '@/app/actions';
 import { useApp } from './App';
 import { msg } from './ui';
 import { shrinkImage } from './shrink';
@@ -10,6 +13,8 @@ import { shrinkImage } from './shrink';
 type Photo = { name: string; url: string };
 const MAX = 10;
 const EVERY_MS = 5000;
+
+const toPhotos = (names: string[]) => names.map((name) => ({ name, url: '/api/photo/' + encodeURIComponent(name) }));
 
 const shrink = (f: File) => shrinkImage(f, 1600);
 
@@ -36,25 +41,40 @@ const arrow: React.CSSProperties = {
 /** `view`: read-only (CG home) — no add/delete buttons, nothing shown when there are no photos. */
 export function PhotoBanner({ view }: { view?: boolean }) {
   const { W, cf } = useApp();
-  const [list, setList] = useState<Photo[] | null>(null);
+  const names = W.photos || [];
+  const list: Photo[] = toPhotos(names);
   const [i, setI] = useState(0);
   const [busy, setBusy] = useState(false);
   const [hold, setHold] = useState(false);
+  const [pending, setPending] = useState<Set<string>>(new Set()); // new images still downloading (fade in)
   const pick = useRef<HTMLInputElement>(null);
-
+  // after adding: show the newest photo once the reloaded data has all the new photos
+  const goTo = useRef<number | null>(null);
   useEffect(() => {
-    void listFacilityPhotos().then((r) => setList(r.ok ? r.data || [] : []));
-  }, []);
+    if (goTo.current !== null && names.length >= goTo.current) {
+      goTo.current = null;
+      setI(names.length - 1);
+    }
+  }, [names.length]);
+  // a photo seen before comes from the browser's cache and is shown at once; a new one fades in when it arrives
+  const shown = (name: string) => (el: HTMLImageElement | null) => {
+    if (el && !el.complete && !pending.has(name)) setPending((s) => new Set(s).add(name));
+  };
+  const onLoad = (name: string) => () =>
+    setPending((s) => {
+      if (!s.has(name)) return s;
+      const t = new Set(s);
+      t.delete(name);
+      return t;
+    });
 
-  const n = list?.length || 0;
+  const n = list.length;
   const at = n ? i % n : 0;
   useEffect(() => {
     if (n < 2 || hold) return;
     const t = setInterval(() => setI((x) => (x + 1) % n), EVERY_MS);
     return () => clearInterval(t);
   }, [n, hold]);
-
-  if (!list) return null;
 
   const add = async (files: FileList | null) => {
     const fs = [...(files || [])];
@@ -63,7 +83,7 @@ export function PhotoBanner({ view }: { view?: boolean }) {
     if (fs.some((f) => !f.type.startsWith('image/'))) return msg('เลือกไฟล์รูปภาพเท่านั้น');
     if (n + fs.length > MAX) return msg(`เพิ่มรูปได้สูงสุด ${MAX} รูป`);
     setBusy(true);
-    let cur = list;
+    goTo.current = n + fs.length;
     for (const f of fs) {
       const fd = new FormData();
       try {
@@ -77,10 +97,7 @@ export function PhotoBanner({ view }: { view?: boolean }) {
         setBusy(false);
         return msg('เพิ่มรูปไม่สำเร็จ');
       }
-      cur = r.data || cur;
     }
-    setList(cur);
-    setI(cur.length - 1);
     setBusy(false);
     msg('เพิ่มรูปแล้ว');
   };
@@ -94,7 +111,6 @@ export function PhotoBanner({ view }: { view?: boolean }) {
       async () => {
         const r = await deleteFacilityPhoto(p.name);
         if (!r.ok) return msg('ลบรูปไม่สำเร็จ');
-        setList(r.data || []);
         setI(0);
         msg('ลบรูปแล้ว');
       },
@@ -160,12 +176,25 @@ export function PhotoBanner({ view }: { view?: boolean }) {
               inset: -20,
               background: `url("${p.url}") center/cover`,
               filter: 'blur(18px) brightness(.85)',
+              opacity: pending.has(p.name) ? 0 : 1,
+              transition: 'opacity .4s',
             }}
           />
           <img
+            ref={shown(p.name)}
+            onLoad={onLoad(p.name)}
+            onError={onLoad(p.name)}
             src={p.url}
             alt={`รูปหน่วยบริการ ${k + 1}`}
-            style={{ position: 'relative', display: 'block', width: '100%', height: '100%', objectFit: 'contain' }}
+            style={{
+              position: 'relative',
+              display: 'block',
+              width: '100%',
+              height: '100%',
+              objectFit: 'contain',
+              opacity: pending.has(p.name) ? 0 : 1,
+              transition: 'opacity .4s',
+            }}
           />
         </div>
       ))}
