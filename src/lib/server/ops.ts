@@ -555,21 +555,6 @@ export async function listFacilityPhotos(R: Repos, me0: ProfileRow | null) {
   if (!me.facility_id) throw new Forbidden('facility');
   return R.photos.list(me.facility_id);
 }
-/** one banner photo of the caller's own facility (hosp or its CG) */
-export async function readFacilityPhoto(R: Repos, me0: ProfileRow | null, name: unknown) {
-  const me = need(me0, 'hosp', 'cg');
-  if (!me.facility_id) throw new Forbidden('facility');
-  return R.photos.get(me.facility_id, PhotoName.parse(name));
-}
-/** a visit file ('{patient}/{file}': signature / photo) — hosp: its facility's patients; cg: its own patients */
-export async function readVisitFile(R: Repos, me0: ProfileRow | null, path: unknown) {
-  const me = need(me0, 'hosp', 'cg');
-  const p0 = z.string().regex(/^[\w-]{1,64}\/[\w.-]{1,120}$/).parse(path);
-  const pt = await R.patients.byId(p0.split('/')[0]);
-  if (!pt) throw new Forbidden('file');
-  if (me.role === 'hosp' ? pt.facility_id !== me.facility_id : pt.assigned_cg_id !== me.id) throw new Forbidden('file');
-  return R.files.get(p0);
-}
 export async function addFacilityPhoto(R: Repos, me0: ProfileRow | null, bytes: Uint8Array, type: string) {
   const fid = photoOwner(me0);
   const ext = PHOTO_TYPES[type];

@@ -131,8 +131,9 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
   );
   const codeOfPt = new Map(pts.map((p) => [p.id, p.code]));
   base.V = visits.map((v) => visitToRef(v, codeOfPt.get(v.patient_id) || '', cgCode));
-  // signatures stored in FileStore -> a stable URL (owner request: the browser keeps it, loaded only once)
-  for (const v of base.V) for (const a of v.r || []) if (a.path && a.k === 'sign') a.url = '/api/vfile?p=' + encodeURIComponent(a.path);
+  // signatures / photos stored in FileStore -> displayable URL
+  const signs = base.V.flatMap((v) => (v.r || []).filter((a) => a.path && a.k === 'sign'));
+  await Promise.all(signs.map(async (a) => (a.url = await R.files.url(a.path!))));
   if (me.role === 'hosp') base.nextCgCode = nextCgCode(cgCount, today, env.cgPrefix());
   return base;
 }

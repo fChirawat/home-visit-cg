@@ -66,10 +66,6 @@ export function memoryRepos(): Repos {
       const f = S().files.get(path);
       return f ? `data:${f.type};base64,${Buffer.from(f.bytes).toString('base64')}` : '';
     },
-    async get(path) {
-      const f = S().files.get(path);
-      return f ? { bytes: f.bytes, type: f.type } : null;
-    },
     async list() {
       return [...S().files.entries()]
         .filter(([k]) => !k.startsWith('facility-photos/'))
@@ -83,11 +79,11 @@ export function memoryRepos(): Repos {
   return {
     photos: {
       async list(fid) {
-        return [...S().files.keys()].sort().filter((k) => k.startsWith(fp(fid))).map((k) => k.slice(fp(fid).length));
-      },
-      async get(fid, name) {
-        const f = S().files.get(fp(fid) + name);
-        return f ? { bytes: f.bytes, type: f.type } : null;
+        const out: { name: string; url: string }[] = [];
+        for (const k of [...S().files.keys()].sort()) {
+          if (k.startsWith(fp(fid))) out.push({ name: k.slice(fp(fid).length), url: await files.url(k) });
+        }
+        return out;
       },
       async put(fid, name, bytes, type) {
         S().files.set(fp(fid) + name, { bytes, type });

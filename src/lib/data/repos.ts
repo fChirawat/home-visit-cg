@@ -61,8 +61,6 @@ export interface NotificationRepo {
 export interface FileStore {
   put(path: string, bytes: Uint8Array, contentType: string): Promise<string>;
   url(path: string): Promise<string>;
-  /** the file's bytes (served by /api/vfile with a stable, browser-cacheable URL), null if missing */
-  get(path: string): Promise<{ bytes: Uint8Array; type: string } | null>;
   /** owner request (automatic clean-up): every stored visit file with its size in bytes */
   list(): Promise<{ path: string; size: number }[]>;
   remove(paths: string[]): Promise<void>;
@@ -70,9 +68,8 @@ export interface FileStore {
 
 /** owner request: photos a รพ.สต. shows in the slide banner of its home page (stored per facility). */
 export interface PhotoStore {
-  /** file names, oldest first (shown through /api/photo/<name>, a stable URL the browser keeps) */
-  list(facilityId: string): Promise<string[]>;
-  get(facilityId: string, name: string): Promise<{ bytes: Uint8Array; type: string } | null>;
+  /** oldest first: { name (file key), url (displayable) } */
+  list(facilityId: string): Promise<{ name: string; url: string }[]>;
   put(facilityId: string, name: string, bytes: Uint8Array, contentType: string): Promise<void>;
   remove(facilityId: string, name: string): Promise<void>;
 }

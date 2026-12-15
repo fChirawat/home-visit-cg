@@ -27,12 +27,11 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
       async list(fid) {
         const r = await photos().list(fid, { limit: 100, sortBy: { column: 'name', order: 'asc' } });
         if (r.error) return /not found/i.test(r.error.message) ? [] : Promise.reject(new Error(r.error.message));
-        return (r.data || []).map((o) => o.name).filter((n) => n && !n.startsWith('.'));
-      },
-      async get(fid, name) {
-        const r = await photos().download(`${fid}/${name}`);
-        if (r.error || !r.data) return null;
-        return { bytes: new Uint8Array(await r.data.arrayBuffer()), type: r.data.type || 'image/jpeg' };
+        const names = (r.data || []).map((o) => o.name).filter((n) => n && !n.startsWith('.'));
+        if (!names.length) return [];
+        const s = await photos().createSignedUrls(names.map((n) => `${fid}/${n}`), 3600);
+        if (s.error) throw new Error(s.error.message);
+        return names.map((name, i) => ({ name, url: s.data[i]?.signedUrl ?? '' })).filter((p) => p.url);
       },
       async put(fid, name, bytes, contentType) {
         const up = () => photos().upload(`${fid}/${name}`, bytes, { contentType, upsert: false });
@@ -245,12 +244,6 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
       async url(path) {
         const r = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
         return r.data?.signedUrl ?? '';
-      },
-      async get(path) {
-        // the signed-in user's client: storage RLS applies on top of the check in ops.readVisitFile
-        const r = await db.storage.from(BUCKET).download(path);
-        if (r.error || !r.data) return null;
-        return { bytes: new Uint8Array(await r.data.arrayBuffer()), type: r.data.type || 'application/octet-stream' };
       },
       // owner request (automatic clean-up, run by the daily job): service-role client, objects are '{patient}/{file}'
       async list() {
