@@ -11,6 +11,13 @@ type Photo = { name: string; url: string };
 const MAX = 10;
 const EVERY_MS = 5000;
 
+// Owner request: load the photos once. The list is remembered for this tab (shown at once when the home page
+// opens again) and only re-checked quietly in the background; the images themselves come from the browser's
+// cache (/api/photo/<name> never changes), so only a NEW photo is ever downloaded.
+const seen = new Map<string, Photo[]>();
+const toPhotos = (names: string[]) => names.map((name) => ({ name, url: '/api/photo/' + encodeURIComponent(name) }));
+const same = (a: Photo[] | null, b: Photo[]) => !!a && a.length === b.length && a.every((p, k) => p.name === b[k].name);
+
 const shrink = (f: File) => shrinkImage(f, 1600);
 
 const pill: React.CSSProperties = {
@@ -35,16 +42,26 @@ const arrow: React.CSSProperties = {
 
 /** `view`: read-only (CG home) — no add/delete buttons, nothing shown when there are no photos. */
 export function PhotoBanner({ view }: { view?: boolean }) {
-  const { W, cf } = useApp();
-  const [list, setList] = useState<Photo[] | null>(null);
+  const { W, R, cf } = useApp();
+  const key = R + ':' + W.me + ':' + W.hospName;
+  const [list, setList0] = useState<Photo[] | null>(() => seen.get(key) ?? null);
+  const setList = (l: Photo[]) => {
+    seen.set(key, l);
+    setList0(l);
+  };
   const [i, setI] = useState(0);
   const [busy, setBusy] = useState(false);
   const [hold, setHold] = useState(false);
   const pick = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    void listFacilityPhotos().then((r) => setList(r.ok ? r.data || [] : []));
-  }, []);
+    void listFacilityPhotos().then((r) => {
+      if (!r.ok) return seen.has(key) || setList([]);
+      const fresh = toPhotos(r.data || []);
+      if (!same(seen.get(key) ?? null, fresh)) setList(fresh); // changed (added/deleted elsewhere) -> update
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   const n = list?.length || 0;
   const at = n ? i % n : 0;
@@ -77,7 +94,7 @@ export function PhotoBanner({ view }: { view?: boolean }) {
         setBusy(false);
         return msg('เพิ่มรูปไม่สำเร็จ');
       }
-      cur = r.data || cur;
+      cur = toPhotos(r.data || []);
     }
     setList(cur);
     setI(cur.length - 1);
@@ -94,7 +111,7 @@ export function PhotoBanner({ view }: { view?: boolean }) {
       async () => {
         const r = await deleteFacilityPhoto(p.name);
         if (!r.ok) return msg('ลบรูปไม่สำเร็จ');
-        setList(r.data || []);
+        setList(toPhotos(r.data || []));
         setI(0);
         msg('ลบรูปแล้ว');
       },
