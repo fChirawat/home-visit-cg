@@ -14,27 +14,7 @@ const EVERY_MS = 5000;
 // Owner request: load the photos once. The list is remembered for this tab (shown at once when the home page
 // opens again) and only re-checked quietly in the background; the images themselves come from the browser's
 // cache (/api/photo/<name> never changes), so only a NEW photo is ever downloaded.
-// The list is also kept in localStorage, so after closing / reloading the site the banner shows straight away
-// (the images then come from the browser's cache) instead of waiting for the list from the server.
 const seen = new Map<string, Photo[]>();
-const LS = 'hv-banner:';
-function remembered(key: string): Photo[] | null {
-  if (seen.has(key)) return seen.get(key)!;
-  try {
-    const v = localStorage.getItem(LS + key);
-    return v ? JSON.parse(v) : null;
-  } catch {
-    return null;
-  }
-}
-function remember(key: string, l: Photo[]) {
-  seen.set(key, l);
-  try {
-    localStorage.setItem(LS + key, JSON.stringify(l));
-  } catch {
-    /* ignore */
-  }
-}
 const toPhotos = (names: string[]) => names.map((name) => ({ name, url: '/api/photo/' + encodeURIComponent(name) }));
 const same = (a: Photo[] | null, b: Photo[]) => !!a && a.length === b.length && a.every((p, k) => p.name === b[k].name);
 
@@ -64,11 +44,9 @@ const arrow: React.CSSProperties = {
 export function PhotoBanner({ view }: { view?: boolean }) {
   const { W, R, cf } = useApp();
   const key = R + ':' + W.me + ':' + W.hospName;
-  // first render must match the server render (no localStorage there): the remembered list is applied right
-  // after mounting, before the background check answers
   const [list, setList0] = useState<Photo[] | null>(() => seen.get(key) ?? null);
   const setList = (l: Photo[]) => {
-    remember(key, l);
+    seen.set(key, l);
     setList0(l);
   };
   const [i, setI] = useState(0);
@@ -77,13 +55,10 @@ export function PhotoBanner({ view }: { view?: boolean }) {
   const pick = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const old = remembered(key);
-    if (old && !list) setList0(old);
     void listFacilityPhotos().then((r) => {
-      if (!r.ok) return old || setList([]);
+      if (!r.ok) return seen.has(key) || setList([]);
       const fresh = toPhotos(r.data || []);
-      if (!same(old, fresh)) setList(fresh); // changed (added/deleted elsewhere) -> update
-      else seen.set(key, old!);
+      if (!same(seen.get(key) ?? null, fresh)) setList(fresh); // changed (added/deleted elsewhere) -> update
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
