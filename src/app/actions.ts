@@ -212,7 +212,7 @@ export async function submitVisit(input: {
   round: string;
   values: Record<string, string | boolean>;
   paths: Record<string, string>;
-  late?: { day: string; time: string };
+  late?: { day: string; time?: string };
 }) {
   return run(async () => {
     const { R, me } = await ctx();

@@ -415,7 +415,8 @@ export const SubmitIn = z.object({
   paths: z.record(z.string(), z.string()).default({}),
   // owner request: a late record of a reported round — the day and the time it was really visited
   late: z
-    .object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) })
+    // time: required for a past day; a reported round of TODAY (owner request) is recorded now, no time asked
+    .object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional() })
     .optional(),
 });
 
@@ -424,7 +425,7 @@ export function buildAnswers(
   E: Engine,
   code: string,
   values: Record<string, string | boolean>,
-  late?: { MI: number; d: number; c: string },
+  late?: { MI: number; d: number; c: string; same?: boolean },
 ) {
   const p = E.pt(code)!;
   // owner request: a late record uses the topics of the missed day / round; GPS is not asked, a signature is optional
@@ -446,12 +447,14 @@ export function buildAnswers(
       const raw = calc ? bmi(String(values[calc[0]] ?? ''), String(values[calc[1]] ?? '')) : values[id];
       const xv = x ? String(values[x] ?? '') : '';
       const v0 = f.k === 'check' ? !!raw : String(raw ?? '').trim();
-      if (late && f.k === 'gps') {
+      // a same-day record of a reported round is checked like a normal record
+      const loose = !!late && !late.same;
+      if (loose && f.k === 'gps') {
         out.push({ t: tn, l: lab, k: f.k, v: '-' });
         outIds.push(id);
         return;
       }
-      let invalid = !!f.rq && !(late && f.k === 'sign') && !v0;
+      let invalid = !!f.rq && !(loose && f.k === 'sign') && !v0;
       if (!invalid && f.k === 'num' && v0 && !NUM_RE.test(String(v0))) invalid = true;
       if (!invalid && f.k === 'num' && scoreBad(f, String(v0))) invalid = true;
       if (!invalid && x && blankBad(String(v0), xv)) invalid = true;
@@ -485,18 +488,22 @@ export async function submitVisit(
   if (me.role === 'hosp' && p.assignee_type !== 'hosp') throw new Forbidden('hosp may record only HOSP-assigned patients');
   const W = await loadWorld(R, me);
   const E = new Engine(W);
-  let late: { MI: number; d: number; c: string } | undefined, visitedAt = at.iso;
+  let late: { MI: number; d: number; c: string; same?: boolean } | undefined, visitedAt = at.iso;
   if (i.late) {
     const pt = E.pt(i.code)!;
     const [MI, d] = E.dayOf(i.late.day);
     const a = E.apptsOn(pt, MI, d).find((z) => z.c === i.round);
     if (!a || !a.rep || a.done) throw new Invalid('ต้องแจ้งไม่ได้ตรวจก่อน จึงจะบันทึกย้อนหลังได้');
     const w = E.win(pt, MI, d, i.round, Date.now());
-    if (w !== 'open' && w !== 'unlocked') throw new Invalid('เลยกำหนดบันทึกย้อนหลังแล้ว');
-    late = { MI, d, c: i.round };
-    const [hh, mm] = i.late.time.split(':').map(Number),
-      M = E.mon(MI);
-    visitedAt = zonedToIso(M.y, M.m, d, hh, mm);
+    if (w === 'today') late = { MI, d, c: i.round, same: true }; // owner request: recorded now, same day
+    else {
+      if (w !== 'open' && w !== 'unlocked') throw new Invalid('เลยกำหนดบันทึกย้อนหลังแล้ว');
+      if (!i.late.time) throw new Invalid('เลือกเวลาที่ไปตรวจจริงก่อน');
+      late = { MI, d, c: i.round };
+      const [hh, mm] = i.late.time.split(':').map(Number),
+        M = E.mon(MI);
+      visitedAt = zonedToIso(M.y, M.m, d, hh, mm);
+    }
   }
   const { sp, r, bad, ids } = buildAnswers(E, i.code, i.values, late);
   if (sp.c !== i.round) throw new Invalid('out-of-order round');

@@ -94,7 +94,7 @@ export function RoundState({ a, MI, L, pop }: { a: Appt; MI: number; L: Appt[]; 
   const now = Date.now();
   const may = E.mayAct(a.p);
   const out: React.ReactNode[] = [];
-  if (a.done && a.v?.lt)
+  if (a.done && a.v?.lt && ago > 0)
     out.push(
       <small className="mlt" key="lt">
         {`บันทึกย้อนหลัง · ส่งเมื่อ ${a.v.sa ? fmtAt(a.v.sa) + ' น.' : '-'}`}
@@ -114,6 +114,19 @@ export function RoundState({ a, MI, L, pop }: { a: Appt; MI: number; L: Appt[]; 
         <Btn
           key="late"
           l="บันทึกย้อนหลัง"
+          on={() => {
+            close();
+            openLate(go, a.p.id, day, a.c);
+          }}
+          s
+        />,
+      );
+    else if (!a.done && may && w === 'today')
+      // owner request: reported today, but visited after all — record it the same day
+      out.push(
+        <Btn
+          key="rt"
+          l="บันทึกผล"
           on={() => {
             close();
             openLate(go, a.p.id, day, a.c);

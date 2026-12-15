@@ -54,8 +54,14 @@ export function RecordPage() {
   const sq = useSearchParams();
   const lday = sq.get('late') || '',
     lc = sq.get('r') || '';
-  const lt = /^\d{4}-\d{2}-\d{2}$/.test(lday) && /^[ชกย]$/.test(lc) ? { day: lday, c: lc } : null;
-  const dk = (x || '') + (lt ? '_' + lt.day + lt.c : '');
+  const lt0 = /^\d{4}-\d{2}-\d{2}$/.test(lday) && /^[ชกย]$/.test(lc) ? { day: lday, c: lc } : null;
+  // owner request: a round reported today may still be recorded today — a normal record of that round (rt);
+  // a past day is a late record (lt)
+  const same = !!lt0 && lt0.day === E.iso(0, E.TD);
+  const lt = same ? null : lt0;
+  const rt = same ? lt0 : null;
+  const tk = lt0;
+  const dk = (x || '') + (tk ? '_' + tk.day + tk.c : '');
   const [ltime, setLtime] = useState('');
   const [tbad, setTbad] = useState(false);
   const [vals, setVals] = useState<Vals>({});
@@ -88,18 +94,18 @@ export function RecordPage() {
     setDrf(vals);
   }, [vals, ready, x, dk]);
   if (!p) return null;
-  const [lMI, ld] = lt ? E.dayOf(lt.day) : [0, 0];
-  const la = lt ? E.apptsOn(p, lMI, ld).find((z) => z.c === lt.c) : undefined;
-  if (lt && (!la || !la.rep || la.done))
+  const [lMI, ld] = tk ? E.dayOf(tk.day) : [0, 0];
+  const la = tk ? E.apptsOn(p, lMI, ld).find((z) => z.c === tk.c) : undefined;
+  if (tk && (!la || !la.rep || la.done))
     return (
       <div className="rcw">
         <Head t="บันทึกผลการเยี่ยม" s={p.n} b={<Btn l="กลับ" on={() => bk('h')} s />} />
         <div className="nt" data-extra>
-          รอบนี้บันทึกย้อนหลังไม่ได้ (ยังไม่ได้แจ้งไม่ได้ตรวจ หรือบันทึกไปแล้ว)
+          {rt ? 'รอบนี้บันทึกไม่ได้ (บันทึกไปแล้ว)' : 'รอบนี้บันทึกย้อนหลังไม่ได้ (ยังไม่ได้แจ้งไม่ได้ตรวจ หรือบันทึกไปแล้ว)'}
         </div>
       </div>
     );
-  const sp = lt ? E.recSpecAt(p, lMI, ld, lt.c) : E.recSpec(p);
+  const sp = tk ? E.recSpecAt(p, lMI, ld, tk.c) : E.recSpec(p);
   const ids: { id: string; k: string }[] = [];
   // owner: the header (type of visit, patient, caregiver) comes first in every record form
   const parts: { t: string; pre: string; f: Field[]; num?: boolean }[] = [
@@ -313,7 +319,7 @@ export function RecordPage() {
         }
         const values: Record<string, string | boolean> = {};
         ids.forEach(({ id, k }) => (values[id] = cur(id, k)));
-        const r = await submitVisit({ code: p.id, round: sp.c, values, paths, ...(lt ? { late: { day: lt.day, time: ltime } } : {}) });
+        const r = await submitVisit({ code: p.id, round: sp.c, values, paths, ...(lt ? { late: { day: lt.day, time: ltime } } : rt ? { late: { day: rt.day } } : {}) });
         if (!r.ok) return msg(r.error);
         try {
           sessionStorage.removeItem(key(dk));

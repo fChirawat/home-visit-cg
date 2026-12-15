@@ -50,7 +50,8 @@ export function Bell() {
       // owner request: a late record is news when it was sent, and says so
       at: Date.parse(v.lt && v.sa ? v.sa : v.at!),
       title: W.PT.find((y) => y.id === v.p)?.n || v.p,
-      line: (v.lt ? 'บันทึกย้อนหลัง (ตรวจเมื่อ ' + v.d + ' น.)' : 'บันทึกผลการเยี่ยม') + ' · โดย ' + who(v.g),
+      // a same-day record of a reported round is an ordinary record
+      line: (v.lt && v.sa && fmt(v.sa).split(' · ')[0] !== v.d.split(' · ')[0] ? 'บันทึกย้อนหลัง (ตรวจเมื่อ ' + v.d + ' น.)' : 'บันทึกผลการเยี่ยม') + ' · โดย ' + who(v.g),
       when: v.lt && v.sa ? fmt(v.sa) : v.d,
       page: [R === 'cg' ? 'hd' : 'rvd', v.id],
     }));

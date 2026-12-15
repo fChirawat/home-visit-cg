@@ -14,7 +14,7 @@ import { RecordPage } from './record';
 import { PrintVisit, printVisit } from './printvisit';
 import { TodayCheck, roundCode } from './todaycheck';
 import { PhotoBanner } from './photobanner';
-import { PendingCard, UnlockCard, openReport } from './missed';
+import { PendingCard, UnlockCard, openLate, openReport } from './missed';
 
 const ST: [string, string][] = [
   ['', 'ทั้งหมด'],
@@ -193,7 +193,7 @@ function TodayH() {
                 </td>
                 <td>{a.v ? (a.v.d.split(' · ')[1] || '-') + ' น.' : '-'}</td>
                 <td>
-                  {a.rep ? (
+                  {a.rep && !a.v ? (
                     // owner request: a round reported as not visited
                     <span className="chip g" data-extra title={a.rep.why}>
                       แจ้งไม่ได้ตรวจ
@@ -206,6 +206,9 @@ function TodayH() {
                   <td>
                     {a.v ? (
                       <Btn l="ดูบันทึก" on={() => go(R === 'cg' ? 'hd' : 'rvd', a.v!.id)} s />
+                    ) : a.rep && (R === 'cg' || a.p.g === 'HOSP') ? (
+                      // owner request: reported today, but visited after all — record it the same day
+                      <Btn l="บันทึกการเยี่ยม" on={() => openLate(go, a.p.id, E.iso(0, E.TD), roundCode(a.lab))} s />
                     ) : (R === 'cg' || a.p.g === 'HOSP') && a.isNext ? (
                       <>
                         <Btn l="บันทึกการเยี่ยม" on={() => go('rec', a.p.id)} s />

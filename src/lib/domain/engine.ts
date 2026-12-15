@@ -366,13 +366,15 @@ export class Engine {
   }
 
   sinfo(p: Patient): { c: string; t: string; part?: [number, number] } {
-    const k0 = (v: Visit) => v.p === p.id && this.isToday(v);
+    // owner request: a record of a reported round (lt) fills that round only — not counted against the other rounds
+    const k0 = (v: Visit) => v.p === p.id && this.isToday(v) && !v.lt;
     {
       const n = this.effQ(p, 0, this.TD).length,
         r = this.V.filter(k0).length;
       if (r && n > r) return { c: 'รอตรวจ', t: 'วันนี้ตรวจแล้ว ' + r + '/' + n + ' รอบ', part: [r, n] };
     }
-    if (this.V.some(k0)) return { c: 'ตรวจแล้ว', t: 'วันนี้ตรวจแล้ว' };
+    if (this.V.some(k0) || (!this.effQ(p, 0, this.TD) && this.V.some((v) => v.p === p.id && this.isToday(v))))
+      return { c: 'ตรวจแล้ว', t: 'วันนี้ตรวจแล้ว' };
     const s0 = this.sch(p, 0);
     const q0 = this.effQ(p, 0, this.TD);
     if (this.TD in s0 && q0) return { c: 'รอตรวจ', t: 'รอตรวจวันนี้ตอน' + TL(q0).replace(/, /g, ' และ ') };
@@ -554,7 +556,8 @@ export class Engine {
       if (sq)
         [...sq].forEach((c) => {
           const rep = reps.find((r) => r.c === c);
-          if (rep) L.push({ p, lab: PRN[c], rep });
+          // owner request: a reported round may still be recorded the same day (filled by that record)
+          if (rep) L.push({ p, lab: PRN[c], rep, v: this.lateOf(p, 0, this.TD, c) });
           else L.push({ p, lab: PRN[c], v: rc[i++] });
         });
       else rc.forEach((v) => L.push({ p, lab: '-', v }));

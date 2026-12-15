@@ -147,6 +147,27 @@ test('missed rounds: today — report the next round instead of recording it', a
   await expect(dlg(page).getByLabel('ไปตรวจแล้ว แต่ยังไม่ได้บันทึก', { exact: true })).toHaveCount(0);
   await report(page, 'ผู้ป่วยเข้าโรงพยาบาล');
   await expect(row).toContainText('แจ้งไม่ได้ตรวจ');
-  await expect(row.getByRole('button', { name: 'บันทึกการเยี่ยม' })).toHaveCount(0);
+
+  // owner request: the patient came back the same day — the reported round can still be recorded today
+  await row.getByRole('button', { name: 'บันทึกการเยี่ยม' }).click();
+  await expect(top(page)).toHaveText('บันทึกผลการเยี่ยม');
+  await expect(page).toHaveURL(/\/cg\/record\/PT003\?late=2026-12-01&r=/);
+  await expect(body(page).locator('.mlb')).toHaveCount(0); // not a late record: no banner, no time wheels
+  await expect(page.locator('.twv')).toHaveCount(0);
+  await click(body(page), 'ถัดไป');
+  await page.fill('#f_0_0', '120');
+  await page.fill('#f_0_1', '80');
+  await page.fill('#f_0_2', '72');
+  await page.fill('#f_0_3', '36.5');
+  await click(body(page), 'ถัดไป');
+  await page.locator('#f_1_0').check();
+  await page.locator('#bsend').click();
+  await expect(dlg(page).locator('.cfs')).not.toContainText('ตรวจเมื่อ');
+  await click(dlg(page), 'ยืนยันส่ง');
+  await toast(page, 'ส่งผลการเยี่ยมเรียบร้อย');
+  await page.goto('/cg');
+  const row2 = body(page).locator('tr', { hasText: 'นางบัวคำ แสงดี' }).first();
+  await expect(row2).toContainText('ตรวจแล้ว');
+  await expect(row2.getByRole('button', { name: 'ดูบันทึก' })).toHaveCount(1);
   await ctx.close();
 });
