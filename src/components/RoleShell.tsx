@@ -1,6 +1,6 @@
 import 'server-only';
 import { repos } from '@/lib/data';
-import { loadWorld } from '@/lib/data/world';
+import { loadWorld, worldStamp } from '@/lib/data/world';
 import { requireRole } from '@/lib/auth/session';
 import type { Role } from '@/lib/domain/types';
 import { env } from '@/lib/env';
@@ -17,7 +17,7 @@ export async function RoleShell({ role, children }: { role: Role; children: Reac
     <StoreProvider>
       <WorldProvider world={world}>
         {children}
-        {live ? <LiveSync url={env.supabaseUrl()} anonKey={env.supabaseAnon()} /> : null}
+        {live ? <LiveSync url={env.supabaseUrl()} anonKey={env.supabaseAnon()} stamp={worldStamp(world)} /> : null}
       </WorldProvider>
     </StoreProvider>
   );

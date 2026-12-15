@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { nextCgCode } from '@/lib/domain/engine';
 import type { Patient, Topic, Visit, World } from '@/lib/domain/types';
 import { env } from '@/lib/env';
@@ -74,6 +75,14 @@ export function visitToRef(v: VisitRow, code: string, cgCode: (id: string | null
     ...(v.answers ? { r: v.answers } : {}),
     at: v.visited_at,
   };
+}
+
+/**
+ * Owner request ("check first, load only if something changed"): a short fingerprint of a loaded world.
+ * The page compares it with the one it already has before reloading after a pause (LiveSync).
+ */
+export function worldStamp(W: World): string {
+  return createHash('sha1').update(JSON.stringify(W)).digest('base64url');
 }
 
 /** Loads the permission-filtered world for a signed-in profile. */

@@ -6,6 +6,7 @@ import { auth } from '@/lib/auth/provider';
 import { currentProfile } from '@/lib/auth/session';
 import { HOME, ROLE_COOKIE, sign } from '@/lib/auth/sign';
 import { repos } from '@/lib/data';
+import { loadWorld, worldStamp } from '@/lib/data/world';
 import { env } from '@/lib/env';
 import { todayParts, zonedParts } from '@/lib/format/thai';
 import { zonedToIso } from '@/lib/format/tz';
@@ -197,6 +198,18 @@ export async function submitVisit(input: {
     });
     return v.id;
   });
+}
+
+// Owner request ("check first, load only if something changed"): the fingerprint of the caller's data right
+// now. LiveSync compares it with the page's own before reloading after a pause; no revalidation here.
+export async function dataStamp(): Promise<string | null> {
+  try {
+    const me = await currentProfile();
+    if (!me) return null;
+    return worldStamp(await loadWorld(await repos(), me));
+  } catch {
+    return null;
+  }
 }
 
 // ---------- facility banner photos (owner-requested) ----------
