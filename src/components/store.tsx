@@ -3,6 +3,7 @@
 // survives client-side route changes exactly like the prototype's globals survive go().
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
 import type { Field } from '@/lib/domain/types';
+import type { DecideOv, MissOv } from './missed';
 
 export type PMState = {
   id: string; // patient code
@@ -25,7 +26,9 @@ export type Ov =
   | { k: 'cf'; title: string; body: React.ReactNode; label: string; run: () => void | Promise<void>; one?: boolean /* no ยกเลิก (info dialog) */ }
   | { k: 'cm'; id: string; sel: string | null; q?: string }
   | { k: 'hpop' }
-  | { k: 'ppop' };
+  | { k: 'ppop' }
+  | MissOv // owner request: แจ้งไม่ได้ตรวจ
+  | DecideOv; // owner request: the รพ.สต. answers an unlock request
 
 export type Snap = {
   R: string;
@@ -60,6 +63,7 @@ export type G = {
   AQ: string;
   APQ: string; // owner: name typed on มอบหมายงาน step 1 (เลือกผู้ป่วย) // owner: name typed on มอบหมายงาน step 2 (เลือกผู้ดูแล) // owner: name typed in the calendar filter list
   HFO: boolean;
+  MF: string; // owner request: calendar summary filter of past days ('' | 'ok' | 'mp' | 'mx' | 'mr')
   PK: string;
   TS: number;
   STEP: number;
@@ -90,6 +94,7 @@ export const initialG = (): G => ({
   AQ: '',
   APQ: '',
   HFO: false,
+  MF: '',
   PK: '',
   TS: 0,
   STEP: 1,

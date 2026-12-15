@@ -14,7 +14,7 @@
 // Unread = not read AND (for visits / assignments) within the last UNREAD_DAYS days.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { markNotificationsRead } from '@/app/actions';
-import { PRN, ROUNDS, visitDateStr, zonedParts } from '@/lib/format/thai';
+import { AB, PRN, ROUNDS, visitDateStr, zonedParts } from '@/lib/format/thai';
 import { useApp } from './App';
 
 const MAX = 20;
@@ -47,12 +47,58 @@ export function Bell() {
     // on every device of that account, like every other item)
     const out: Item[] = W.V.filter((v) => v.at && (R === 'cg' ? v.g !== W.me && !(Date.parse(v.at) <= (since.get(v.p) ?? -Infinity)) : true)).map((v) => ({
       key: v.id,
-      at: Date.parse(v.at!),
+      // owner request: a late record is news when it was sent, and says so
+      at: Date.parse(v.lt && v.sa ? v.sa : v.at!),
       title: W.PT.find((y) => y.id === v.p)?.n || v.p,
-      line: 'บันทึกผลการเยี่ยม · โดย ' + who(v.g),
-      when: v.d,
+      line: (v.lt ? 'บันทึกย้อนหลัง (ตรวจเมื่อ ' + v.d + ' น.)' : 'บันทึกผลการเยี่ยม') + ' · โดย ' + who(v.g),
+      when: v.lt && v.sa ? fmt(v.sa) : v.d,
       page: [R === 'cg' ? 'hd' : 'rvd', v.id],
     }));
+    // owner request (missed rounds) ---------------------------------------------------------------
+    const pn = (code: string) => W.PT.find((y) => y.id === code)?.n || code;
+    const rd = (day: string, c: string) => {
+      const [y, m, d] = day.split('-').map(Number);
+      return `รอบ${PRN[c]} วันที่ ${d} ${AB[m - 1]} ${y + 543}`;
+    };
+    if (R === 'hosp') {
+      // a CG told why a round was not visited
+      for (const r of W.MR || [])
+        if (r.g !== 'HOSP')
+          out.push({ key: 'mr:' + r.id, at: Date.parse(r.at), title: pn(r.p), line: `แจ้งไม่ได้ตรวจ ${rd(r.day, r.c)} · ${r.why} · โดย ${who(r.g)}`, when: fmt(r.at), page: ['ptd', r.p] });
+      // a CG asks to unlock a round past the 3 days
+      for (const u of W.UL || [])
+        if (u.st === 'pending')
+          out.push({ key: `ur:${u.id}:${Date.parse(u.at)}`, at: Date.parse(u.at), title: pn(u.p), line: `ขอปลดล็อก ${rd(u.day, u.c)} · โดย ${u.by || '-'}`, when: fmt(u.at), page: ['h'] });
+      // yesterday's rounds nobody visited nor reported (one item per day)
+      const T = W.today,
+        y = new Date(Date.UTC(T.TY, T.TM, T.TD - 1));
+      const [MI, d] = E.dayOf(y.toISOString().slice(0, 10));
+      const n = E.hAppts(MI, '', '').filter((a) => a.d === d && a.c && !a.done && !a.rep).length;
+      if (n)
+        out.push({
+          key: `ms:${y.toISOString().slice(0, 10)}`,
+          at: Date.UTC(T.TY, T.TM, T.TD) - 7 * 3_600_000,
+          title: `เมื่อวาน (${y.getUTCDate()} ${AB[y.getUTCMonth()]} ${y.getUTCFullYear() + 543}) มีรอบที่ไม่ได้ตรวจ ${n} รอบ`,
+          line: 'ยังไม่ได้แจ้งเหตุ · แตะเพื่อดูปฏิทิน',
+          when: 'วันนี้',
+          page: ['sc'],
+        });
+    }
+    if (R === 'cg')
+      // the รพ.สต. answered an unlock request (or unlocked a round by itself)
+      for (const u of W.UL || [])
+        if (u.dat && u.st !== 'pending')
+          out.push({
+            key: `ud:${u.id}:${Date.parse(u.dat)}`,
+            at: Date.parse(u.dat),
+            title: pn(u.p),
+            line:
+              u.st === 'approved'
+                ? `ปลดล็อก${rd(u.day, u.c)}แล้ว แจ้งได้ถึง ${u.until ? fmt(u.until) + ' น.' : '-'} · โดย ${W.hospName}`
+                : `ไม่อนุญาตปลดล็อก${rd(u.day, u.c)}${u.nt ? ' · ' + u.nt : ''} · โดย ${W.hospName}`,
+            when: fmt(u.dat),
+            page: ['h'],
+          });
     if (R === 'cg') {
       // assigned to me
       for (const p of W.PT)

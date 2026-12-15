@@ -2,7 +2,7 @@
 // global counters (codes) use the service-role client because codes must be unique across facilities.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Repos, TopicWithDays } from './repos';
-import type { FacilityRow, PatientRow, ProfileRow, ReleaseRow, TopicRow, VisitRow } from './rows';
+import type { FacilityRow, MissRow, PatientRow, ProfileRow, ReleaseRow, TopicRow, UnlockRow, VisitRow } from './rows';
 
 const BUCKET = 'visit-files';
 const PHOTO_BUCKET = 'facility-photos';
@@ -194,6 +194,32 @@ export function supabaseRepos(db: SupabaseClient, admin: SupabaseClient): Repos 
       },
       async setComment(id, comment) {
         must(await db.from('visits').update({ comment }).eq('id', id).select('id'));
+      },
+    },
+    // owner request (migration 0014): missed-round reports / unlocks. Reading tolerates the tables not existing yet
+    // (migration not applied): the app then simply shows no reports.
+    misses: {
+      async listByPatients(ids) {
+        if (!ids.length) return [];
+        const r = await db.from('missed_reports').select('*').in('patient_id', ids).limit(5000);
+        return r.error ? [] : (r.data as MissRow[]);
+      },
+      async byId(id) {
+        return must(await db.from('missed_reports').select('*').eq('id', id).maybeSingle()) as MissRow | null;
+      },
+      async create(r) {
+        return must(await db.from('missed_reports').insert(r).select('*').single()) as MissRow;
+      },
+      async unlocks(ids) {
+        if (!ids.length) return [];
+        const r = await db.from('visit_unlocks').select('*').in('patient_id', ids).limit(5000);
+        return r.error ? [] : (r.data as UnlockRow[]);
+      },
+      async unlockById(id) {
+        return must(await db.from('visit_unlocks').select('*').eq('id', id).maybeSingle()) as UnlockRow | null;
+      },
+      async saveUnlock(u) {
+        must(await db.from('visit_unlocks').upsert(u, { onConflict: 'patient_id,day,round' }).select('id'));
       },
     },
     notifications: {

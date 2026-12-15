@@ -4,6 +4,7 @@ import { useApp } from './App';
 import { Btn, msg, NameQ, nameHit } from './ui';
 import { HpopDialog } from './calendar';
 import { PpopDialog } from './patient';
+import { DecideDialog, ReportDialog } from './missed';
 
 /** #ov layer: cf() confirm, cmOpen() caretaker dialog, hPop(), ppop(). */
 export function OvLayer() {
@@ -13,6 +14,8 @@ export function OvLayer() {
   if (!o) return null;
   if (o.k === 'hpop') return <HpopDialog />;
   if (o.k === 'ppop') return <PpopDialog />;
+  if (o.k === 'miss') return <ReportDialog o={o} />;
+  if (o.k === 'ul') return <DecideDialog o={o} />;
   if (o.k === 'cf')
     return (
       <div className="mod" role="dialog" aria-modal="true">

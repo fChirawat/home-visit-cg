@@ -1,6 +1,6 @@
 'use client';
 // recFld(id, f, d): one field of the record form (also used by the form preview).
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Field } from '@/lib/domain/types';
 import {
   ROW_MAX,
@@ -210,9 +210,12 @@ function SignPad({ id, v, done }: { id: string; v: string; done: (v: string | nu
   );
 }
 
+/** owner request: the form is a late record (บันทึกย้อนหลัง) — GPS not asked, signature optional, photo from the gallery */
+export const LateCtx = createContext(false);
+
 export function RecFld({
   id,
-  f,
+  f: f0,
   vals,
   set,
   inv,
@@ -237,6 +240,8 @@ export function RecFld({
   /** what to show right under a given option of a choice field (its conditional sub-fields) */
   after?: Record<string, React.ReactNode>;
 }) {
+  const late = useContext(LateCtx);
+  const f = late && f0.k === 'sign' && f0.rq ? { ...f0, rq: 0 as const } : f0;
   // owner (IN HOME SSS): answers of a choice field side by side, wrapping only when the line is full
   const il = !!inline || no !== undefined;
   const opts = (xs: React.ReactNode[]) =>
@@ -484,7 +489,8 @@ export function RecFld({
         <input
           type="file"
           accept="image/*"
-          capture="environment"
+          // owner request: a late record attaches a photo taken earlier (gallery), so no camera-only
+          {...(late ? {} : { capture: 'environment' as const })}
           onChange={(e) => {
             const file = e.target.files && e.target.files[0];
             onFile?.(id, file || null);
@@ -493,6 +499,12 @@ export function RecFld({
         />{' '}
         <small id={'s_' + id}>{sv ? sv : 'ยังไม่ได้แนบรูป'}</small>
       </>
+    );
+  else if (f.k === 'gps' && late)
+    b = (
+      <small className="ex lgps" data-extra>
+        ไม่ต้องกรอก · บันทึกย้อนหลัง
+      </small>
     );
   else if (f.k === 'gps')
     b = (

@@ -180,12 +180,39 @@ export async function saveVisitComment(id: string, cm: string) {
   });
 }
 
+// ---------- missed rounds (owner request) ----------
+export async function reportMissed(input: { code: string; day: string; round: string; reason: string; note: string; gps: string }) {
+  return run(async () => {
+    const { R, me } = await ctx();
+    await ops.reportMissed(R, me, input);
+  });
+}
+export async function requestUnlock(input: { code: string; day: string; round: string }) {
+  return run(async () => {
+    const { R, me } = await ctx();
+    await ops.requestUnlock(R, me, input);
+  });
+}
+export async function unlockDirect(input: { code: string; day: string; round: string }) {
+  return run(async () => {
+    const { R, me } = await ctx();
+    await ops.unlockDirect(R, me, input);
+  });
+}
+export async function decideUnlock(input: { id: string; ok: boolean; note: string }) {
+  return run(async () => {
+    const { R, me } = await ctx();
+    await ops.decideUnlock(R, me, input);
+  });
+}
+
 // ---------- visits ----------
 export async function submitVisit(input: {
   code: string;
   round: string;
   values: Record<string, string | boolean>;
   paths: Record<string, string>;
+  late?: { day: string; time: string };
 }) {
   return run(async () => {
     const { R, me } = await ctx();

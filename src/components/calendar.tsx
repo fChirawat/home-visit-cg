@@ -4,6 +4,7 @@ import { PRN } from '@/lib/format/thai';
 import { useApp } from './App';
 import { Btn, Chip, Head } from './ui';
 import { DnHead, Spans } from './patient';
+import { MissSummary, RoundState, dayState } from './missedcal';
 
 /** hRow(a) */
 function HRow({ a, L }: { a: Appt; L: Appt[] }) {
@@ -18,6 +19,7 @@ function HRow({ a, L }: { a: Appt; L: Appt[] }) {
       <span className="ac">
         <Chip s={a.done ? 'ตรวจแล้ว' : 'รอตรวจ'} />
         {a.done && a.v ? <Btn l="ดูบันทึก" on={() => go(R === 'cg' ? 'hd' : 'rvd', a.v!.id)} s /> : null}
+        <RoundState a={a} MI={G.MI} L={L.filter((z) => z.d === a.d && z.p.id === a.p.id)} />
         {E.recBtnOn(
           L.filter((z) => z.d === a.d && z.p.id === a.p.id),
           a,
@@ -250,6 +252,7 @@ export function HCalendar() {
             </div>
           </div>
         </div>
+        <MissSummary by={by} MI={MI} />
         <div className="hcal">
           <DnHead />
           <Spans n={first} />
@@ -259,16 +262,19 @@ export function HCalendar() {
               n = A.length,
               all = n && A.every((a) => a.done),
               some = n && A.some((a) => a.done);
+            // owner request: past days coloured by what happened (not visited / partly / reported)
+            const ms = dayState(E, MI, d, A);
             const c =
               'hdy' +
               (n ? ' has' : '') +
-              (all ? ' ok' : some ? ' pt' : '') +
+              (ms ? ' ' + ms.k : all ? ' ok' : some ? ' pt' : '') +
+              (G.MF && ms && ms.k !== G.MF ? ' mdim' : '') +
               (G.HSD === d ? ' sel' : '') +
               (MI === 0 && d === E.TD ? ' today' : '');
             return (
               <button key={d} className={c} disabled={!n} onClick={() => hSel(d)}>
                 <i>{d}</i>
-                {n ? <em>{`${some && !all ? A.filter((a) => a.done).length + '/' : ''}${n} งาน`}</em> : null}
+                {n ? <em>{ms && ms.t ? ms.t : `${some && !all ? A.filter((a) => a.done).length + '/' : ''}${n} งาน`}</em> : null}
               </button>
             );
           })}
@@ -343,6 +349,8 @@ export function HpopDialog() {
                         <i className={'ck ' + (a.done ? 'on' : '')}>{a.done ? '✓' : ''}</i>
                         {a.done && a.v ? <Btn l="ดูบันทึก" on={() => cxGo(R === 'cg' ? 'hd' : 'rvd', a.v!.id)} s /> : null}
                         {E.recBtnOn(o.r, a, MI) ? <Btn l="บันทึกผล" on={() => cxGo('rec', a.p.id)} s /> : null}
+                        <RoundState a={a} MI={MI} L={o.r} pop />
+
                       </i>
                     ))}
                   </b>

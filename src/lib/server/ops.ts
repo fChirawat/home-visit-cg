@@ -15,6 +15,8 @@ import {
   rowsShown,
   defF,
   leaves,
+  MISS_WHY,
+  UNLOCK_MS,
   numShown,
   oneShown,
   scoreBad,
@@ -24,6 +26,7 @@ import {
 } from '@/lib/domain/engine';
 import type { Answer, Field } from '@/lib/domain/types';
 import { todayParts } from '@/lib/format/thai';
+import { zonedToIso } from '@/lib/format/tz';
 import type { Repos } from '@/lib/data/repos';
 import type { PatientRow, ProfileRow } from '@/lib/data/rows';
 import { loadWorld, offsetToDay } from '@/lib/data/world';
@@ -410,12 +413,22 @@ export const SubmitIn = z.object({
   round: z.string(),
   values: z.record(z.string(), z.union([z.string(), z.boolean()])),
   paths: z.record(z.string(), z.string()).default({}),
+  // owner request: a late record of a reported round — the day and the time it was really visited
+  late: z
+    .object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) })
+    .optional(),
 });
 
 /** Builds answers exactly like the Reference doRec() and validates like saveRec(). */
-export function buildAnswers(E: Engine, code: string, values: Record<string, string | boolean>) {
+export function buildAnswers(
+  E: Engine,
+  code: string,
+  values: Record<string, string | boolean>,
+  late?: { MI: number; d: number; c: string },
+) {
   const p = E.pt(code)!;
-  const sp = E.recSpec(p);
+  // owner request: a late record uses the topics of the missed day / round; GPS is not asked, a signature is optional
+  const sp = late ? E.recSpecAt(p, late.MI, late.d, late.c) : E.recSpec(p);
   const r: Answer[] = [];
   const ids: string[] = []; // field id of each answer (hidden conditional fields are skipped)
   let bad = 0;
@@ -433,7 +446,12 @@ export function buildAnswers(E: Engine, code: string, values: Record<string, str
       const raw = calc ? bmi(String(values[calc[0]] ?? ''), String(values[calc[1]] ?? '')) : values[id];
       const xv = x ? String(values[x] ?? '') : '';
       const v0 = f.k === 'check' ? !!raw : String(raw ?? '').trim();
-      let invalid = !!f.rq && !v0;
+      if (late && f.k === 'gps') {
+        out.push({ t: tn, l: lab, k: f.k, v: '-' });
+        outIds.push(id);
+        return;
+      }
+      let invalid = !!f.rq && !(late && f.k === 'sign') && !v0;
       if (!invalid && f.k === 'num' && v0 && !NUM_RE.test(String(v0))) invalid = true;
       if (!invalid && f.k === 'num' && scoreBad(f, String(v0))) invalid = true;
       if (!invalid && x && blankBad(String(v0), xv)) invalid = true;
@@ -467,7 +485,20 @@ export async function submitVisit(
   if (me.role === 'hosp' && p.assignee_type !== 'hosp') throw new Forbidden('hosp may record only HOSP-assigned patients');
   const W = await loadWorld(R, me);
   const E = new Engine(W);
-  const { sp, r, bad, ids } = buildAnswers(E, i.code, i.values);
+  let late: { MI: number; d: number; c: string } | undefined, visitedAt = at.iso;
+  if (i.late) {
+    const pt = E.pt(i.code)!;
+    const [MI, d] = E.dayOf(i.late.day);
+    const a = E.apptsOn(pt, MI, d).find((z) => z.c === i.round);
+    if (!a || !a.rep || a.done) throw new Invalid('ต้องแจ้งไม่ได้ตรวจก่อน จึงจะบันทึกย้อนหลังได้');
+    const w = E.win(pt, MI, d, i.round, Date.now());
+    if (w !== 'open' && w !== 'unlocked') throw new Invalid('เลยกำหนดบันทึกย้อนหลังแล้ว');
+    late = { MI, d, c: i.round };
+    const [hh, mm] = i.late.time.split(':').map(Number),
+      M = E.mon(MI);
+    visitedAt = zonedToIso(M.y, M.m, d, hh, mm);
+  }
+  const { sp, r, bad, ids } = buildAnswers(E, i.code, i.values, late);
   if (sp.c !== i.round) throw new Invalid('out-of-order round');
   if (bad) throw new Invalid('กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
   // evidence files: photos were uploaded beforehand (paths), signatures are uploaded here
@@ -484,12 +515,13 @@ export async function submitVisit(
     patient_id: p.id,
     recorded_by_type: me.role === 'hosp' ? 'hosp' : 'cg',
     recorded_by: me.id,
-    visited_at: at.iso,
+    visited_at: visitedAt,
     round: sp.c || null,
     status: 'ตรวจแล้ว',
     answers: r,
     legacy: null,
     comment: '',
+    ...(late ? { late: true } : {}),
   });
 }
 
@@ -582,21 +614,147 @@ export async function deleteFacilityPhoto(R: Repos, me0: ProfileRow | null, name
   await R.photos.remove(photoOwner(me0), PhotoName.parse(name));
 }
 
+// ---------- missed rounds (owner request) ----------
+export const MissIn = z.object({
+  code: z.string(),
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  round: z.enum(['ช', 'ก', 'ย']),
+  reason: z.string().trim().min(1).max(200),
+  note: z.string().trim().max(500).default(''),
+  gps: z.string().trim().max(60).default(''),
+});
+/** The CG (or the รพ.สต. for its own patients) tells why a round was not visited. */
+export async function reportMissed(R: Repos, me0: ProfileRow | null, raw: unknown, now = Date.now()) {
+  const me = need(me0, 'cg', 'hosp');
+  const i = MissIn.parse(raw);
+  const pr = await ownPatient(R, me, i.code);
+  if (me.role === 'hosp' && pr.assignee_type !== 'hosp') throw new Forbidden('hosp may report only HOSP-assigned patients');
+  const why = i.reason;
+  if (!MISS_WHY.includes(why) && !/^อื่นๆ: .{1,190}$/.test(why)) throw new Invalid('เลือกเหตุผล');
+  const E = new Engine(await loadWorld(R, me));
+  const p = E.pt(i.code)!;
+  const [MI, d] = E.dayOf(i.day);
+  const L = E.apptsOn(p, MI, d),
+    a = L.find((z) => z.c === i.round);
+  if (!a) throw new Invalid('ไม่มีนัดตรวจรอบนี้');
+  if (a.done || a.rep) throw new Invalid('รอบนี้บันทึกหรือแจ้งไว้แล้ว');
+  const w = E.win(p, MI, d, i.round, now);
+  if (w === 'future' || w === 'locked') throw new Invalid('เลยกำหนดแจ้งแล้ว ขอ รพ.สต. ปลดล็อกก่อน');
+  if (w === 'today') {
+    // today: only the next round still open, and "visited, not recorded" makes no sense (record it now)
+    if (L.find((z) => !z.done && !z.rep) !== a) throw new Invalid('out-of-order round');
+    if (why === MISS_WHY[0]) throw new Invalid('เลือกเหตุผล');
+  }
+  await R.misses.create({
+    patient_id: pr.id,
+    day: i.day,
+    round: i.round,
+    reason: why,
+    note: i.note,
+    gps: i.gps,
+    reported_by: me.id,
+    reported_by_type: me.role === 'hosp' ? 'hosp' : 'cg',
+  });
+}
+
+export const RoundIn = z.object({ code: z.string(), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), round: z.enum(['ช', 'ก', 'ย']) });
+async function lockedRound(R: Repos, me: ProfileRow, raw: unknown, now: number) {
+  const i = RoundIn.parse(raw);
+  const pr = await ownPatient(R, me, i.code);
+  const E = new Engine(await loadWorld(R, me));
+  const p = E.pt(i.code)!;
+  const [MI, d] = E.dayOf(i.day);
+  const a = E.apptsOn(p, MI, d).find((z) => z.c === i.round);
+  if (!a || a.done) throw new Invalid('ไม่มีรอบที่ต้องปลดล็อก');
+  if (E.win(p, MI, d, i.round, now) !== 'locked') throw new Invalid('รอบนี้ยังไม่ถูกล็อก');
+  return { i, pr, prev: E.unlockOf(p, MI, d, i.round) };
+}
+/** A CG asks the รพ.สต. to unlock a round past the 3 days. */
+export async function requestUnlock(R: Repos, me0: ProfileRow | null, raw: unknown, now = Date.now()) {
+  const me = need(me0, 'cg');
+  const { i, pr, prev } = await lockedRound(R, me, raw, now);
+  if (prev?.st === 'pending') return;
+  await R.misses.saveUnlock({
+    patient_id: pr.id,
+    day: i.day,
+    round: i.round,
+    status: 'pending',
+    requested_by: me.id,
+    requested_at: new Date(now).toISOString(),
+    note: '',
+    decided_by: null,
+    decided_at: null,
+    until: null,
+  });
+}
+/** The รพ.สต. unlocks a round by itself (from the calendar), without a request. */
+export async function unlockDirect(R: Repos, me0: ProfileRow | null, raw: unknown, now = Date.now()) {
+  const me = need(me0, 'hosp');
+  const { i, pr, prev } = await lockedRound(R, me, raw, now);
+  await R.misses.saveUnlock({
+    patient_id: pr.id,
+    day: i.day,
+    round: i.round,
+    status: 'approved',
+    requested_by: prev?.st === 'pending' ? (await R.misses.unlockById(prev.id))?.requested_by ?? null : null,
+    requested_at: prev?.st === 'pending' ? prev.at : null,
+    note: '',
+    decided_by: me.id,
+    decided_at: new Date(now).toISOString(),
+    until: new Date(now + UNLOCK_MS).toISOString(),
+  });
+}
+export const DecideIn = z.object({ id: z.string().min(1).max(64), ok: z.boolean(), note: z.string().trim().max(500).default('') });
+/** The รพ.สต. allows (open for 1 day) or refuses (optional note) a CG's request. */
+export async function decideUnlock(R: Repos, me0: ProfileRow | null, raw: unknown, now = Date.now()) {
+  const me = need(me0, 'hosp');
+  const i = DecideIn.parse(raw);
+  const u = await R.misses.unlockById(i.id);
+  if (!u) throw new Forbidden('unlock');
+  const p = await R.patients.byId(u.patient_id);
+  if (!p || p.facility_id !== me.facility_id) throw new Forbidden('unlock');
+  if (u.status !== 'pending') throw new Invalid('คำขอนี้ตัดสินแล้ว');
+  await R.misses.saveUnlock({
+    patient_id: u.patient_id,
+    day: String(u.day).slice(0, 10),
+    round: u.round,
+    status: i.ok ? 'approved' : 'denied',
+    requested_by: u.requested_by,
+    requested_at: u.requested_at,
+    note: i.ok ? '' : i.note,
+    decided_by: me.id,
+    decided_at: new Date(now).toISOString(),
+    until: i.ok ? new Date(now + UNLOCK_MS).toISOString() : null,
+  });
+}
+
 // ---------- notification bell (owner-requested) ----------
 export const ReadIn = z.array(z.string().min(1).max(64)).max(200);
 /** Marks visits as read in the caller's bell. Only visits the caller may see are accepted (as RLS in 0006). */
 export const KEY_TODAY = /^td:\d{4}-\d{2}-\d{2}$/;
 export const KEY_ASSIGN = /^(?:as|sc):([\w-]{1,40}):\d{1,15}$/;
 export const KEY_RELEASE = /^rl:([\w-]{1,40})$/;
+export const KEY_MISS = /^(mr|ur|ud):([\w-]{1,40})(?::\d{1,15})?$/;
+export const KEY_MSUM = /^ms:\d{4}-\d{2}-\d{2}$/;
 export async function markNotificationsRead(R: Repos, me0: ProfileRow | null, raw: unknown) {
   const me = need(me0, 'hosp', 'cg');
   const all = [...new Set(ReadIn.parse(raw))];
   // CG items that are not visits (owner-requested): today's appointments, assignment of one of MY patients
-  const keys = all.filter((k) => /^(td|as|sc|rl):/.test(k));
+  const keys = all.filter((k) => /^(td|as|sc|rl|mr|ms|ur|ud):/.test(k));
   const ids = all.filter((k) => !keys.includes(k));
   if (keys.length) {
-    if (me.role !== 'cg') throw new Forbidden('key');
     for (const k of keys) {
+      // owner request (missed rounds): reports / requests / decisions of patients the caller may see, daily summary
+      const m = KEY_MISS.exec(k);
+      if (m) {
+        const row = m[1] === 'mr' ? await R.misses.byId(m[2]) : await R.misses.unlockById(m[2]);
+        const p = row ? await R.patients.byId(row.patient_id) : null;
+        const mine = !!p && (me.role === 'hosp' ? p.facility_id === me.facility_id : p.assigned_cg_id === me.id);
+        if (!mine) throw new Forbidden('key');
+        continue;
+      }
+      if (me.role === 'hosp' && KEY_MSUM.test(k)) continue;
+      if (me.role !== 'cg') throw new Forbidden('key');
       const a = KEY_ASSIGN.exec(k);
       const rl = KEY_RELEASE.exec(k);
       const ok =

@@ -77,6 +77,26 @@ export type Visit = {
   r?: Answer[];
   /** app-only: ISO timestamp of the visit (sorting / unread state of the notification bell) */
   at?: string;
+  /** owner request: recorded late (after a missed-round report) — its round and when it was sent (ISO) */
+  lt?: 1;
+  c?: string;
+  sa?: string;
+};
+
+/** owner request: why a scheduled round was not visited (day 'YYYY-MM-DD', round c) */
+export type Miss = { id: string; p: string; day: string; c: string; why: string; nt: string; gps: string; g: string; by: string; at: string };
+/** owner request: a round unlocked by the รพ.สต. past the 3 days (st: pending | approved | denied) */
+export type Unlock = {
+  id: string;
+  p: string;
+  day: string;
+  c: string;
+  st: 'pending' | 'approved' | 'denied';
+  by: string; // who asked (name), '' when the รพ.สต. unlocked by itself
+  at: string; // asked at (ISO), or decided at when unlocked directly
+  nt: string; // note of a refusal
+  dat?: string; // decided at (ISO)
+  until?: string; // open until (ISO)
 };
 
 export type Cg = { uid?: string; c: string; n: string; e: string; ph?: string /* app-only: owner-requested phone */ };
@@ -104,4 +124,7 @@ export type World = {
   readIds?: string[];
   /** cg only (owner-requested): patients recently taken away from this CG — id, patient name, new caretaker, ISO time */
   RL?: { id: string; n: string; to: string; at: string }[];
+  /** owner request: missed-round reports and unlocks of the patients in PT */
+  MR?: Miss[];
+  UL?: Unlock[];
 };

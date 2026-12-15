@@ -74,6 +74,36 @@ export type VisitRow = {
   legacy: Legacy | null;
   comment: string;
   created_at: string;
+  /** owner request (migration 0014): recorded late, after a missed-round report */
+  late?: boolean;
+};
+/** owner request (migration 0014): why a scheduled round was not visited */
+export type MissRow = {
+  id: string;
+  patient_id: string;
+  day: string; // YYYY-MM-DD
+  round: string;
+  reason: string;
+  note: string;
+  gps: string;
+  reported_by: string | null;
+  reported_by_type: 'cg' | 'hosp';
+  created_at: string;
+};
+/** owner request (migration 0014): a round unlocked by the รพ.สต. past the 3 days */
+export type UnlockRow = {
+  id: string;
+  patient_id: string;
+  day: string;
+  round: string;
+  status: 'pending' | 'approved' | 'denied';
+  requested_by: string | null;
+  requested_at: string | null;
+  note: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  until: string | null;
+  created_at?: string;
 };
 
 export type SeedData = {

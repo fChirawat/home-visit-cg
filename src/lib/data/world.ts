@@ -74,6 +74,7 @@ export function visitToRef(v: VisitRow, code: string, cgCode: (id: string | null
     cm: v.comment || '',
     ...(v.answers ? { r: v.answers } : {}),
     at: v.visited_at,
+    ...(v.late ? { lt: 1 as const, c: v.round || '', sa: new Date(v.created_at).toISOString() } : {}),
   };
 }
 
@@ -122,11 +123,14 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
   const cgCode = (id: string | null) => (id ? codeById.get(id) || '' : '');
   pts.sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   const ids = pts.map((p) => p.id);
-  const [topics, visits, readIds, rel] = await Promise.all([
+  const [topics, visits, readIds, rel, misses, unlocks] = await Promise.all([
     R.topics.listByPatients(ids),
     R.visits.listByPatients(ids),
     R.notifications.readIds(me.id),
     me.role === 'cg' ? R.notifications.releases(me.id) : Promise.resolve([]),
+    // owner request: missed-round reports / unlocks (empty if the tables do not exist yet)
+    R.misses.listByPatients(ids).catch(() => []),
+    R.misses.unlocks(ids).catch(() => []),
   ]);
   base.readIds = readIds;
   if (me.role === 'cg')
@@ -143,6 +147,36 @@ export async function loadWorld(R: Repos, me: ProfileRow): Promise<World> {
   );
   const codeOfPt = new Map(pts.map((p) => [p.id, p.code]));
   base.V = visits.map((v) => visitToRef(v, codeOfPt.get(v.patient_id) || '', cgCode));
+  const nameOf = (id: string | null, type?: string) =>
+    type === 'hosp' ? base.hospName : (cgs.find((g) => g.id === id)?.display_name ?? (id === me.id ? me.display_name : ''));
+  base.MR = misses
+    .filter((r) => codeOfPt.has(r.patient_id))
+    .map((r) => ({
+      id: r.id,
+      p: codeOfPt.get(r.patient_id)!,
+      day: String(r.day).slice(0, 10),
+      c: r.round,
+      why: r.reason,
+      nt: r.note,
+      gps: r.gps,
+      g: r.reported_by_type === 'hosp' ? 'HOSP' : cgCode(r.reported_by),
+      by: nameOf(r.reported_by, r.reported_by_type),
+      at: new Date(r.created_at).toISOString(),
+    }));
+  base.UL = unlocks
+    .filter((u) => codeOfPt.has(u.patient_id))
+    .map((u) => ({
+      id: u.id,
+      p: codeOfPt.get(u.patient_id)!,
+      day: String(u.day).slice(0, 10),
+      c: u.round,
+      st: u.status,
+      by: u.requested_by ? nameOf(u.requested_by) : '',
+      at: new Date(u.requested_at || u.decided_at || u.created_at || Date.now()).toISOString(),
+      nt: u.note,
+      ...(u.decided_at ? { dat: new Date(u.decided_at).toISOString() } : {}),
+      ...(u.until ? { until: new Date(u.until).toISOString() } : {}),
+    }));
   // signatures stored in FileStore -> a stable URL (owner request: the browser keeps it, loaded only once)
   for (const v of base.V) for (const a of v.r || []) if (a.path && a.k === 'sign') a.url = '/api/vfile?p=' + encodeURIComponent(a.path);
   if (me.role === 'hosp') base.nextCgCode = nextCgCode(cgCount, today, env.cgPrefix());

@@ -22,6 +22,7 @@ export function postgresRepos(): Repos {
     topics: stub('topics') as Repos['topics'],
     visits: stub('visits') as Repos['visits'],
     notifications: stub('notifications') as Repos['notifications'],
+    misses: stub('misses') as Repos['misses'],
     files: stub('files') as Repos['files'],
     photos: stub('photos') as Repos['photos'],
   };

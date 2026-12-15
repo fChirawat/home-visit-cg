@@ -7,6 +7,7 @@ import '@/styles/sign.css';
 import '@/styles/overlay.css';
 import '@/styles/print.css';
 import '@/styles/steps.css';
+import '@/styles/missed.css';
 import { LoadingBar } from '@/components/LoadingBar';
 import { LinkForward } from '@/components/SetPassword';
 

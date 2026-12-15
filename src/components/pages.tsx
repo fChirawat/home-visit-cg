@@ -14,6 +14,7 @@ import { RecordPage } from './record';
 import { PrintVisit, printVisit } from './printvisit';
 import { TodayCheck, roundCode } from './todaycheck';
 import { PhotoBanner } from './photobanner';
+import { PendingCard, UnlockCard, openReport } from './missed';
 
 const ST: [string, string][] = [
   ['', 'ทั้งหมด'],
@@ -145,7 +146,7 @@ function AdminAdd() {
 
 // ---------------- shared: todayH + latest records ----------------
 function TodayH() {
-  const { E, R, go } = useApp();
+  const { E, R, G, render, go } = useApp();
   const [tc, setTc] = useState<{ pid: string; c: string } | null>(null); // owner-requested "สิ่งที่ต้องตรวจ" popup (hosp)
   const groups = E.todayH();
   if (!groups.length) return <p className="ex">วันนี้ไม่มีนัดเยี่ยม</p>;
@@ -192,14 +193,27 @@ function TodayH() {
                 </td>
                 <td>{a.v ? (a.v.d.split(' · ')[1] || '-') + ' น.' : '-'}</td>
                 <td>
-                  <Chip s={a.v ? 'ตรวจแล้ว' : 'รอตรวจ'} />
+                  {a.rep ? (
+                    // owner request: a round reported as not visited
+                    <span className="chip g" data-extra title={a.rep.why}>
+                      แจ้งไม่ได้ตรวจ
+                    </span>
+                  ) : (
+                    <Chip s={a.v ? 'ตรวจแล้ว' : 'รอตรวจ'} />
+                  )}
                 </td>
                 {five ? (
                   <td>
                     {a.v ? (
                       <Btn l="ดูบันทึก" on={() => go(R === 'cg' ? 'hd' : 'rvd', a.v!.id)} s />
                     ) : (R === 'cg' || a.p.g === 'HOSP') && a.isNext ? (
-                      <Btn l="บันทึกการเยี่ยม" on={() => go('rec', a.p.id)} s />
+                      <>
+                        <Btn l="บันทึกการเยี่ยม" on={() => go('rec', a.p.id)} s />
+                        {/* owner request: tell why this round cannot be visited */}
+                        <button className="btn s mrb" data-extra onClick={() => openReport(G, render, a.p.id, E.iso(0, E.TD), roundCode(a.lab))}>
+                          แจ้งไม่ได้ตรวจ
+                        </button>
+                      </>
                     ) : null}
                   </td>
                 ) : null}
@@ -254,6 +268,8 @@ function HospHome() {
         <St l="รอตรวจวันนี้ (ครั้ง)" n={c.t - c.d} />
         <St l="ตรวจแล้ววันนี้ (ครั้ง)" n={c.d} />
       </div>
+      <UnlockCard />
+      <PendingCard />
       <div className="g2 cgh">
         <div className="card">
           <h2>นัดเยี่ยมวันนี้</h2>
@@ -1162,6 +1178,7 @@ function CgHome() {
         <St l="รอตรวจวันนี้ (ครั้ง)" n={cnt.t - cnt.d} />
         <St l="ตรวจแล้ววันนี้ (ครั้ง)" n={cnt.d} />
       </div>
+      <PendingCard />
       <div className="g2 cgh">
         <div className="card">
           <h2>นัดเยี่ยมวันนี้</h2>

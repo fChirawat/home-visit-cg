@@ -1,0 +1,247 @@
+/* Owner request (2026-12-15): missed rounds — calendar colours, report / unlock dialogs, home card ค้างบันทึก,
+   late record banner and the 24-hour time wheels. Not part of the Reference CSS (globals.css stays verbatim). */
+
+/* calendar: past days */
+.hdy.mp {
+  background: #ffdcb8;
+  border-color: #b5560b;
+}
+.hdy.mp em {
+  color: #6b3000;
+}
+.hdy.mx {
+  background: #f8cfcf;
+  border-color: #b00020;
+}
+.hdy.mx em {
+  color: #8a0019;
+}
+.hdy.mr {
+  background: #e4e4e0;
+  border-color: #77776f;
+}
+.hdy.mr em {
+  color: #3d3d38;
+}
+.hdy.mdim {
+  opacity: 0.3;
+}
+.msum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.mch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1.5px solid var(--bd);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--tx);
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+.mch i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1.5px solid;
+}
+.mch.ok i {
+  background: #c9ecd8;
+  border-color: #1f6a44;
+}
+.mch.mp i {
+  background: #ffdcb8;
+  border-color: #b5560b;
+}
+.mch.mx i {
+  background: #f8cfcf;
+  border-color: #b00020;
+}
+.mch.mr i {
+  background: #e4e4e0;
+  border-color: #77776f;
+}
+.mch.on {
+  border-color: var(--tl);
+  background: var(--tn);
+  font-weight: 700;
+}
+
+/* a round's state (day popup / agenda) */
+.mrs2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  font-style: normal;
+  font-weight: 400;
+}
+.mno {
+  color: #b00020;
+}
+.mnr {
+  color: #8a0019;
+}
+.mlt {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fff1c2;
+  color: #5e4200;
+}
+.mrp {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #ececea;
+  color: #2e2e2a;
+}
+
+/* home card ค้างบันทึก / คำขอปลดล็อก */
+.mpc {
+  margin-bottom: 16px;
+  border-color: #c9a13c;
+}
+.mpr {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--bd);
+}
+.mpn {
+  display: flex;
+  flex-direction: column;
+}
+.mrs {
+  color: var(--mu);
+}
+.mcd {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fff1c2;
+  color: #5e4200;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+.mcd.last {
+  background: #b00020;
+  color: #fff;
+}
+.mcd.lock {
+  background: #ececea;
+  color: #2e2e2a;
+}
+
+/* report dialog */
+.mwy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0;
+}
+.mwy input[type='radio'] {
+  appearance: auto;
+  width: 20px !important;
+  height: 20px;
+}
+.mwy input[type='text'] {
+  margin-top: 4px;
+}
+.mnt,
+.mtp {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+.mtp {
+  padding: 10px 12px;
+  border: 1.5px solid #b00020;
+  border-radius: 10px;
+  background: #fff5f5;
+}
+
+/* late record */
+.mlb {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+  background: #fff1c2;
+  border-color: #c9a13c;
+  color: #3d2b00;
+}
+.twr {
+  margin-bottom: 14px;
+}
+.twr[aria-invalid='true'] {
+  outline: 2px solid #b00020;
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.tww {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  margin: 6px 0;
+}
+.twl {
+  height: 200px;
+  width: 84px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  border: 1.5px solid var(--bd);
+  border-radius: 12px;
+  background: #fff;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.twl::-webkit-scrollbar {
+  display: none;
+}
+.twi {
+  height: 40px;
+  line-height: 40px;
+  text-align: center;
+  scroll-snap-align: center;
+  font-size: 1.15em;
+  color: var(--mu);
+  cursor: pointer;
+}
+.twi.on {
+  color: var(--tx);
+  font-weight: 700;
+}
+.twc {
+  font-size: 1.4em;
+}
+.twm {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 80px;
+  height: 40px;
+  border-top: 2px solid var(--tl);
+  border-bottom: 2px solid var(--tl);
+  pointer-events: none;
+}
+.twv {
+  display: block;
+  font-weight: 600;
+}

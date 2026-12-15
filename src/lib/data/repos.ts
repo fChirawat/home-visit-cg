@@ -1,5 +1,5 @@
 // Repository interfaces — the only way components / server actions touch persistence.
-import type { FacilityRow, PatientPatch, PatientRow, ProfileRow, ReleaseRow, TopicRow, VisitRow } from './rows';
+import type { FacilityRow, MissRow, PatientPatch, PatientRow, ProfileRow, ReleaseRow, TopicRow, UnlockRow, VisitRow } from './rows';
 
 export interface FacilityRepo {
   list(): Promise<FacilityRow[]>;
@@ -58,6 +58,17 @@ export interface NotificationRepo {
   releaseById(id: string): Promise<ReleaseRow | null>;
 }
 
+/** owner request (migration 0014): missed-round reports and unlocks of rounds past the 3 days */
+export interface MissRepo {
+  listByPatients(patientIds: string[]): Promise<MissRow[]>;
+  byId(id: string): Promise<MissRow | null>;
+  create(r: Omit<MissRow, 'id' | 'created_at'>): Promise<MissRow>;
+  unlocks(patientIds: string[]): Promise<UnlockRow[]>;
+  unlockById(id: string): Promise<UnlockRow | null>;
+  /** insert, or replace the row of the same patient / day / round */
+  saveUnlock(u: Omit<UnlockRow, 'id' | 'created_at'>): Promise<void>;
+}
+
 export interface FileStore {
   put(path: string, bytes: Uint8Array, contentType: string): Promise<string>;
   url(path: string): Promise<string>;
@@ -85,6 +96,7 @@ export interface Repos {
   topics: TopicRepo;
   visits: VisitRepo;
   notifications: NotificationRepo;
+  misses: MissRepo;
   files: FileStore;
 }
 

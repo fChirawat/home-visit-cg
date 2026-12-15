@@ -1,6 +1,7 @@
 'use client';
 // cg.rec / hosp.rec — topic-driven record form with draft-then-send (drafts persist in sessionStorage, §14.5).
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   NUM_RE,
   allRowIds,
@@ -23,7 +24,8 @@ import { useApp } from './App';
 import { shrinkVisitPhoto } from './shrink';
 import { Btn, Head, msg } from './ui';
 import { INHOME } from '@/lib/domain/inhome';
-import { RecFld, type Vals } from './recfld';
+import { LateCtx, RecFld, type Vals } from './recfld';
+import { TimeWheel, dueText, fmtAt, fmtDay } from './missed';
 import { ConfirmSummary, buildBlocks } from './recconfirm';
 import { shortDate } from '@/lib/format/thai';
 import { HEAD_G, HEAD_PRE, HEAD_T, headFields, headValues } from '@/lib/domain/visithead';
@@ -48,6 +50,14 @@ const readDraft = (code: string): Vals | null => {
 export function RecordPage() {
   const { E, W, R, x, bk, cf, go } = useApp();
   const p = W.PT.find((z) => z.id === x);
+  // owner request: ?late=YYYY-MM-DD&r=<round> — late record of a round reported as not visited
+  const sq = useSearchParams();
+  const lday = sq.get('late') || '',
+    lc = sq.get('r') || '';
+  const lt = /^\d{4}-\d{2}-\d{2}$/.test(lday) && /^[ชกย]$/.test(lc) ? { day: lday, c: lc } : null;
+  const dk = (x || '') + (lt ? '_' + lt.day + lt.c : '');
+  const [ltime, setLtime] = useState('');
+  const [tbad, setTbad] = useState(false);
   const [vals, setVals] = useState<Vals>({});
   const [drf, setDrf] = useState<Vals | null>(null);
   const [inv, setInv] = useState<Record<string, boolean>>({});
@@ -56,7 +66,7 @@ export function RecordPage() {
   const files = useRef<Record<string, File | null>>({});
   useEffect(() => {
     if (!x) return;
-    const d = readDraft(x);
+    const d = readDraft(dk);
     setDrf(d);
     let v: Vals = d ? { ...d } : {};
     // owner: the header is filled in on opening (last saved header, else "1. ข้อมูลผู้ป่วย") — no button to press
@@ -66,19 +76,30 @@ export function RecordPage() {
     setSt(0);
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [x]);
+  }, [x, dk]);
   // owner: no "บันทึก (ยังไม่ส่ง)" to press — every change is kept as the draft right away
   useEffect(() => {
     if (!ready || !x || !extrasOn()) return;
     try {
-      sessionStorage.setItem(key(x), JSON.stringify(vals));
+      sessionStorage.setItem(key(dk), JSON.stringify(vals));
     } catch {
       /* storage unavailable: keep in memory */
     }
     setDrf(vals);
-  }, [vals, ready, x]);
+  }, [vals, ready, x, dk]);
   if (!p) return null;
-  const sp = E.recSpec(p);
+  const [lMI, ld] = lt ? E.dayOf(lt.day) : [0, 0];
+  const la = lt ? E.apptsOn(p, lMI, ld).find((z) => z.c === lt.c) : undefined;
+  if (lt && (!la || !la.rep || la.done))
+    return (
+      <div className="rcw">
+        <Head t="บันทึกผลการเยี่ยม" s={p.n} b={<Btn l="กลับ" on={() => bk('h')} s />} />
+        <div className="nt" data-extra>
+          รอบนี้บันทึกย้อนหลังไม่ได้ (ยังไม่ได้แจ้งไม่ได้ตรวจ หรือบันทึกไปแล้ว)
+        </div>
+      </div>
+    );
+  const sp = lt ? E.recSpecAt(p, lMI, ld, lt.c) : E.recSpec(p);
   const ids: { id: string; k: string }[] = [];
   // owner: the header (type of visit, patient, caregiver) comes first in every record form
   const parts: { t: string; pre: string; f: Field[]; num?: boolean }[] = [
@@ -119,7 +140,7 @@ export function RecordPage() {
     const d: Vals = {};
     ids.forEach(({ id, k }) => (d[id] = cur(id, k)));
     try {
-      sessionStorage.setItem(key(p.id), JSON.stringify(d));
+      sessionStorage.setItem(key(dk), JSON.stringify(d));
     } catch {
       /* storage unavailable: keep in memory */
     }
@@ -136,10 +157,11 @@ export function RecordPage() {
       leaves(o.f, o.pre).forEach((lf) => {
         const { id, f, x } = lf;
         if (only !== undefined && stepOf(id) !== only) return;
+        if (lt && f.k === 'gps') return; // owner request: a late record does not ask for the location
         if (!leafOn(lf, (k) => vals[k])) return; // owner: hidden conditional field
         const raw = cur(id, f.k);
         const v = f.k === 'check' ? raw : String(raw).trim();
-        let bd = !!f.rq && !v;
+        let bd = !!f.rq && !(lt && f.k === 'sign') && !v;
         if (!bd && f.k === 'num' && v && !NUM_RE.test(String(v))) bd = true;
         // owner request: a score field (IN HOME SSS) must be a whole number in its range
         if (!bd && f.k === 'num' && scoreBad(f, String(v))) {
@@ -160,6 +182,14 @@ export function RecordPage() {
         if (bd) bad++;
       }),
     );
+    // owner request: the real visit time of a late record is required (step 0)
+    if (lt && (only === undefined || only === 0)) {
+      setTbad(!ltime);
+      if (!ltime) {
+        bad++;
+        scoreErr = scoreErr || 'เลื่อนเลือกเวลาที่ไปตรวจจริงก่อน';
+      }
+    }
     setInv(iv);
     if (bad) msg(scoreErr || 'กรอกช่องที่มี * ให้ครบ และช่องตัวเลขต้องเป็นตัวเลข');
     return { bad, iv };
@@ -177,7 +207,8 @@ export function RecordPage() {
     if (bad) {
       // owner: go to the step with the first box to fix
       const k = Object.keys(iv).find((id) => iv[id]);
-      if (k) go2(stepOf(k));
+      if (lt && !ltime) go2(0);
+      else if (k) go2(stepOf(k));
       return;
     }
     // owner: the confirm dialog lists what was filled in, grouped by topic (same wording as the saved visit)
@@ -222,7 +253,13 @@ export function RecordPage() {
       <ConfirmSummary
         top={[
           ['ผู้ป่วย', E.pn(p.id)],
-          ['รอบ', (sp.c ? RN[sp.c] + ' · ' : '') + shortDate(E.TY, E.TM, E.TD)],
+          ...(lt
+            ? ([
+                ['รอบ', RN[lt.c] + ' · ' + fmtDay(lt.day) + ' (บันทึกย้อนหลัง)'],
+                ['ตรวจเมื่อ', `${fmtDay(lt.day)} · ${ltime} น.`],
+                ['ส่งเมื่อ', fmtAt(new Date().toISOString()) + ' น. (ระบบบันทึกให้)'],
+              ] as [string, string][])
+            : ([['รอบ', (sp.c ? RN[sp.c] + ' · ' : '') + shortDate(E.TY, E.TM, E.TD)]] as [string, string][])),
           ['หัวข้อที่บันทึก', `${sp.T.length} หัวข้อ`],
           [
             'สถานะหลังส่ง',
@@ -276,15 +313,15 @@ export function RecordPage() {
         }
         const values: Record<string, string | boolean> = {};
         ids.forEach(({ id, k }) => (values[id] = cur(id, k)));
-        const r = await submitVisit({ code: p.id, round: sp.c, values, paths });
+        const r = await submitVisit({ code: p.id, round: sp.c, values, paths, ...(lt ? { late: { day: lt.day, time: ltime } } : {}) });
         if (!r.ok) return msg(r.error);
         try {
-          sessionStorage.removeItem(key(p.id));
+          sessionStorage.removeItem(key(dk));
         } catch {
           /* ignore */
         }
-        msg('ส่งผลการเยี่ยมเรียบร้อย');
-        go(R === 'cg' ? 'tk' : 'h');
+        msg(lt ? 'บันทึกย้อนหลังเรียบร้อย' : 'ส่งผลการเยี่ยมเรียบร้อย');
+        go(lt ? 'h' : R === 'cg' ? 'tk' : 'h');
       },
     );
   };
@@ -294,9 +331,22 @@ export function RecordPage() {
       <Head
         t="บันทึกผลการเยี่ยม"
         s={`${p.n}${sp.c ? ' · รอบ' + RN[sp.c] : ''} · ช่องที่มี * ต้องกรอก`}
-        b={<Btn l="กลับ" on={() => bk(R === 'cg' ? 'tk' : 'h')} s />}
+        b={<Btn l="กลับ" on={() => bk(lt ? 'h' : R === 'cg' ? 'tk' : 'h')} s />}
       />
+      <LateCtx.Provider value={!!lt}>
       <div className="fm" data-last={isLast ? '1' : '0'}>
+        {lt ? (
+          // owner request: late record banner + the real visit time (24-hour wheels)
+          <>
+            <div className="nt mlb" data-extra>
+              <b>{`⏪ บันทึกย้อนหลัง · วันที่ ${fmtDay(lt.day)} · รอบ${RN[lt.c]}`}</b>
+              <small>{`ส่งได้ถึง ${dueText(E, p, lMI, ld, lt.c)} · ไม่ต้องบันทึกพิกัด · ลายเซ็นไม่บังคับ`}</small>
+            </div>
+            <div data-rs={st === 0 ? 'on' : ''} data-extra>
+              <TimeWheel v={ltime} on={(t) => (setLtime(t), t && setTbad(false))} bad={tbad} />
+            </div>
+          </>
+        ) : null}
         <div className="nt" id="drf" hidden={!drf}>
           มีร่างที่บันทึกไว้ (ยังไม่ได้ส่ง)
         </div>
@@ -378,6 +428,7 @@ export function RecordPage() {
           กด “บันทึก (ยังไม่ส่ง)” ก่อน จึงจะส่งได้ (ถ้าแก้ข้อมูลหลังบันทึก ต้องบันทึกใหม่)
         </small>
       </div>
+      </LateCtx.Provider>
     </div>
   );
 }

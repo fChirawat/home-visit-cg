@@ -1,7 +1,7 @@
 // In-process repository adapter seeded from SEED. Used by tests/parity and DATA_BACKEND=memory.
 import { randomUUID } from 'node:crypto';
 import type { FileStore, Repos, TopicWithDays } from './repos';
-import type { FacilityRow, PatientRow, ProfileRow, ReleaseRow, TopicDayRow, TopicRow, VisitRow } from './rows';
+import type { FacilityRow, MissRow, PatientRow, ProfileRow, ReleaseRow, TopicDayRow, TopicRow, UnlockRow, VisitRow } from './rows';
 import { SEED } from './seed';
 
 type Store = {
@@ -16,6 +16,8 @@ type Store = {
   reads: { profile_id: string; visit_id: string }[]; // notification bell read state
   keyReads: { profile_id: string; key: string }[]; // read state of non-visit bell items (CG notifications)
   releases: ReleaseRow[]; // patients taken away from a CG (CG notification)
+  misses: MissRow[]; // owner request: missed-round reports
+  unlocks: UnlockRow[]; // owner request: rounds unlocked past the 3 days
   linkTokens: Map<string, string>; // set-password link token -> profile id (memory stand-in for e-mail links)
   outbox: { email: string; type: 'invite' | 'recovery'; link: string }[]; // "sent" e-mails (tests)
 };
@@ -37,6 +39,8 @@ function fresh(): Store {
     reads: [],
     keyReads: [],
     releases: [],
+    misses: [],
+    unlocks: [],
     linkTokens: new Map(),
     outbox: [],
   };
@@ -238,6 +242,34 @@ export function memoryRepos(): Repos {
           if (!s.reads.some((r) => r.profile_id === profileId && r.visit_id === visit_id)) s.reads.push({ profile_id: profileId, visit_id });
       },
     },
+    misses: {
+      async listByPatients(ids) {
+        return clone(S().misses.filter((r) => ids.includes(r.patient_id)));
+      },
+      async byId(id) {
+        return clone(S().misses.find((r) => r.id === id) ?? null);
+      },
+      async create(r) {
+        const s = S();
+        if (s.misses.some((x) => x.patient_id === r.patient_id && x.day === r.day && x.round === r.round)) throw new Error('duplicate key');
+        const row: MissRow = { ...clone(r), id: randomUUID(), created_at: new Date().toISOString() };
+        s.misses.push(row);
+        return clone(row);
+      },
+      async unlocks(ids) {
+        return clone(S().unlocks.filter((u) => ids.includes(u.patient_id)));
+      },
+      async unlockById(id) {
+        return clone(S().unlocks.find((u) => u.id === id) ?? null);
+      },
+      async saveUnlock(u) {
+        const s = S();
+        const i = s.unlocks.findIndex((x) => x.patient_id === u.patient_id && x.day === u.day && x.round === u.round);
+        if (i >= 0) s.unlocks[i] = { ...s.unlocks[i], ...clone(u) };
+        else s.unlocks.push({ ...clone(u), id: randomUUID(), created_at: new Date().toISOString() });
+      },
+    },
     files,
   };
 }
+
